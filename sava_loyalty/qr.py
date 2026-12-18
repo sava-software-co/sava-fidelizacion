@@ -9,9 +9,9 @@ import segno
 
 from .sanitize import is_http_url
 
-# Streamlit serves each file in ``pages/`` under the lower-cased name without the order prefix
-# in the sidebar, but the URL path keeps the original capitalization of the page title.
-CUSTOMER_PATH = "Cliente"
+# The customer card lives on the landing page (``/``); the old ``/Cliente`` address redirects
+# there. Streamlit serves other pages under their title, e.g. ``/NFC``.
+CUSTOMER_PATH = ""
 NFC_PATH = "NFC"
 
 

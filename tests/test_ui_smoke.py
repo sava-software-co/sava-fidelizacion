@@ -47,7 +47,7 @@ def run(page: str, secrets: dict) -> AppTest:
     return at.run()
 
 
-@pytest.mark.parametrize("page", ["app.py", "pages/1_Cliente.py", "pages/4_NFC.py"])
+@pytest.mark.parametrize("page", ["app.py", "pages/4_NFC.py"])
 def test_public_pages_render(page, secrets) -> None:
     at = run(page, secrets)
     assert not at.exception
@@ -55,7 +55,7 @@ def test_public_pages_render(page, secrets) -> None:
 
 
 def test_customer_sees_progress_and_invalid_phone_warns(secrets) -> None:
-    at = run("pages/1_Cliente.py", secrets)
+    at = run("app.py", secrets)
     at.text_input[0].set_value("6012345678")
     _first_button(at).click().run()
     assert at.warning
@@ -67,7 +67,7 @@ def test_customer_sees_progress_and_invalid_phone_warns(secrets) -> None:
 
 
 def test_customer_can_switch_number_and_unknown_number_offers_registration(secrets) -> None:
-    at = run("pages/1_Cliente.py", secrets)
+    at = run("app.py", secrets)
     at.text_input[0].set_value("3000000001")
     _first_button(at).click().run()
     other = next(b for b in at.button if "otro número" in b.label)
@@ -80,7 +80,7 @@ def test_customer_can_switch_number_and_unknown_number_offers_registration(secre
 
 
 def test_customer_registers_with_consent(secrets) -> None:
-    at = run("pages/1_Cliente.py", secrets)
+    at = run("app.py", secrets)
     at.text_input[0].set_value("3109998877")
     _first_button(at).click().run()
     at.text_input[0].set_value("Ana Prueba")
@@ -92,7 +92,7 @@ def test_customer_registers_with_consent(secrets) -> None:
 
 
 def test_public_lookup_is_throttled_per_session(secrets) -> None:
-    at = run("pages/1_Cliente.py", secrets)
+    at = run("app.py", secrets)
     for _ in range(6):
         at.text_input[0].set_value("3000000001")
         _first_button(at).click().run()
@@ -102,7 +102,7 @@ def test_public_lookup_is_throttled_per_session(secrets) -> None:
     at.text_input[0].set_value("3000000001")
     _first_button(at).click().run()
     assert any("Demasiadas consultas" in e.value for e in at.error)
-    fresh = run("pages/1_Cliente.py", secrets)  # another browser is not affected
+    fresh = run("app.py", secrets)  # another browser is not affected
     fresh.text_input[0].set_value("3000000001")
     _first_button(fresh).click().run()
     assert not fresh.error
@@ -148,33 +148,44 @@ def _login(page: str, pin: str, secrets: dict) -> AppTest:
     return at
 
 
-def _stamp_form(at: AppTest, phone: str, pin: str) -> AppTest:
-    next(t for t in at.text_input if t.key == "stamp_phone").set_value(phone).run()
-    next(t for t in at.text_input if t.key == "stamp_pin").set_value(pin)
-    next(b for b in at.button if b.label == "Sumar sello").click().run()
+def _redeem_form(at: AppTest, phone: str, pin: str) -> AppTest:
+    next(t for t in at.text_input if t.key == "redeem_phone").set_value(phone).run()
+    next(t for t in at.text_input if t.key == "redeem_pin").set_value(pin)
+    next(b for b in at.button if b.label == "Entregar premio").click().run()
     assert not at.exception
     return at
 
 
-def test_counter_shows_customer_preview_and_stamps_with_pin(secrets) -> None:
+def test_counter_has_no_pin_stamp_tab(secrets) -> None:
     at = _login("pages/2_Mostrador.py", "1111", secrets)
-    next(t for t in at.text_input if t.key == "stamp_phone").set_value("3000000004").run()
-    assert any('class="sava-person"' in m.value for m in at.markdown)
-    at = _stamp_form(at, "3000000004", "1111")
-    assert any("¡Sello sumado!" in m.value for m in at.markdown)
+    assert [t.label for t in at.tabs] == ["🎟️ Código", "🎁 Premio", "➕ Cliente nuevo"]
+    assert not any(t.key == "stamp_pin" for t in at.text_input)
+    assert not any(b.label == "Sumar sello" for b in at.button)
+
+
+def test_counter_registers_a_new_customer_with_consent(secrets) -> None:
+    at = _login("pages/2_Mostrador.py", "1111", secrets)
+    name = next(t for t in at.text_input if t.label == "Nombre")
+    phone = next(t for t in at.text_input if t.label == "Celular")
+    name.set_value("Luis Nuevo")
+    phone.set_value("3157778899")
+    next(c for c in at.checkbox if "Ley 1581" in c.label).check()
+    next(b for b in at.button if b.label == "Guardar cliente").click().run()
+    assert not at.exception
+    assert any("registrado" in m.value for m in at.success)
 
 
 def test_counter_rejects_wrong_pin_with_clear_message(secrets) -> None:
     at = _login("pages/2_Mostrador.py", "1111", secrets)
-    at = _stamp_form(at, "3000000004", "0000")
-    assert any("No se pudo sumar" in m.value and "PIN incorrecto" in m.value for m in at.markdown)
+    at = _redeem_form(at, "3000000001", "0000")
+    assert any("No se pudo canjear" in m.value and "PIN incorrecto" in m.value for m in at.markdown)
 
 
 def test_counter_blocks_after_repeated_wrong_pins(secrets) -> None:
     at = _login("pages/2_Mostrador.py", "1111", secrets)
     for _ in range(5):
-        at = _stamp_form(at, "3000000004", "0000")
-    at = _stamp_form(at, "3000000004", "1111")
+        at = _redeem_form(at, "3000000001", "0000")
+    at = _redeem_form(at, "3000000001", "1111")
     assert any("Demasiados intentos" in e.value for e in at.error)
 
 
@@ -188,13 +199,19 @@ def test_counter_redeem_requires_reward_and_pin(secrets) -> None:
     assert any("¡Premio entregado!" in m.value for m in at.markdown)
 
 
-def test_admin_has_seven_tabs_checklist_and_qr(secrets) -> None:
+def test_admin_has_four_tabs_summary_and_qr(secrets) -> None:
     at = _login("pages/3_Admin.py", "2222", secrets)
-    assert len(at.tabs) == 7
-    assert any('class="sava-checklist"' in m.value for m in at.markdown)
+    assert [t.label for t in at.tabs] == ["Resumen", "🎟️ Código", "Negocio", "Clientes"]
+    assert any('class="sava-kpis"' in m.value for m in at.markdown)
+    assert not at.get("plotly_chart")
+    labels = [b.proto.label for b in at.get("download_button")]
+    assert "Descargar todo (clientes y sellos)" in labels
+    assert not any(b.label == "Cargar datos demo" for b in at.button)
     base = next(t for t in at.text_input if t.label == "Dirección de tu app")
     base.set_value("https://mi-negocio.streamlit.app").run()
-    assert any('class="sava-qr"' in m.value and "/Cliente" in m.value for m in at.markdown)
+    qr = [m.value for m in at.markdown if 'class="sava-qr"' in m.value]
+    assert any("mi-negocio.streamlit.app/" in v for v in qr)
+    assert not any("/Cliente" in v for v in qr)
     assert any("/NFC" in m.value for m in at.markdown)
 
 
@@ -224,7 +241,7 @@ def test_unknown_number_offers_registration_even_with_stale_service_class(
     secrets, monkeypatch
 ) -> None:
     monkeypatch.setattr(LoyaltyService, "get_progress", _raise_stale_not_found)
-    at = run("pages/1_Cliente.py", secrets)
+    at = run("app.py", secrets)
     at.text_input[0].set_value("3109998877")
     _first_button(at).click().run()
     assert not at.exception
@@ -236,7 +253,7 @@ def test_other_lookup_errors_are_not_hidden_as_unknown_number(secrets, monkeypat
         raise KeyError("bug")
 
     monkeypatch.setattr(LoyaltyService, "get_progress", broken)
-    at = run("pages/1_Cliente.py", secrets)
+    at = run("app.py", secrets)
     at.text_input[0].set_value("3109998877")
     _first_button(at).click().run()
     assert at.exception
@@ -264,7 +281,7 @@ def _code_for(secrets: dict) -> str:
 
 
 def _open_card(secrets: dict, phone: str) -> AppTest:
-    at = run("pages/1_Cliente.py", secrets)
+    at = run("app.py", secrets)
     at.text_input[0].set_value(phone)
     _first_button(at).click().run()
     assert not at.exception

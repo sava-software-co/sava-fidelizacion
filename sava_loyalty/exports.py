@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import io
+import zipfile
+
 import pandas as pd
 
 from .clock import BOGOTA
@@ -60,3 +63,12 @@ def lapsed_csv(lapsed: pd.DataFrame, consent: dict[str, bool]) -> bytes:
         }
     )
     return _to_csv(df)
+
+
+def all_data_zip(customers: pd.DataFrame, stamps: pd.DataFrame) -> bytes:
+    """One download with every CSV the admin may need (clientes.csv and sellos.csv)."""
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("clientes.csv", customers_csv(customers))
+        archive.writestr("sellos.csv", stamps_csv(stamps, customers))
+    return buffer.getvalue()

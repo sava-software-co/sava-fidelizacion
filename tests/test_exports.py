@@ -99,3 +99,12 @@ def test_lapsed_csv_lists_lapsed_customers_with_consent() -> None:
         retention.lapsed_customers(reports.stamps_df([]), reports.customers_df([]), NOW, 30), {}
     )
     assert empty.decode("utf-8-sig").startswith("nombre,celular,ultima_visita")
+
+
+def test_all_data_zip_holds_both_csvs() -> None:
+    import zipfile
+
+    empty = exports.all_data_zip(reports.customers_df([]), reports.stamps_df([]))
+    with zipfile.ZipFile(io.BytesIO(empty)) as archive:
+        assert sorted(archive.namelist()) == ["clientes.csv", "sellos.csv"]
+        assert archive.read("clientes.csv").startswith(b"\xef\xbb\xbf")
