@@ -394,8 +394,13 @@ a.sava-btn.ghost { background: #fff; border: 1px solid var(--line-strong); color
 [data-testid="stApp"] h1, [data-testid="stApp"] h2, [data-testid="stApp"] h3 { text-align: center; }
 .sava-panel { text-align: center; }
 .sava-panel .sava-facts, .sava-fact { text-align: left; }
-[data-testid="stWidgetLabel"] { justify-content: center; text-align: center; width: 100%; }
-[data-testid="stWidgetLabel"] p { text-align: center; width: 100%; }
+[data-testid="stWidgetLabel"] { justify-content: center; text-align: center; width: 100%; gap: 6px; }
+[data-testid="stWidgetLabel"] > div { flex: 0 0 auto; }
+[data-testid="stWidgetLabel"] p { text-align: center; }
+[data-testid="stElementContainer"]:has(> [data-testid="stPageLink"]) { width: 100% !important; }
+[data-testid="stPageLink"] { display: flex; justify-content: center; }
+[data-testid="stExpander"] summary, [data-testid="stExpander"] summary > span { justify-content: center; }
+[data-testid="stExpander"] summary > span > div { flex: 0 1 auto; width: auto; }
 [data-testid="stTextInput"] input, [data-testid="stNumberInput"] input { text-align: center; }
 [data-testid="stTabs"] [role="tablist"] { justify-content: center; }
 [data-testid="stAlert"] [data-testid="stMarkdownContainer"] p { text-align: center; }
