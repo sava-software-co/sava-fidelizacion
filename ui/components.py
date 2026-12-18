@@ -70,6 +70,38 @@ def render_progress(progress: Progress, business: Business) -> None:
     )
 
 
+def rule_facts(rule) -> list[tuple[str, str]]:
+    """What a customer (or the staff) needs to know about the active rule, as label/value pairs."""
+    facts = [
+        ("Premio", rule.reward_description),
+        ("Sellos para el premio", str(rule.stamps_required)),
+    ]
+    if rule.rule_type == "purchase" and rule.min_purchase_cop:
+        facts.append(("Compra mínima por sello", format_cop(rule.min_purchase_cop)))
+    else:
+        facts.append(("Cómo se gana", "Un sello por visita"))
+    facts.append(
+        ("Vigencia de cada sello", f"{rule.stamp_expiry_days} días")
+        if rule.stamp_expiry_days
+        else ("Vigencia de cada sello", "No vencen")
+    )
+    return facts
+
+
+def program_panel(ctx: Context, business: Business) -> None:
+    """Side panel for customers: the program in four facts and how to reach the business."""
+    rule = ctx.service.get_active_rule()
+    if rule is not None:
+        st.markdown(
+            '<div class="sava-panel soft"><div class="sava-h">Tu programa de fidelización</div>'
+            f"{blocks.facts_html(rule_facts(rule))}"
+            '<p class="sava-note" style="margin-top:10px">Pide tu código en el mostrador cada vez '
+            "que compres o te atiendan.</p></div>",
+            unsafe_allow_html=True,
+        )
+    contact_links(business)
+
+
 def contact_links(business: Business) -> None:
     if business.whatsapp:
         st.link_button(

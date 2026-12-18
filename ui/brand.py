@@ -12,11 +12,13 @@ ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / "assets"
 
 LEMA = "SAVA lleva la tecnología a tu negocio para hacerlo crecer"
-WHATSAPP_URL = "https://wa.me/573222074527"  # [DECISIÓN PENDIENTE DEL AUTOR: confirmar número]
-INSTAGRAM_URL = "https://www.instagram.com/savasoftware/"  # [DECISIÓN PENDIENTE DEL AUTOR]
+WHATSAPP_URL = "https://wa.me/573222074527"  # same line as sava-web and the other SAVA apps
+INSTAGRAM_URL = "https://www.instagram.com/savasoftware/"
+
+SITE_URL = "https://savasoftware.streamlit.app"
 
 COLIBRI = ASSETS / "sava-colibri.png"
-WORDMARK = ASSETS / "sava-logo-blanco.png"
+WORDMARK = ASSETS / "sava-logo-oscuro.png"  # dark wordmark for the white page (from sava-web)
 ICON = ASSETS / "sava-icon.png"
 
 
@@ -32,35 +34,56 @@ def data_uri(path: str | Path) -> str | None:
     return f"data:{mime};base64,{base64.b64encode(file.read_bytes()).decode()}"
 
 
+def topbar_html(title: str = "Fidelización", pill: str = "") -> str:
+    """Slim SAVA bar on top of every page: wordmark, product name and an optional status pill."""
+    mark = data_uri(WORDMARK)
+    img = f'<img src="{mark}" alt="SAVA Software">' if mark else "<b>SAVA</b>"
+    tag = f'<span class="sava-topbar-pill">{html.escape(pill)}</span>' if pill else ""
+    return (
+        f'<div class="sava-topbar">{img}<span class="sava-topbar-sep"></span>'
+        f'<span class="sava-topbar-title">{html.escape(title)}</span>{tag}</div>'
+    )
+
+
 def footer_html() -> str:
-    """Footer: SAVA wordmark, lema and WhatsApp / Instagram buttons (single line, no blank lines)."""
+    """SAVA brand card: big wordmark, name, lema, site link and WhatsApp / Instagram buttons."""
     mark = data_uri(WORDMARK)
     img = f'<img class="sava-wordmark" src="{mark}" alt="SAVA Software">' if mark else ""
+    site = SITE_URL.removeprefix("https://")
     return (
-        '<div class="sava-footer">'
+        '<div class="sava-footer"><div class="sava-brandcard">'
         f"{img}"
-        '<div class="sava-footer-by">Hecho por SAVA Software</div>'
+        "<div>"
+        '<div class="sava-brand-name">SAVA Software</div>'
+        '<div class="sava-footer-by">Hecho por SAVA Software · Buga, Tuluá y Cali</div>'
         f'<div class="sava-footer-lema">{html.escape(LEMA)}</div>'
+        f'<a class="sava-footer-site" href="{SITE_URL}" target="_blank" rel="noopener noreferrer">'
+        f"{site}</a>"
+        "</div>"
         '<div class="sava-footer-links">'
         f'<a class="sava-btn wa" href="{WHATSAPP_URL}" target="_blank" rel="noopener noreferrer">'
         "WhatsApp</a>"
         f'<a class="sava-btn ig" href="{INSTAGRAM_URL}" target="_blank" rel="noopener noreferrer">'
         "Instagram</a>"
-        "</div></div>"
+        "</div></div></div>"
     )
 
 
 def hero_html(
     name: str, logo_uri: str | None, tagline: str = "", *, eyebrow: str = "", bird_fallback: bool
 ) -> str:
-    """Centered header with the business logo (or the SAVA hummingbird as fallback)."""
+    """Business header: logo (or the SAVA hummingbird) beside the name on computers, stacked on
+    phones."""
+    wrap = "sava-hero-logo"
     if logo_uri:
         img = f'<img src="{html.escape(logo_uri)}" alt="logo">'
     elif bird_fallback and (bird := data_uri(COLIBRI)):
         img = f'<img class="sava-bird" src="{bird}" alt="SAVA">'
+        wrap += " sava-bird-wrap"
     else:
         img = ""
     chip = f'<div class="sava-eyebrow">{html.escape(eyebrow)}</div>' if eyebrow else ""
     sub = f"<p>{html.escape(tagline)}</p>" if tagline else ""
-    logo = f'<div class="sava-hero-logo">{img}</div>' if img else ""
-    return f'<div class="sava-hero">{chip}{logo}<h1>{html.escape(name)}</h1>{sub}</div>'
+    logo = f'<div class="{wrap}">{img}</div>' if img else ""
+    cls = "sava-hero" if img else "sava-hero no-logo"
+    return f'<div class="{cls}">{logo}<div>{chip}<h1>{html.escape(name)}</h1>{sub}</div></div>'

@@ -95,17 +95,17 @@ def page_setup(
     st.set_page_config(
         page_title=f"{business.name} · {title}" if business else f"SAVA · {title}",
         page_icon=str(brand.ICON) if brand.ICON.is_file() else "🎟️",
-        layout="centered",
+        layout="wide",  # width is capped in theme.py: roomy on computers, full width on phones
         initial_sidebar_state="collapsed",
     )
     st.markdown(
         theme.css(business.primary_color if business else theme.ACCENT, hide_sidebar=True),
         unsafe_allow_html=True,
     )
-    if audience == ADMIN:
-        st.markdown('<div class="sava-wide"></div>', unsafe_allow_html=True)
     ctx = load_context()
     business = ctx.service.get_business()
+    pill = {CUSTOMER: "Programa de fidelización", STAFF: "Mostrador", ADMIN: "Administración"}
+    st.markdown(brand.topbar_html("Fidelización", pill.get(audience, "")), unsafe_allow_html=True)
     if audience == CUSTOMER:
         if business is not None:
             render_brand(
@@ -170,6 +170,21 @@ def render_brand(
 def _initials(name: str) -> str:
     letters = "".join(p[0] for p in name.split()[:2]) or "S"
     return html.escape(letters.upper())
+
+
+def two_pane(ratio: tuple[float, float] = (3, 2)):
+    """Main column + side column on computers; on phones Streamlit stacks them (main first)."""
+    return st.columns(ratio, gap="large")
+
+
+def desk_only(name: str):
+    """Container shown on computers and hidden on phones (keeps the phone view short)."""
+    return st.container(key=f"desk_only_{name}")
+
+
+def section(title: str) -> None:
+    """Section title with the SAVA blue accent bar."""
+    st.markdown(f'<div class="sava-section">{html.escape(title)}</div>', unsafe_allow_html=True)
 
 
 def safe_page_link(page: str, label: str, icon: str, *, container=None) -> None:
