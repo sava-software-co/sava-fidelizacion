@@ -8,8 +8,8 @@ import plotly.graph_objects as go
 import streamlit as st
 
 import theme
+from sava_loyalty import exports, reminders, reports, retention
 from sava_loyalty import html_blocks as blocks
-from sava_loyalty import reminders, reports, retention
 from sava_loyalty.phone import format_phone
 from ui.bootstrap import ADMIN, page_setup, render_footer, require_role
 
@@ -226,6 +226,13 @@ with tab_ret:
                             width="stretch",
                         )
             _more_button("lapsed_page", shown, len(lapsed))
+            st.download_button(
+                "Descargar la lista (CSV)",
+                exports.lapsed_csv(lapsed, consent),
+                file_name="clientes_que_dejaron_de_venir.csv",
+                mime="text/csv",
+                width="stretch",
+            )
 
         st.markdown("**¿Cuántos canjean el premio?**")
         st.markdown(
