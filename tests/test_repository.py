@@ -49,12 +49,17 @@ class FakeSpreadsheet:
         return self.sheets[title]
 
 
-@pytest.fixture(params=["memory", "excel", "gsheets"])
+@pytest.fixture(params=["memory", "excel", "gsheets", "github"])
 def any_repo(request, tmp_path):
     if request.param == "memory":
         return InMemoryRepository()
     if request.param == "excel":
         return ExcelRepository(tmp_path / "data" / "loyalty.xlsx")
+    if request.param == "github":
+        from sava_loyalty.github_store import GitHubRepository
+        from tests.test_github_store import FakeClient
+
+        return GitHubRepository(FakeClient(), read_cache_seconds=0)
     return GoogleSheetsRepository(FakeSpreadsheet())
 
 

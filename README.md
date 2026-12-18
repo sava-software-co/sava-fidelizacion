@@ -60,40 +60,45 @@ Ver `.streamlit/secrets.example.toml`. Obligatorios: `staff_pin`, `admin_pin` (d
 ## Almacenamiento
 
 - `ExcelRepository`: un `.xlsx`, una hoja por entidad, escritura atómica con candado. Para demo y uso local.
+- `GitHubRepository`: el Excel en un repositorio privado vía API de GitHub (recomendado; ver sección siguiente).
 - `GoogleSheetsRepository`: `gspread` con cuenta de servicio (`gcp_service_account_json`, o la tabla `[gcp_service_account]`, y `sheet_id`). **Límites**: la API de Sheets tiene límites de escritura por minuto y no tiene transacciones; sirve para **un negocio con poco tráfico**. Cuando un cliente lo supere, el siguiente paso es Supabase/Postgres implementando el protocolo `Repository`.
-- Los clientes reales deben usar Google Sheets (o una base de datos): en Streamlit Community Cloud el disco es efímero y un Excel local se pierde al reiniciar. Por la misma razón, el logo subido desde Admin se pierde al reiniciar en Cloud; para producción, deja el logo en `assets/` dentro del repositorio privado del cliente.
+- Los clientes reales deben usar el repositorio privado de GitHub (o Google Sheets / una base de datos): en Streamlit Community Cloud el disco es efímero y un Excel local se pierde al reiniciar. Por la misma razón, el logo subido desde Admin se pierde al reiniciar en Cloud; para producción, deja el logo en `assets/` dentro del repositorio privado del cliente.
 
 ## Despliegue en Streamlit Community Cloud
 
-El código es público (así lo exige publicar la app); **los datos y las llaves son privados** y viven solo en Google Sheets y en los Secrets de Streamlit, nunca en este repositorio (`.gitignore` bloquea `secrets.toml`, `data/` y `*.xlsx`).
+El código es público (así lo exige publicar la app); **los datos y las llaves son privados** y viven solo en un repositorio privado de datos y en los Secrets de Streamlit, nunca en este repositorio (`.gitignore` bloquea `secrets.toml`, `data/` y `*.xlsx`).
 
 1. *New app* en Streamlit Community Cloud → repositorio `sava-software-co/sava-fidelizacion`, rama `main`, archivo `app.py`.
 2. *Advanced settings → Secrets*: pega el `secrets.toml` (ver abajo).
 3. Riesgo operativo: Community Cloud suspende las apps por inactividad; si el cliente paga soporte, avísale y considera un chequeo periódico.
 
-## Base de datos privada (Google Sheets) y token
+## Base de datos privada (repositorio de GitHub) y token
 
-Se hace una sola vez por cliente, en el navegador:
+El código es público; los datos viven en un **Excel dentro de un repositorio privado** de GitHub (`sava-fidelizacion-database`) y la app lo lee y escribe con un token. Escritura con bloqueo optimista (si dos personas guardan a la vez, se reintenta sobre los datos más recientes; no se pierden sellos). Cada guardado queda como un commit, lo que da historial y respaldo gratis.
 
-1. En [Google Cloud Console](https://console.cloud.google.com/) crea un proyecto y activa **Google Sheets API** y **Google Drive API**.
-2. *IAM y administración → Cuentas de servicio → Crear cuenta de servicio* (ej. `sava-fidelizacion`).
-3. Entra a esa cuenta → pestaña **Claves** → *Agregar clave → Crear clave nueva → JSON*. Se descarga un archivo `.json`: **ese es el token**. No lo subas a GitHub.
-4. Crea una hoja de cálculo vacía en Google Sheets (déjala **privada**) y compártela como **Editor** con el `client_email` del JSON. La app crea las pestañas y encabezados sola.
-5. En los Secrets de Streamlit pega:
+Se hace una sola vez por cliente:
+
+1. Crea el repositorio **privado** `sava-fidelizacion-database` (puede estar vacío; la app crea `data/loyalty.xlsx` sola).
+2. GitHub → tu foto → *Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token*.
+   - *Repository access*: **Only select repositories** → solo `sava-fidelizacion-database`.
+   - *Repository permissions*: **Contents → Read and write** (nada más).
+   - Vencimiento: el máximo permitido; anota la fecha de renovación.
+   - *Generate token* y **copia el token** (solo se muestra una vez).
+3. En los Secrets de Streamlit pega:
 
 ```toml
 staff_pin = "tu-pin-de-mostrador"
 admin_pin = "tu-pin-de-admin"            # distinto al anterior
 code_pepper = "una-frase-larga-y-aleatoria"
-storage_backend = "gsheets"
+storage_backend = "github"
 nfc_enabled = true
-sheet_id = "ID-DE-LA-HOJA"               # lo que está entre /d/ y /edit en la URL
-gcp_service_account_json = '''
-(pega aquí el contenido completo del archivo .json)
-'''
+github_repo = "dueño/sava-fidelizacion-database"
+github_token = "github_pat_..."
 ```
 
-6. Abre la app → **Admin → Datos**: debe decir "Google Sheets conectado" y mostrar el correo con el que compartiste la hoja.
+4. Abre la app → **Admin → Datos**: debe decir "Base de datos en GitHub privado". Si el repositorio fuera público, la app muestra una alerta roja.
+
+Notas: el límite de la API de GitHub (5.000 solicitudes/hora por token) sobra para un negocio; el historial de commits contiene los datos, así que mantén el repositorio privado. Alternativa: `storage_backend = "gsheets"` con una cuenta de servicio de Google (`sheet_id` y `gcp_service_account_json`, ver `secrets.example.toml`).
 
 ## Legal y datos personales
 

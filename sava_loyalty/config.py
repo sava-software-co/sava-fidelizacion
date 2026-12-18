@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
@@ -23,6 +24,10 @@ class AppConfig:
     gcp_service_account: dict[str, Any] = field(default_factory=dict)
     nfc_enabled: bool = False
     session_hours: float = 8.0
+    github_token: str = ""
+    github_repo: str = ""
+    github_path: str = "data/loyalty.xlsx"
+    github_branch: str = "main"
 
     @classmethod
     def from_mapping(cls, secrets: Mapping[str, Any]) -> AppConfig:
@@ -33,8 +38,8 @@ class AppConfig:
             return value
 
         backend = str(secrets.get("storage_backend", "excel")).strip().lower()
-        if backend not in {"excel", "gsheets"}:
-            raise ConfigError("storage_backend debe ser 'excel' o 'gsheets'.")
+        if backend not in {"excel", "gsheets", "github"}:
+            raise ConfigError("storage_backend debe ser 'excel', 'gsheets' o 'github'.")
         sheet_id = str(secrets.get("sheet_id", "") or "").strip()
         service_account = dict(secrets.get("gcp_service_account", {}) or {})
         raw_json = str(secrets.get("gcp_service_account_json", "") or "").strip()
@@ -48,6 +53,12 @@ class AppConfig:
                 "Con 'gsheets' se requieren 'sheet_id' y la llave de la cuenta de servicio "
                 "(gcp_service_account_json)."
             )
+        github_repo = str(secrets.get("github_repo", "") or "").strip()
+        github_token = str(secrets.get("github_token", "") or "").strip()
+        if backend == "github":
+            github_repo, github_token = req("github_repo"), req("github_token")
+            if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", github_repo):
+                raise ConfigError("github_repo debe tener el formato 'dueño/repositorio'.")
         staff_pin, admin_pin = req("staff_pin"), req("admin_pin")
         if staff_pin == admin_pin:
             raise ConfigError("staff_pin y admin_pin deben ser distintos.")
@@ -61,4 +72,8 @@ class AppConfig:
             gcp_service_account=service_account,
             nfc_enabled=bool(secrets.get("nfc_enabled", False)),
             session_hours=float(secrets.get("session_hours", 8)),
+            github_token=github_token,
+            github_repo=github_repo,
+            github_path=str(secrets.get("github_path", "data/loyalty.xlsx")),
+            github_branch=str(secrets.get("github_branch", "main")),
         )
