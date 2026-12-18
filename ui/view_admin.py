@@ -177,13 +177,9 @@ def render(ctx, business) -> None:
                     step=1000,
                     value=(rule.min_purchase_cop if rule and rule.min_purchase_cop else 50_000),
                 )
-            advanced = st.expander("Opciones avanzadas")
-            hours = advanced.number_input(
-                "Horas mínimas entre sellos (antiabuso; 20 = un sello por día)",
-                0,
-                24 * 90,
-                value=rule.min_hours_between_stamps if rule else 20,
-            )
+            # Every new code from the counter is a new purchase and always earns its stamp,
+            # so there is no waiting time to set here.
+            hours = rule.min_hours_between_stamps if rule else 0
             never = st.checkbox(
                 "Los sellos nunca vencen", value=bool(rule) and rule.stamp_expiry_days is None
             )
@@ -195,7 +191,7 @@ def render(ctx, business) -> None:
                     3650,
                     value=(rule.stamp_expiry_days if rule and rule.stamp_expiry_days else 120),
                 )
-            carry = advanced.checkbox(
+            carry = st.expander("Opciones avanzadas").checkbox(
                 "Los sellos de versiones anteriores siguen contando",
                 value=rule.carry_over if rule else True,
             )

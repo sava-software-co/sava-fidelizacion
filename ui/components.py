@@ -177,28 +177,42 @@ def code_generator(ctx: Context, business: Business, staff_label: str, *, key: s
             st.error(str(exc))
         else:
             st.session_state[state] = {
+                "id": auth.id,
                 "plain": plain,
                 "expires_at": auth.expires_at,
                 "total": int(business.code_ttl_minutes) * 60,
                 "amount": auth.amount_cop,
             }
 
-    # No timer re-runs here: the bar drains by itself in the browser, so the page stays still
-    # and every tap answers at once. The service still rejects a code once it has expired.
     shown = st.session_state.get(state)
-    if shown:
-        left = int((shown["expires_at"] - ctx.clock()).total_seconds())
-        if left <= 0:
-            st.session_state.pop(state, None)
-            st.warning("El código venció. Genera uno nuevo.")
-        else:
-            hour = format_bogota(shown["expires_at"]).split(" ", 1)[1]
-            st.markdown(
-                blocks.code_html(shown["plain"], left, shown["total"], hour),
-                unsafe_allow_html=True,
-            )
-            if shown.get("amount") is not None:
-                st.caption(f"Compra registrada en este código: {format_cop(int(shown['amount']))}")
+    if shown and shown.get("used"):
+        st.success("Código usado: el sello ya quedó en la tarjeta del cliente.")
+    elif shown:
+        _live_code(ctx, state)
+
+
+@st.fragment(run_every="4s")
+def _live_code(ctx: Context, state: str) -> None:
+    """The code on screen. Every few seconds only this box checks the code (from memory, no
+    download): once the customer uses it, it disappears and can't be read off the screen again.
+    The countdown bar itself drains in the browser."""
+    shown = st.session_state.get(state)
+    if not shown or shown.get("used"):
+        return
+    left = int((shown["expires_at"] - ctx.clock()).total_seconds())
+    if left <= 0:
+        st.session_state.pop(state, None)
+        st.warning("El código venció. Genera uno nuevo.")
+        return
+    if shown.get("id") and not ctx.service.code_is_open(shown["id"]):
+        st.session_state[state] = {"used": True}
+        st.rerun(scope="app")
+    hour = format_bogota(shown["expires_at"]).split(" ", 1)[1]
+    st.markdown(
+        blocks.code_html(shown["plain"], left, shown["total"], hour), unsafe_allow_html=True
+    )
+    if shown.get("amount") is not None:
+        st.caption(f"Compra registrada en este código: {format_cop(int(shown['amount']))}")
 
 
 def _bird_icon() -> str:

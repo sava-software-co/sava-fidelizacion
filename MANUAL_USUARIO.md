@@ -8,7 +8,7 @@ La app es **una sola pantalla** con **un solo enlace** por negocio. Arriba está
 1. Toca **⚙️ Administración** arriba y escribe el PIN de administración.
 2. Pestaña **Negocio**:
    - **Datos del negocio:** nombre, color, logo, WhatsApp, enlace de pago, política de datos y vigencia del código. Guarda.
-   - **Regla del premio:** "por visita" o "por compra", sellos necesarios, premio, compra mínima y vigencia de los sellos. Las horas entre sellos están en **Opciones avanzadas**. Mira cómo la verá tu cliente y pulsa **Guardar regla**.
+   - **Regla del premio:** "por visita" o "por compra", sellos necesarios, premio, compra mínima y vigencia de los sellos. Cada código nuevo del mostrador suma su sello aunque el cliente haya comprado hace pocos minutos. Mira cómo la verá tu cliente y pulsa **Guardar regla**.
    - **Tu enlace y QR:** la app detecta su dirección y te da un solo enlace con su **QR**. Ese mismo enlace sirve para clientes, mostrador y administración: grábalo en el chip NFC, imprime el QR o envíalo por WhatsApp.
 3. Pestaña **Resumen**: cuántos clientes, sellos y premios entregados llevas.
 
