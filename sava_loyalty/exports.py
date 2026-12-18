@@ -43,3 +43,18 @@ def stamps_csv(stamps: pd.DataFrame, customers: pd.DataFrame) -> bytes:
         }
     )
     return _to_csv(df)
+
+
+def at_risk_csv(at_risk: pd.DataFrame) -> bytes:
+    """At-risk customers (output of ``reports.at_risk_customers``) for a call/WhatsApp list."""
+    df = pd.DataFrame(
+        {
+            "nombre": at_risk["name"],
+            "celular": at_risk["phone_e164"].map(format_phone),
+            "ultima_visita": _local(at_risk["last_visit"]) if len(at_risk) else [],
+            "dias_sin_venir": at_risk["days_since"],
+            "frecuencia_habitual_dias": at_risk["usual_days"].round(1) if len(at_risk) else [],
+            "consentimiento": at_risk["data_consent"].map({True: "sí", False: "no"}),
+        }
+    )
+    return _to_csv(df)

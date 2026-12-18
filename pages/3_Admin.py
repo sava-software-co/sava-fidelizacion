@@ -8,12 +8,13 @@ from PIL import Image, UnidentifiedImageError
 
 import theme
 from sava_loyalty import html_blocks as blocks
-from sava_loyalty import reports
+from sava_loyalty import insights, reports
 from sava_loyalty.card import stamp_card_html
 from sava_loyalty.demo import DEMO_KINDS, seed_demo
-from sava_loyalty.exports import customers_csv, stamps_csv
+from sava_loyalty.exports import at_risk_csv, customers_csv, stamps_csv
 from sava_loyalty.models import Business
 from sava_loyalty.money import format_cop
+from sava_loyalty.phone import mask_phone
 from sava_loyalty.qr import CUSTOMER_PATH, NFC_PATH, app_base_url, page_link, qr_svg
 from ui.bootstrap import ADMIN, ROOT, page_setup, render_footer, require_role, safe_page_link
 
@@ -27,8 +28,8 @@ cust_df = reports.customers_df(ctx.repo.list_customers())
 stamps_df = reports.stamps_df(ctx.repo.list_stamps())
 red_df = reports.redemptions_df(ctx.repo.list_redemptions())
 
-tab_home, tab_biz, tab_rule, tab_links, tab_rep, tab_data = st.tabs(
-    ["Inicio", "Negocio", "Regla", "Enlaces", "Reportes", "Datos"]
+tab_home, tab_biz, tab_rule, tab_links, tab_rep, tab_data, tab_remind = st.tabs(
+    ["Inicio", "Negocio", "Regla", "Enlaces", "Reportes", "Datos", "Recordatorios"]
 )
 
 
@@ -279,6 +280,77 @@ with tab_rep:
         ),
         unsafe_allow_html=True,
     )
+    statuses = (
+        insights.customer_statuses(
+            ctx.repo.list_customers(),
+            ctx.repo.list_stamps(),
+            ctx.repo.list_redemptions(),
+            rule,
+            now,
+        )
+        if rule is not None
+        else []
+    )
+    status_by_id = {s.customer.id: s for s in statuses}
+    usual = reports.median_return_days(stamps_df)
+    rate = reports.redemption_rate(red_df, insights.reward_ready_ids(statuses))
+    at_risk = reports.at_risk_customers(stamps_df, cust_df, now)
+    st.markdown("**Así va tu programa**")
+    st.markdown(
+        blocks.kpis_html(
+            [
+                (str(reports.new_customers(cust_df, now)), "Nuevos (30 días)"),
+                (f"{usual:.0f} días" if usual is not None else "—", "Regresan cada"),
+                (str(reports.redemptions_since(red_df, now)), "Canjes (30 días)"),
+                (f"{rate:.0%}" if rate is not None else "—", "Tasa de canje"),
+                (str(len(at_risk)), "Clientes en riesgo"),
+            ]
+        ),
+        unsafe_allow_html=True,
+    )
+    st.caption(
+        "Regresan cada: mediana de días entre visitas. Tasa de canje: clientes que reclamaron "
+        "su premio entre los que lo alcanzaron. En riesgo: no vienen hace más de 30 días o del "
+        "doble de lo que suelen tardar."
+    )
+    st.markdown("**Clientes en riesgo**")
+    if at_risk.empty:
+        st.info("Ningún cliente frecuente está en riesgo por ahora.")
+    else:
+        for row in at_risk.head(30).itertuples(index=False):
+            info, action = st.columns([3, 1], vertical_alignment="center")
+            info.markdown(
+                blocks.person_html(
+                    row.first_name,
+                    f"{mask_phone(row.phone_e164)} · suele venir cada {row.usual_days:.0f} días",
+                    f"{row.days_since} días sin venir",
+                ),
+                unsafe_allow_html=True,
+            )
+            if bool(row.data_consent) and business is not None:
+                progress = status_by_id.get(row.customer_id)
+                message = insights.comeback_message(
+                    row.first_name,
+                    business.name,
+                    have=progress.count if progress else 0,
+                    required=rule.stamps_required if rule else 0,
+                    reward=rule.reward_description if rule else "",
+                )
+                action.link_button(
+                    "Escribir",
+                    insights.whatsapp_link(row.phone_e164, message),
+                    width="stretch",
+                    key=f"risk_{row.customer_id}",
+                )
+        if len(at_risk) > 30:
+            st.caption(f"Se muestran 30 de {len(at_risk)}. Descarga la lista completa.")
+        st.download_button(
+            "Descargar clientes en riesgo (CSV)",
+            at_risk_csv(at_risk),
+            "clientes-en-riesgo.csv",
+            "text/csv",
+            width="stretch",
+        )
     if stamps_df.empty:
         st.info("Todavía no hay sellos para graficar.")
     else:
@@ -372,5 +444,52 @@ with tab_data:
         st.caption(
             "Ya hay clientes registrados; los datos demo están bloqueados para proteger tu información."
         )
+
+# ------------------------------------------------------------------ Recordatorios
+with tab_remind:
+    st.markdown(
+        '<div class="sava-panel"><div class="sava-h">Recordatorios por WhatsApp</div>'
+        "Los mensajes se envían uno por uno desde el WhatsApp del negocio: el botón abre el chat "
+        "con el texto listo y tú decides si lo envías. Solo aparecen clientes que autorizaron "
+        "el tratamiento de sus datos.</div>",
+        unsafe_allow_html=True,
+    )
+    if business is None or rule is None:
+        st.info("Configura el negocio y la regla de sellos para ver recordatorios.")
+    else:
+        groups = insights.reminder_candidates(
+            ctx.repo.list_customers(),
+            ctx.repo.list_stamps(),
+            ctx.repo.list_redemptions(),
+            rule,
+            business.name,
+            now,
+        )
+        empty_texts = {
+            insights.ReminderKind.REWARD_READY: "Nadie tiene un premio pendiente por reclamar.",
+            insights.ReminderKind.EXPIRING: f"No hay sellos por vencer en los próximos {insights.DEFAULT_EXPIRY_WINDOW_DAYS} días.",
+            insights.ReminderKind.ONE_AWAY: "Nadie está a un sello del premio por ahora.",
+        }
+        for kind, title in insights.REMINDER_TITLES.items():
+            items = groups.group(kind)
+            st.markdown(f"**{title} ({len(items)})**")
+            if not items:
+                st.caption(empty_texts[kind])
+                continue
+            for item in items:
+                info, action = st.columns([3, 1], vertical_alignment="center")
+                info.markdown(
+                    blocks.person_html(
+                        item.customer.first_name,
+                        f"{mask_phone(item.customer.phone_e164)} · {item.reason}",
+                    ),
+                    unsafe_allow_html=True,
+                )
+                action.link_button(
+                    "Escribir por WhatsApp",
+                    item.link,
+                    width="stretch",
+                    key=f"wa_{kind}_{item.customer.id}",
+                )
 
 render_footer()

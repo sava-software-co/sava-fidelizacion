@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0 (2026-12-18)
+- **Admin → Recordatorios** (pestaña nueva): lista de clientes para escribirles por WhatsApp, uno por uno, desde el WhatsApp del negocio. Tres grupos: *Premio listo sin canjear*, *Sellos por vencer* (en los próximos 7 días, contados por días de Bogotá) y *A un sello del premio*. Cada cliente aparece con su primer nombre, el celular enmascarado, el motivo y el botón "Escribir por WhatsApp", que abre el chat con el mensaje listo (enlace `wa.me`). Nada se envía solo: el negocio decide si lo manda. Solo aparecen clientes que autorizaron el tratamiento de sus datos y cada cliente sale en un solo grupo (prioridad: premio listo, sellos por vencer, a un sello).
+- **Admin → Reportes**: nuevos indicadores de los últimos 30 días: clientes nuevos (junto a los activos que ya se mostraban), cada cuántos días regresan (mediana), premios canjeados, tasa de canje (clientes que reclamaron su premio entre los que lo alcanzaron) y clientes en riesgo.
+- **Clientes en riesgo**: clientes con 2 o más sellos que no vienen hace más de 30 días o del doble de lo que suelen tardar. Se listan con primer nombre, celular enmascarado y días sin venir, con botón "Escribir" (WhatsApp, solo si autorizaron sus datos) y descarga en CSV.
+- Nuevo módulo puro `sava_loyalty.insights` (estado por cliente, sellos por vencer, mensajes y enlaces `wa.me`); `reports` suma `return_intervals`, `median_return_days`, `at_risk_customers`, `new_customers`, `redemptions_since` y `redemption_rate`; `exports.at_risk_csv`. Todo con pruebas.
+
 ## 0.3.2 (2026-12-18)
 - Corrige: un número no registrado mostraba un error en Cliente y NFC en vez del registro. Tras una actualización, Streamlit conservaba el servicio creado con el código anterior; ahora el servicio se recrea cuando cambia el código y el caso "cliente no encontrado" se reconoce aunque venga de una copia anterior del módulo.
 - Los errores ya no muestran detalles técnicos al cliente (los detalles quedan en los registros de Streamlit Cloud).

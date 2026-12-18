@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
@@ -10,6 +11,7 @@ from streamlit.testing.v1 import AppTest
 
 from sava_loyalty.clock import system_clock
 from sava_loyalty.demo import seed_demo
+from sava_loyalty.models import Customer, Stamp
 from sava_loyalty.repository import ExcelRepository
 from sava_loyalty.services import LoyaltyService
 
@@ -156,9 +158,9 @@ def test_counter_redeem_requires_reward_and_pin(secrets) -> None:
     assert any("¡Premio entregado!" in m.value for m in at.markdown)
 
 
-def test_admin_has_six_tabs_checklist_and_qr(secrets) -> None:
+def test_admin_has_seven_tabs_checklist_and_qr(secrets) -> None:
     at = _login("pages/3_Admin.py", "2222", secrets)
-    assert len(at.tabs) == 6
+    assert len(at.tabs) == 7
     assert any('class="sava-checklist"' in m.value for m in at.markdown)
     base = next(t for t in at.text_input if t.label == "Dirección de tu app")
     base.set_value("https://mi-negocio.streamlit.app").run()
@@ -208,3 +210,50 @@ def test_other_lookup_errors_are_not_hidden_as_unknown_number(secrets, monkeypat
     at.text_input[0].set_value("3109998877")
     at.button[0].click().run()
     assert at.exception
+
+
+def test_admin_reminders_tab_lists_whatsapp_links(secrets) -> None:
+    at = _login("pages/3_Admin.py", "2222", secrets)
+    assert [t.label for t in at.tabs][-1] == "Recordatorios"
+    assert any("Recordatorios por WhatsApp" in m.value for m in at.markdown)
+    assert any("Premio listo sin canjear (1)" in m.value for m in at.markdown)
+    assert any("A un sello del premio (1)" in m.value for m in at.markdown)
+    assert any("No hay sellos por vencer" in c.value for c in at.caption)
+    links = [b for b in at.link_button if b.label == "Escribir por WhatsApp"]
+    assert len(links) == 2
+    assert all(b.proto.url.startswith("https://wa.me/57300000000") for b in links)
+    assert all("3000000001" not in m.value for m in at.markdown if "sava-person" in m.value)
+
+
+def test_admin_reports_show_program_kpis_and_at_risk_customer(secrets) -> None:
+    repo = ExcelRepository(secrets["excel_path"])
+    now = system_clock()
+    rule_id = repo.get_business().active_rule_id
+    repo.add_customer(
+        Customer(
+            id="cus_riesgo",
+            name="Rita Riesgo",
+            phone_e164="+573000000099",
+            created_at=now - timedelta(days=200),
+            data_consent=True,
+            consent_at=now - timedelta(days=200),
+        )
+    )
+    for i, age in enumerate((100, 90)):
+        repo.add_stamp(
+            Stamp(
+                id=f"stp_riesgo_{i}",
+                customer_id="cus_riesgo",
+                rule_id=rule_id,
+                created_at=now - timedelta(days=age),
+                auth_code_id="seed",
+            )
+        )
+    at = _login("pages/3_Admin.py", "2222", secrets)
+    kpis = " ".join(m.value for m in at.markdown if "sava-kpis" in m.value)
+    for label in ("Nuevos (30 días)", "Regresan cada", "Tasa de canje", "Clientes en riesgo"):
+        assert label in kpis
+    assert any("Rita" in m.value and "300 *** 0099" in m.value for m in at.markdown)
+    risk = [b for b in at.link_button if b.label == "Escribir"]
+    assert len(risk) == 1 and risk[0].proto.url.startswith("https://wa.me/573000000099?text=")
+    assert any(b.label == "Descargar clientes en riesgo (CSV)" for b in at.get("download_button"))
