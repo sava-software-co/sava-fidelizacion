@@ -15,7 +15,16 @@ from sava_loyalty.exports import customers_csv, stamps_csv
 from sava_loyalty.models import Business
 from sava_loyalty.money import format_cop
 from sava_loyalty.qr import CUSTOMER_PATH, NFC_PATH, app_base_url, page_link, qr_svg
-from ui.bootstrap import ADMIN, ROOT, page_setup, render_footer, require_role, safe_page_link
+from ui.bootstrap import (
+    ADMIN,
+    ROOT,
+    page_setup,
+    render_footer,
+    require_role,
+    safe_page_link,
+    section,
+    two_pane,
+)
 
 ctx, business = page_setup("Administración", require_business=False, audience=ADMIN)
 require_role(ctx, "admin", "Administración")
@@ -60,49 +69,61 @@ def detected_base_url() -> str:
 
 # ------------------------------------------------------------------ Inicio
 with tab_home:
-    st.markdown("**Para dejar todo listo**")
-    st.markdown(
-        blocks.checklist_html(
-            [
-                (
-                    "Datos del negocio",
-                    "Nombre, color y logo (pestaña Negocio).",
-                    business is not None,
-                ),
-                (
-                    "Regla de sellos",
-                    "Cuántos sellos y cuál es el premio (pestaña Regla).",
-                    rule is not None,
-                ),
-                (
-                    "Comparte el enlace o el QR",
-                    "Imprímelo para el mostrador (pestaña Enlaces).",
-                    not cust_df.empty,
-                ),
-                (
-                    "Primer sello",
-                    "Genera un código en el Mostrador y suma un sello.",
-                    not stamps_df.empty,
-                ),
-            ]
-        ),
-        unsafe_allow_html=True,
-    )
-    if business is not None and rule is not None:
+    home_left, home_right = two_pane((1, 1))
+    with home_left:
+        section("Para dejar todo listo")
         st.markdown(
-            blocks.kpis_html(
+            blocks.checklist_html(
                 [
-                    (str(len(cust_df)), "Clientes"),
-                    (str(reports.active_customers(stamps_df, now)), "Activos (30 días)"),
-                    (str(len(stamps_df)), "Sellos"),
-                    (str(reports.redemptions_count(red_df)), "Premios canjeados"),
+                    (
+                        "Datos del negocio",
+                        "Nombre, color y logo (pestaña Negocio).",
+                        business is not None,
+                    ),
+                    (
+                        "Regla de sellos",
+                        "Cuántos sellos y cuál es el premio (pestaña Regla).",
+                        rule is not None,
+                    ),
+                    (
+                        "Comparte el enlace o el QR",
+                        "Imprímelo para el mostrador (pestaña Enlaces).",
+                        not cust_df.empty,
+                    ),
+                    (
+                        "Primer sello",
+                        "Genera un código en el Mostrador y suma un sello.",
+                        not stamps_df.empty,
+                    ),
                 ]
             ),
             unsafe_allow_html=True,
         )
-        safe_page_link("pages/2_Mostrador.py", "Ir al Mostrador", "🧾")
-        safe_page_link("pages/1_Cliente.py", "Probar como cliente", "🎟️")
-        safe_page_link("pages/5_Seguimiento.py", "Recordatorios y clientes que vuelven", "💬")
+    with home_right:
+        if business is not None and rule is not None:
+            section("Tu programa en números")
+            st.markdown(
+                blocks.kpis_html(
+                    [
+                        (str(len(cust_df)), "Clientes"),
+                        (str(reports.active_customers(stamps_df, now)), "Activos (30 días)"),
+                        (str(len(stamps_df)), "Sellos"),
+                        (str(reports.redemptions_count(red_df)), "Premios canjeados"),
+                    ]
+                ),
+                unsafe_allow_html=True,
+            )
+            link_a, link_b = st.columns(2)
+            safe_page_link("pages/2_Mostrador.py", "Ir al Mostrador", "🧾", container=link_a)
+            safe_page_link("pages/1_Cliente.py", "Probar como cliente", "🎟️", container=link_b)
+            safe_page_link("pages/5_Seguimiento.py", "Recordatorios y clientes que vuelven", "💬")
+        else:
+            st.markdown(
+                '<div class="sava-panel soft"><div class="sava-h">Empieza por aquí</div>'
+                "Completa los datos del negocio y la regla de sellos. Después verás aquí tus "
+                "clientes, sellos y premios.</div>",
+                unsafe_allow_html=True,
+            )
 
 # ------------------------------------------------------------------ Negocio
 with tab_biz:
@@ -196,7 +217,7 @@ with tab_rule:
             "Los sellos de versiones anteriores siguen contando",
             value=rule.carry_over if rule else True,
         )
-        st.markdown("**Así la verá tu cliente**")
+        section("Así la verá tu cliente")
         st.markdown(
             stamp_card_html(
                 min(2, int(required)),
@@ -250,12 +271,12 @@ with tab_links:
         targets = [("Tarjeta del cliente", CUSTOMER_PATH, "qr-cliente.svg")]
         if ctx.config.nfc_enabled:
             targets.append(("Acceso NFC", NFC_PATH, "qr-nfc.svg"))
-        for title, path, filename in targets:
+        for col, (title, path, filename) in zip(st.columns(len(targets)), targets, strict=True):
             url = page_link(base, path)
             svg = qr_svg(url)
-            st.markdown(f"**{title}**")
-            st.markdown(blocks.qr_html(svg, url), unsafe_allow_html=True)
-            st.download_button(
+            col.markdown(f'<div class="sava-section">{title}</div>', unsafe_allow_html=True)
+            col.markdown(blocks.qr_html(svg, url), unsafe_allow_html=True)
+            col.download_button(
                 "Descargar QR (SVG)",
                 svg,
                 filename,
@@ -286,12 +307,18 @@ with tab_rep:
     if stamps_df.empty:
         st.info("Todavía no hay sellos para graficar.")
     else:
-        freq = st.radio("Agrupar por", ["Día", "Semana"], horizontal=True)
+        chart_col, top_col = two_pane((3, 2))
+        chart_col.markdown(
+            '<div class="sava-section">Sellos en el tiempo</div>', unsafe_allow_html=True
+        )
+        freq = chart_col.radio("Agrupar por", ["Día", "Semana"], horizontal=True)
         series = reports.stamps_per_period(stamps_df, "D" if freq == "Día" else "W")
         fig = px.bar(series, x="period", y="stamps", labels={"period": "", "stamps": "Sellos"})
-        fig.update_traces(marker_color=business.primary_color if business else theme.ACCENT)
+        fig.update_traces(
+            marker_color=theme.chrome_accent(business.primary_color if business else theme.ACCENT)
+        )
         fig.update_layout(
-            template="plotly_dark",
+            template="plotly_white",
             paper_bgcolor="rgba(0,0,0,0)",
             plot_bgcolor="rgba(0,0,0,0)",
             margin={"l": 0, "r": 0, "t": 10, "b": 0},
@@ -299,16 +326,22 @@ with tab_rep:
         )
         if series["stamps"].max() <= 8:
             fig.update_yaxes(dtick=1)
-        st.plotly_chart(fig, width="stretch")
-        st.markdown("**Mejores clientes**")
-        top = reports.top_customers(stamps_df, cust_df).rename(
-            columns={"name": "Cliente", "stamps": "Sellos"}
+        chart_col.plotly_chart(fig, width="stretch")
+        top = reports.top_customers(stamps_df, cust_df)
+        top_col.markdown('<div class="sava-section">Mejores clientes</div>', unsafe_allow_html=True)
+        top_col.markdown(
+            blocks.ranking_html(
+                [
+                    (str(row.name), "Sellos acumulados", str(int(row.stamps)))
+                    for row in top.itertuples(index=False)
+                ]
+            ),
+            unsafe_allow_html=True,
         )
-        st.dataframe(top, hide_index=True, width="stretch")
 
 # ------------------------------------------------------------------ Datos
 with tab_data:
-    st.markdown("**Almacenamiento**")
+    section("Almacenamiento")
     if ctx.config.storage_backend == "github":
         try:
             private = ctx.repo.is_private()
@@ -331,7 +364,7 @@ with tab_data:
             "Excel local: sirve para pruebas. En Streamlit Cloud se borra al reiniciar; "
             "para clientes reales usa el repositorio privado de GitHub."
         )
-    st.markdown("**Exportar (CSV)**")
+    section("Exportar (CSV)")
     d1, d2 = st.columns(2)
     d1.download_button(
         "Clientes", customers_csv(cust_df), "clientes.csv", "text/csv", width="stretch"
@@ -341,24 +374,25 @@ with tab_data:
     )
 
     if business is not None:
-        st.markdown("**Historial de reglas**")
-        st.dataframe(
-            [
-                {
-                    "Versión": r.version,
-                    "Sellos": r.stamps_required,
-                    "Premio": r.reward_description,
-                    "Mínimo": format_cop(r.min_purchase_cop) if r.min_purchase_cop else "—",
-                    "Horas": r.min_hours_between_stamps,
-                    "Vence (días)": r.stamp_expiry_days or "nunca",
-                }
-                for r in ctx.repo.list_rules()
-            ],
-            hide_index=True,
-            width="stretch",
+        section("Historial de reglas")
+        st.markdown(
+            blocks.ranking_html(
+                [
+                    (
+                        f"Versión {r.version} · {r.reward_description}",
+                        f"{r.stamps_required} sellos · mínimo "
+                        f"{format_cop(r.min_purchase_cop) if r.min_purchase_cop else '—'} · "
+                        f"{r.min_hours_between_stamps} h entre sellos · vence: "
+                        f"{f'{r.stamp_expiry_days} días' if r.stamp_expiry_days else 'nunca'}",
+                        "Activa" if rule is not None and r.id == rule.id else "",
+                    )
+                    for r in sorted(ctx.repo.list_rules(), key=lambda x: x.version, reverse=True)
+                ]
+            ),
+            unsafe_allow_html=True,
         )
 
-    st.markdown("**Datos de demostración**")
+    section("Datos de demostración")
     if cust_df.empty:
         st.caption(
             "Solo se pueden cargar en un sistema vacío. Reemplazan el nombre y la regla del negocio."

@@ -20,7 +20,7 @@ ctx, business = page_setup("Seguimiento", audience=ADMIN)
 require_role(ctx, "admin", "Seguimiento")
 now = ctx.clock()
 rule = ctx.service.get_active_rule()
-accent = business.primary_color if business else theme.ACCENT
+accent = theme.chrome_accent(business.primary_color if business else theme.ACCENT)
 
 customers = ctx.repo.list_customers()
 stamps = ctx.repo.list_stamps()

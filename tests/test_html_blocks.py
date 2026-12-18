@@ -114,3 +114,25 @@ def test_card_new_features() -> None:
     assert "--sz:32px" in stamp_card_html(0, 30, "#8B5CF6", "x")
     assert "#2563EB" in stamp_card_html(0, 5, "not-a-color", "x")
     assert "Tarjeta de fidelización" in stamp_card_html(0, 5, "#2563EB", "x")
+
+
+def test_facts_and_ranking_escape_and_count() -> None:
+    from sava_loyalty.html_blocks import facts_html, ranking_html
+
+    facts = facts_html([("Premio", "<b>Corte</b>"), ("Sellos", "5")])
+    assert facts.count('class="sava-fact"') == 2
+    assert "&lt;b&gt;Corte&lt;/b&gt;" in facts
+    rank = ranking_html([("Ana <x>", "Sellos", "7"), ("Luis", "Sellos", "3")])
+    assert rank.count('class="sava-rank-item"') == 2
+    assert "<i>1</i>" in rank and "<i>2</i>" in rank
+    assert "Ana &lt;x&gt;" in rank
+    assert "\n" not in facts + rank
+
+
+def test_white_business_color_falls_back_to_sava_blue() -> None:
+    import theme
+
+    assert theme.chrome_accent("#FFFFFF") == theme.ACCENT
+    assert theme.chrome_accent("#B91C1C") == "#B91C1C"
+    assert theme.chrome_accent("not-a-color") == theme.ACCENT
+    assert "--accent: #2563EB" in theme.css("#FFFFFF")

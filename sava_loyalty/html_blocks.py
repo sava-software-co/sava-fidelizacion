@@ -122,3 +122,22 @@ def qr_html(svg: str, url: str) -> str:
     if not svg.lstrip().startswith("<svg"):
         raise ValueError("Se esperaba un SVG.")
     return f'<div class="sava-qr">{svg}</div><div class="sava-link">{escape(url)}</div>'
+
+
+def facts_html(items: Sequence[tuple[str, str]]) -> str:
+    """Label / value rows ("Premio", "Corte gratis") for the side panels."""
+    rows = "".join(
+        f'<div class="sava-fact"><span>{escape(label)}</span><b>{escape(value)}</b></div>'
+        for label, value in items
+    )
+    return f'<div class="sava-facts">{rows}</div>'
+
+
+def ranking_html(items: Sequence[tuple[str, str, str]]) -> str:
+    """Ranked cards from ``(name, detail, value)``; replaces tables on phones and computers."""
+    rows = "".join(
+        f'<div class="sava-rank-item"><i>{i + 1}</i>'
+        f"<div><b>{escape(name)}</b><span>{escape(detail)}</span></div><em>{escape(value)}</em></div>"
+        for i, (name, detail, value) in enumerate(items)
+    )
+    return f'<div class="sava-rank">{rows}</div>'
