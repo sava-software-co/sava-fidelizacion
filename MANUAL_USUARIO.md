@@ -17,6 +17,11 @@ Todo se hace desde la app web; no hay que correr scripts.
 4. Pestaña **2 · Sello**: escribe el celular y pulsa Enter; verás el nombre y los sellos del cliente. Luego el código (+ valor de la compra si la regla es por compra) y **Sumar sello**. Si el cliente es nuevo, usa **Registrar cliente nuevo**.
 5. Pestaña **3 · Premio**: celular, tu PIN y **Entregar premio**. Si aún no completa los sellos, la app te dice cuántos le faltan. Se descuentan los sellos más antiguos.
 
+## Seguimiento (administrador)
+Entra desde **Admin** → **Recordatorios y clientes que vuelven** (pide el PIN de administración).
+1. Pestaña **Recordatorios**: la app arma la lista de clientes a quienes vale la pena escribir hoy: **Premio listo**, **Sellos por vencer** (eliges si avisar con 3, 7, 15 o 30 días) y **A un sello** del premio. Pulsa **Abrir en WhatsApp**: se abre tu WhatsApp con el mensaje ya escrito para esa persona; revísalo y envíalo tú. Marca **Ya lo envié** para sacarlo de la lista mientras dure la sesión. Solo aparecen clientes que autorizaron el uso de sus datos. Son mensajes uno a uno, nunca envíos masivos.
+2. Pestaña **Clientes que vuelven**: qué porcentaje de clientes volvió, cada cuántos días vuelven, gráfica mes a mes de clientes nuevos y que volvieron, quién dejó de venir (con botón para escribirle) y cuántos premios se han entregado o siguen sin reclamar.
+
 ## Cliente
 Escribe su celular en **Cliente** (o en la página NFC) y pulsa **Ver mi tarjeta**. Si es nueva, escribe su nombre, acepta el tratamiento de datos y se crea la tarjeta. Para otro número: **Consultar otro número**.
 
