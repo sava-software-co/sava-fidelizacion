@@ -1,0 +1,12 @@
+.streamlit/secrets.toml
+data/*
+!data/.gitkeep
+assets/uploads/
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.xlsx
