@@ -42,3 +42,14 @@ def build_auth_code(
 def is_code_expired(code: AuthCode, now: datetime) -> bool:
     """Valid up to and including ``expires_at``; one second later it is expired."""
     return now > code.expires_at
+
+
+STALE_CODE_GRACE = timedelta(days=1)
+
+
+def stale_code_ids(
+    codes: list[AuthCode], now: datetime, grace: timedelta = STALE_CODE_GRACE
+) -> set[str]:
+    """Codes nobody used and that expired more than ``grace`` ago: safe to delete.
+    Used codes stay, because each stamp points to the code that authorized it."""
+    return {c.id for c in codes if c.used_at is None and now > c.expires_at + grace}

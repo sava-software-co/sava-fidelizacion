@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.1 (2026-12-18)
+- Cada sello se guarda en **un solo guardado**: el código queda usado y el sello sumado a la vez (antes eran dos commits en el repositorio de datos). Si dos equipos usan el mismo código casi al tiempo, solo el primero suma el sello y el segundo ve "código ya usado".
+- Limpieza automática de códigos: al generar un código nuevo se borran, en el mismo guardado, los códigos que nadie usó y vencieron hace más de un día. Los códigos usados se conservan porque cada sello apunta al suyo.
+
 ## 0.4.0 (2026-12-18)
 - Nueva página **Seguimiento** (solo administración), enlazada desde Admin:
   - **Recordatorios** uno a uno por WhatsApp para clientes con premio listo, sellos por vencer (aviso a 3, 7, 15 o 30 días) o a un sello del premio. Cada botón abre el WhatsApp del negocio con el mensaje ya escrito; lo envía el negocio. Solo clientes con autorización de datos; sin envíos masivos.
