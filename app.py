@@ -1,17 +1,21 @@
-"""Landing page of the loyalty app."""
+"""Landing page of the loyalty app: one big action for customers, discreet access for staff."""
 
 from __future__ import annotations
 
 import streamlit as st
 
+from sava_loyalty.html_blocks import steps_html
 from ui.bootstrap import page_setup, render_footer
+from ui.components import CUSTOMER_STEPS
 
 ctx, business = page_setup("Inicio", require_business=True)
 
-st.write("Acumula sellos en cada visita y gana tu premio.")
-st.page_link("pages/1_Cliente.py", label="Ver mis sellos", icon="🎟️")
-st.page_link("pages/2_Mostrador.py", label="Mostrador (personal)", icon="🧾")
-st.page_link("pages/3_Admin.py", label="Administración", icon="⚙️")
+st.markdown(steps_html(CUSTOMER_STEPS), unsafe_allow_html=True)
+if st.button("Ver mis sellos", type="primary", width="stretch"):
+    st.switch_page("pages/1_Cliente.py")
 if ctx.config.nfc_enabled:
     st.page_link("pages/4_NFC.py", label="Acceso NFC", icon="📲")
+with st.expander("Acceso del negocio"):
+    st.page_link("pages/2_Mostrador.py", label="Mostrador (personal)", icon="🧾")
+    st.page_link("pages/3_Admin.py", label="Administración", icon="⚙️")
 render_footer()

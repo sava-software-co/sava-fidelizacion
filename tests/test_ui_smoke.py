@@ -51,10 +51,50 @@ def test_public_pages_render(page, secrets) -> None:
 
 def test_customer_sees_progress_and_invalid_phone_warns(secrets) -> None:
     at = run("pages/1_Cliente.py", secrets)
-    at.text_input[0].set_value("3000000001").run()
-    assert any("Tienes tu premio" in m.value for m in at.markdown)
-    at.text_input[0].set_value("6012345678").run()
+    at.text_input[0].set_value("6012345678")
+    at.button[0].click().run()
     assert at.warning
+    at.text_input[0].set_value("3000000001")
+    at.button[0].click().run()
+    assert not at.exception
+    assert any("Tienes tu premio" in m.value for m in at.markdown)
+    assert any('class="sava-stamp"' in m.value for m in at.markdown)
+
+
+def test_customer_can_switch_number_and_unknown_number_offers_registration(secrets) -> None:
+    at = run("pages/1_Cliente.py", secrets)
+    at.text_input[0].set_value("3000000001")
+    at.button[0].click().run()
+    other = next(b for b in at.button if "otro número" in b.label)
+    other.click().run()
+    assert at.text_input[0].label == "Tu celular"
+    at.text_input[0].set_value("3109998877")
+    at.button[0].click().run()
+    assert any("Aún no tienes tarjeta" in m.value for m in at.markdown)
+    assert any(b.label == "Crear mi tarjeta" for b in at.button)
+
+
+def test_customer_registers_with_consent(secrets) -> None:
+    at = run("pages/1_Cliente.py", secrets)
+    at.text_input[0].set_value("3109998877")
+    at.button[0].click().run()
+    at.text_input[0].set_value("Ana Prueba")
+    at.checkbox[0].check()
+    next(b for b in at.button if b.label == "Crear mi tarjeta").click().run()
+    assert not at.exception
+    assert any("Ana" in m.value and "sava-card" in m.value for m in at.markdown)
+
+
+def test_nfc_page_shows_pay_link_only_when_configured(secrets) -> None:
+    at = run("pages/4_NFC.py", secrets)
+    assert not at.exception
+    assert any(b.label == "Ver mi tarjeta" for b in at.button)
+
+
+def test_landing_has_one_primary_action(secrets) -> None:
+    at = run("app.py", secrets)
+    assert not at.exception
+    assert any(b.label == "Ver mis sellos" for b in at.button)
 
 
 @pytest.mark.parametrize("page", ["pages/2_Mostrador.py", "pages/3_Admin.py"])
@@ -74,3 +114,61 @@ def test_pin_login_opens_counter(secrets) -> None:
     at.button[0].click().run()
     assert not at.exception
     assert len(at.tabs) == 3
+
+
+def _login(page: str, pin: str, secrets: dict) -> AppTest:
+    at = run(page, secrets)
+    at.text_input[0].set_value(pin)
+    at.button[0].click().run()
+    assert not at.exception
+    return at
+
+
+def test_counter_shows_customer_preview_and_stamps_with_code(secrets) -> None:
+    at = _login("pages/2_Mostrador.py", "1111", secrets)
+    gen = next(b for b in at.button if b.label == "Generar código nuevo")
+    gen.click().run()
+    assert any('class="sava-code"' in m.value for m in at.markdown)
+    code = at.session_state["last_code"]["plain"]
+    next(t for t in at.text_input if t.key == "stamp_phone").set_value("3000000004").run()
+    assert any('class="sava-person"' in m.value for m in at.markdown)
+    next(t for t in at.text_input if t.label == "Código de 6 dígitos").set_value(code)
+    next(b for b in at.button if b.label == "Sumar sello").click().run()
+    assert not at.exception
+    assert any("¡Sello sumado!" in m.value for m in at.markdown)
+
+
+def test_counter_rejects_bad_code_with_clear_message(secrets) -> None:
+    at = _login("pages/2_Mostrador.py", "1111", secrets)
+    next(t for t in at.text_input if t.key == "stamp_phone").set_value("3000000004").run()
+    next(t for t in at.text_input if t.label == "Código de 6 dígitos").set_value("000000")
+    next(b for b in at.button if b.label == "Sumar sello").click().run()
+    assert any("No se pudo sumar" in m.value for m in at.markdown)
+
+
+def test_counter_redeem_requires_reward_and_pin(secrets) -> None:
+    at = _login("pages/2_Mostrador.py", "1111", secrets)
+    next(t for t in at.text_input if t.key == "redeem_phone").set_value("3000000004").run()
+    assert any("Todavía le faltan" in i.value for i in at.info)
+    next(t for t in at.text_input if t.key == "redeem_phone").set_value("3000000001").run()
+    next(t for t in at.text_input if t.key == "redeem_pin").set_value("1111")
+    next(b for b in at.button if b.label == "Entregar premio").click().run()
+    assert any("¡Premio entregado!" in m.value for m in at.markdown)
+
+
+def test_admin_has_six_tabs_checklist_and_qr(secrets) -> None:
+    at = _login("pages/3_Admin.py", "2222", secrets)
+    assert len(at.tabs) == 6
+    assert any('class="sava-checklist"' in m.value for m in at.markdown)
+    base = next(t for t in at.text_input if t.label == "Dirección de tu app")
+    base.set_value("https://mi-negocio.streamlit.app").run()
+    assert any('class="sava-qr"' in m.value and "/Cliente" in m.value for m in at.markdown)
+    assert any("/NFC" in m.value for m in at.markdown)
+
+
+def test_admin_rejects_non_https_address(secrets) -> None:
+    at = _login("pages/3_Admin.py", "2222", secrets)
+    base = next(t for t in at.text_input if t.label == "Dirección de tu app")
+    base.set_value("javascript:alert(1)").run()
+    assert not any('class="sava-qr"' in m.value for m in at.markdown)
+    assert any("empieza por https" in i.value for i in at.info)

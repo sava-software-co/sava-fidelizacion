@@ -1,0 +1,116 @@
+"""HTML snippet builders: structure, escaping and clamping."""
+
+from __future__ import annotations
+
+import pytest
+
+from sava_loyalty import html_blocks as b
+from sava_loyalty.card import stamp_card_html
+from sava_loyalty.colors import ink_for, is_hex_color, rgb_triplet, safe_color
+from sava_loyalty.qr import app_base_url, page_link, qr_svg
+
+XSS = '<img src=x onerror=alert(1)>"&'
+
+
+def _no_raw(html: str) -> None:
+    assert "<img src=x" not in html
+    assert "onerror=alert(1)>" not in html
+
+
+def test_format_code_groups_of_three() -> None:
+    assert b.format_code("482913") == "482 913"
+    assert b.format_code(" 12345 ") == "123 45"
+
+
+def test_code_html_countdown_and_low_state() -> None:
+    ok = b.code_html("482913", 300, 600)
+    assert "482 913" in ok and "--pct:50%" in ok and "Vence en 5:00" in ok and "low" not in ok
+    low = b.code_html("482913", 45, 600)
+    assert "sava-ttl low" in low and "0:45" in low
+    clamped = b.code_html("111111", 9999, 600)
+    assert "--pct:100%" in clamped
+    assert "--pct:0%" in b.code_html("111111", -5, 600)
+    assert "--pct:0%" in b.code_html("111111", 10, 0) or "--pct:100%" in b.code_html(
+        "111111", 10, 0
+    )
+
+
+def test_person_and_initials_escape() -> None:
+    assert b.initials("ana maría pérez") == "AM"
+    assert b.initials("") == "?"
+    html = b.person_html(XSS, XSS, XSS)
+    _no_raw(html)
+    assert "sava-chip" in html and "sava-chip" not in b.person_html("Ana", "x")
+
+
+def test_result_html_ok_and_bad() -> None:
+    ok = b.result_html("Listo", "detalle")
+    bad = b.result_html("Falló", XSS, ok=False)
+    assert "sava-result bad" in bad and "sava-result bad" not in ok
+    assert 'role="status"' in ok
+    _no_raw(bad)
+    assert "<p>" not in b.result_html("Solo título")
+
+
+def test_reward_banner_and_confetti() -> None:
+    html = b.reward_banner_html(XSS, XSS)
+    _no_raw(html)
+    assert html.count("<i ") == 18
+    assert b.confetti_html(0).count("<i ") == 0
+
+
+def test_steps_kpis_checklist() -> None:
+    assert b.steps_html(["a", "b", "c"]).count('class="sava-step"') == 3
+    assert "<b>1</b>" in b.steps_html(["a"])
+    k = b.kpis_html([("3", XSS), (XSS, "x")])
+    _no_raw(k)
+    assert k.count('class="sava-kpi"') == 2
+    c = b.checklist_html([("A", "h", True), ("B", XSS, False), ("C", "h", False)])
+    _no_raw(c)
+    assert c.count("done") == 1 and c.count("todo") == 1 and "✓" in c
+    assert "todo" not in b.checklist_html([("A", "h", True)])
+
+
+def test_qr_html_requires_svg_and_escapes_url() -> None:
+    svg = qr_svg("https://ejemplo.co/Cliente")
+    html = b.qr_html(svg, 'https://x.co/"><script>')
+    assert "<script>" not in html and "sava-qr" in html
+    with pytest.raises(ValueError, match="SVG"):
+        b.qr_html("<div>no</div>", "https://x.co")
+
+
+def test_qr_helpers() -> None:
+    assert app_base_url("https://app.streamlit.app/Admin?x=1") == "https://app.streamlit.app"
+    assert app_base_url("http://localhost:8501/") == "http://localhost:8501"
+    assert app_base_url("javascript:alert(1)") is None
+    assert app_base_url("") is None
+    assert page_link("https://a.co/", "/Cliente/") == "https://a.co/Cliente"
+    assert qr_svg("https://a.co").startswith("<svg")
+    with pytest.raises(ValueError, match="codificar"):
+        qr_svg("   ")
+
+
+def test_colors() -> None:
+    assert is_hex_color("#2563eb") and not is_hex_color("2563eb") and not is_hex_color(None)
+    assert safe_color("#2563eb") == "#2563EB"
+    assert safe_color("red") == "#2563EB" and safe_color(5, "#000000") == "#000000"
+    assert rgb_triplet("#FF8000") == (255, 128, 0)
+    assert rgb_triplet("bad") == rgb_triplet("#2563EB")
+    assert ink_for("#2563EB") == "#FFFFFF"
+    assert ink_for("#8B5CF6") == "#FFFFFF"  # bold white on purple is still readable
+    assert ink_for("#FBBF24") == "#0B1220"
+    assert ink_for("#FFFFFF") == "#0B1220"
+
+
+def test_card_new_features() -> None:
+    html = stamp_card_html(2, 5, "#8B5CF6", "Premio", title="Mi <b>Negocio</b>", holder=XSS)
+    _no_raw(html)
+    assert "&lt;b&gt;Negocio" in html
+    assert 'data-next="1"' in html and html.count('data-state="filled"') == 2
+    assert "--pct:40%" in html and 'aria-valuenow="2"' in html
+    assert 'data-next="1"' not in stamp_card_html(5, 5, "#8B5CF6", "x")
+    assert "--sz:54px" in html
+    assert "--sz:42px" in stamp_card_html(0, 15, "#8B5CF6", "x")
+    assert "--sz:32px" in stamp_card_html(0, 30, "#8B5CF6", "x")
+    assert "#2563EB" in stamp_card_html(0, 5, "not-a-color", "x")
+    assert "Tarjeta de fidelización" in stamp_card_html(0, 5, "#2563EB", "x")
