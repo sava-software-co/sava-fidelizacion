@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
@@ -36,8 +37,17 @@ class AppConfig:
             raise ConfigError("storage_backend debe ser 'excel' o 'gsheets'.")
         sheet_id = str(secrets.get("sheet_id", "") or "").strip()
         service_account = dict(secrets.get("gcp_service_account", {}) or {})
+        raw_json = str(secrets.get("gcp_service_account_json", "") or "").strip()
+        if raw_json and not service_account:
+            try:
+                service_account = dict(json.loads(raw_json))
+            except (json.JSONDecodeError, TypeError) as exc:
+                raise ConfigError("gcp_service_account_json no es un JSON válido.") from exc
         if backend == "gsheets" and (not sheet_id or not service_account):
-            raise ConfigError("Con 'gsheets' se requieren 'sheet_id' y [gcp_service_account].")
+            raise ConfigError(
+                "Con 'gsheets' se requieren 'sheet_id' y la llave de la cuenta de servicio "
+                "(gcp_service_account_json)."
+            )
         staff_pin, admin_pin = req("staff_pin"), req("admin_pin")
         if staff_pin == admin_pin:
             raise ConfigError("staff_pin y admin_pin deben ser distintos.")

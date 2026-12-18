@@ -177,6 +177,18 @@ def test_config_errors(secrets: dict) -> None:
         AppConfig.from_mapping(secrets)
 
 
+def test_config_accepts_pasted_json_key() -> None:
+    key = '{"type": "service_account", "client_email": "bot@x.iam.gserviceaccount.com"}'
+    cfg = AppConfig.from_mapping(
+        {**GOOD, "storage_backend": "gsheets", "sheet_id": "abc", "gcp_service_account_json": key}
+    )
+    assert cfg.gcp_service_account["client_email"].startswith("bot@")
+    with pytest.raises(ConfigError):
+        AppConfig.from_mapping(
+            {**GOOD, "storage_backend": "gsheets", "sheet_id": "a", "gcp_service_account_json": "{"}
+        )
+
+
 def test_config_gsheets_ok() -> None:
     cfg = AppConfig.from_mapping(
         {**GOOD, "storage_backend": "gsheets", "sheet_id": "abc", "gcp_service_account": {"k": "v"}}

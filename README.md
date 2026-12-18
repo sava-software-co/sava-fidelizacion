@@ -60,15 +60,40 @@ Ver `.streamlit/secrets.example.toml`. Obligatorios: `staff_pin`, `admin_pin` (d
 ## Almacenamiento
 
 - `ExcelRepository`: un `.xlsx`, una hoja por entidad, escritura atómica con candado. Para demo y uso local.
-- `GoogleSheetsRepository`: `gspread` con cuenta de servicio (`st.secrets["gcp_service_account"]`, `st.secrets["sheet_id"]`). **Límites**: la API de Sheets tiene límites de escritura por minuto y no tiene transacciones; sirve para **un negocio con poco tráfico**. Cuando un cliente lo supere, el siguiente paso es Supabase/Postgres implementando el protocolo `Repository`.
+- `GoogleSheetsRepository`: `gspread` con cuenta de servicio (`gcp_service_account_json`, o la tabla `[gcp_service_account]`, y `sheet_id`). **Límites**: la API de Sheets tiene límites de escritura por minuto y no tiene transacciones; sirve para **un negocio con poco tráfico**. Cuando un cliente lo supere, el siguiente paso es Supabase/Postgres implementando el protocolo `Repository`.
 - Los clientes reales deben usar Google Sheets (o una base de datos): en Streamlit Community Cloud el disco es efímero y un Excel local se pierde al reiniciar. Por la misma razón, el logo subido desde Admin se pierde al reiniciar en Cloud; para producción, deja el logo en `assets/` dentro del repositorio privado del cliente.
 
 ## Despliegue en Streamlit Community Cloud
 
-1. Repositorio privado `sava-fidelizacion`, rama `main`.
-2. *New app* → `app.py`. En *Advanced settings → Secrets* pega el contenido de tu `secrets.toml` (con `storage_backend = "gsheets"` para clientes reales).
-3. Comparte la hoja de Google con el `client_email` de la cuenta de servicio.
-4. Riesgo operativo: Community Cloud suspende las apps por inactividad; si el cliente paga soporte, avísale y considera un chequeo periódico.
+El código es público (así lo exige publicar la app); **los datos y las llaves son privados** y viven solo en Google Sheets y en los Secrets de Streamlit, nunca en este repositorio (`.gitignore` bloquea `secrets.toml`, `data/` y `*.xlsx`).
+
+1. *New app* en Streamlit Community Cloud → repositorio `sava-software-co/sava-fidelizacion`, rama `main`, archivo `app.py`.
+2. *Advanced settings → Secrets*: pega el `secrets.toml` (ver abajo).
+3. Riesgo operativo: Community Cloud suspende las apps por inactividad; si el cliente paga soporte, avísale y considera un chequeo periódico.
+
+## Base de datos privada (Google Sheets) y token
+
+Se hace una sola vez por cliente, en el navegador:
+
+1. En [Google Cloud Console](https://console.cloud.google.com/) crea un proyecto y activa **Google Sheets API** y **Google Drive API**.
+2. *IAM y administración → Cuentas de servicio → Crear cuenta de servicio* (ej. `sava-fidelizacion`).
+3. Entra a esa cuenta → pestaña **Claves** → *Agregar clave → Crear clave nueva → JSON*. Se descarga un archivo `.json`: **ese es el token**. No lo subas a GitHub.
+4. Crea una hoja de cálculo vacía en Google Sheets (déjala **privada**) y compártela como **Editor** con el `client_email` del JSON. La app crea las pestañas y encabezados sola.
+5. En los Secrets de Streamlit pega:
+
+```toml
+staff_pin = "tu-pin-de-mostrador"
+admin_pin = "tu-pin-de-admin"            # distinto al anterior
+code_pepper = "una-frase-larga-y-aleatoria"
+storage_backend = "gsheets"
+nfc_enabled = true
+sheet_id = "ID-DE-LA-HOJA"               # lo que está entre /d/ y /edit en la URL
+gcp_service_account_json = '''
+(pega aquí el contenido completo del archivo .json)
+'''
+```
+
+6. Abre la app → **Admin → Datos**: debe decir "Google Sheets conectado" y mostrar el correo con el que compartiste la hoja.
 
 ## Legal y datos personales
 

@@ -201,6 +201,16 @@ with tab_rep:
 
 # ------------------------------------------------------------------ Datos
 with tab_data:
+    st.markdown("**Almacenamiento**")
+    if ctx.config.storage_backend == "gsheets":
+        email = ctx.config.gcp_service_account.get("client_email", "(sin client_email)")
+        st.success("Google Sheets conectado (base de datos privada).")
+        st.caption(f"La hoja debe estar compartida como Editor con: {email}")
+    else:
+        st.warning(
+            "Excel local: sirve para pruebas. En Streamlit Cloud se borra al reiniciar; "
+            "para clientes reales usa Google Sheets."
+        )
     st.markdown("**Exportar (CSV)**")
     d1, d2 = st.columns(2)
     d1.download_button(
