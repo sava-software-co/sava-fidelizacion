@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.3.1 (2026-12-18)
+- Corrige: con el negocio sin configurar, la pantalla de inicio ahora trae el botón "Ir a Admin" (antes no había forma de llegar a Admin sin la barra lateral).
+
 ## 0.3.0 (2026-12-18)
 Rediseño visual y de usabilidad con la identidad de SAVA (fondo azul marino con brillo y rejilla, colibrí, paneles de vidrio, botones con degradado).
 - **Cliente / NFC**: formulario de un paso ("Ver mi tarjeta"), pasos 1-2-3, tarjeta con sellos animados, barra de progreso, premio dorado con confeti, registro en dos campos y "Consultar otro número". El encabezado dice "Junta N sellos y gana: premio" a partir de la regla activa.

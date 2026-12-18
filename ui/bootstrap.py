@@ -117,6 +117,8 @@ def page_setup(
             )
     if business is None and require_business:
         st.info("El negocio aún no está configurado. Entra a **Admin** para empezar.")
+        if st.button("Ir a Admin", type="primary", width="stretch"):
+            st.switch_page("pages/3_Admin.py")
         render_footer()
         st.stop()
     return ctx, business
