@@ -57,7 +57,7 @@ def seed_demo(repo: Repository, service: LoyaltyService, kind: str, now: datetim
                     id=new_id("stp"),
                     customer_id=customer.id,
                     rule_id=rule.id,
-                    created_at=now - timedelta(days=95 - j * 14 - i),
+                    created_at=now - timedelta(days=(count - 1 - j) * 14 + i * 2),
                     auth_code_id="seed",
                     amount_cop=amounts[i - 1],
                     staff_label="demo",
