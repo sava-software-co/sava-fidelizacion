@@ -1,0 +1,28 @@
+"""Free-text sanitation (names, labels) and spreadsheet-injection guards."""
+
+from __future__ import annotations
+
+import re
+import unicodedata
+
+_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+
+def clean_text(value: str, *, max_len: int = 80) -> str:
+    """Strip control chars, collapse whitespace and cap the length."""
+    if not isinstance(value, str):
+        raise TypeError("Text must be str.")
+    no_ctrl = "".join(ch for ch in value if unicodedata.category(ch)[0] != "C" or ch in " \t")
+    return re.sub(r"\s+", " ", no_ctrl).strip()[:max_len]
+
+
+def csv_safe(value: object) -> object:
+    """Neutralize cells that a spreadsheet would execute as formulas (CSV export)."""
+    if isinstance(value, str) and value.startswith(_FORMULA_PREFIXES):
+        return "'" + value
+    return value
+
+
+def is_http_url(value: str) -> bool:
+    """True for plain http(s) URLs only (blocks javascript:, data:, etc.)."""
+    return bool(re.fullmatch(r"https?://[^\s<>\"']+", value.strip(), flags=re.IGNORECASE))

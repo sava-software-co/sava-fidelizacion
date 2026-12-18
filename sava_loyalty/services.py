@@ -1,0 +1,371 @@
+"""Use cases of the loyalty program. No Streamlit imports; clock and secrets are injected."""
+
+from __future__ import annotations
+
+import dataclasses
+import threading
+from dataclasses import dataclass
+from datetime import datetime
+from enum import StrEnum
+from typing import Self
+
+from .auth import verify_pin
+from .clock import Clock, format_bogota
+from .codes import build_auth_code, generate_plain_code, hash_code, is_code_expired, is_well_formed
+from .models import (
+    AuthCode,
+    Business,
+    Customer,
+    LoyaltyRule,
+    Redemption,
+    Stamp,
+    new_id,
+)
+from .money import format_cop
+from .phone import InvalidPhoneError, normalize_phone
+from .repository import Repository
+from .rules import (
+    expires_at,
+    is_too_soon,
+    meets_minimum_purchase,
+    next_allowed_at,
+    valid_stamps,
+)
+from .sanitize import clean_text
+
+RECEIPT_DISCLAIMER = "Comprobante de fidelización, no es factura."
+
+
+class Reason(StrEnum):
+    CODIGO_INVALIDO = "CODIGO_INVALIDO"
+    CODIGO_VENCIDO = "CODIGO_VENCIDO"
+    CODIGO_USADO = "CODIGO_USADO"
+    MONTO_INSUFICIENTE = "MONTO_INSUFICIENTE"
+    MUY_PRONTO = "MUY_PRONTO"
+    SIN_CONSENTIMIENTO = "SIN_CONSENTIMIENTO"
+    TELEFONO_INVALIDO = "TELEFONO_INVALIDO"
+    CLIENTE_NO_REGISTRADO = "CLIENTE_NO_REGISTRADO"
+    SIN_REGLA = "SIN_REGLA"
+    PIN_INVALIDO = "PIN_INVALIDO"
+    SIN_PREMIO = "SIN_PREMIO"
+    NOMBRE_INVALIDO = "NOMBRE_INVALIDO"
+    YA_REGISTRADO = "YA_REGISTRADO"
+
+
+MESSAGES: dict[Reason, str] = {
+    Reason.CODIGO_INVALIDO: "El código no existe. Revísalo e inténtalo de nuevo.",
+    Reason.CODIGO_VENCIDO: "El código ya venció. Genera uno nuevo.",
+    Reason.CODIGO_USADO: "Ese código ya fue usado.",
+    Reason.MONTO_INSUFICIENTE: "El monto no alcanza el mínimo para ganar un sello.",
+    Reason.MUY_PRONTO: "Ya se registró un sello hace poco. Aún no se puede sumar otro.",
+    Reason.SIN_CONSENTIMIENTO: "El cliente no ha autorizado el tratamiento de sus datos.",
+    Reason.TELEFONO_INVALIDO: "Ingresa un celular colombiano válido (10 dígitos, empieza por 3).",
+    Reason.CLIENTE_NO_REGISTRADO: "Ese número aún no está registrado.",
+    Reason.SIN_REGLA: "El negocio todavía no tiene una regla de fidelización activa.",
+    Reason.PIN_INVALIDO: "PIN incorrecto.",
+    Reason.SIN_PREMIO: "Aún no completa los sellos para el premio.",
+    Reason.NOMBRE_INVALIDO: "Escribe el nombre del cliente.",
+    Reason.YA_REGISTRADO: "Ese número ya está registrado.",
+}
+
+
+class CustomerNotFoundError(LookupError):
+    pass
+
+
+@dataclass(frozen=True)
+class Progress:
+    customer: Customer
+    rule: LoyaltyRule
+    valid_stamps: int
+    stamps_required: int
+    remaining: int
+    reward_available: bool
+    rewards_available: int
+    next_expiry: datetime | None
+
+    @property
+    def filled(self) -> int:
+        return min(self.valid_stamps, self.stamps_required)
+
+
+@dataclass(frozen=True)
+class _Result:
+    ok: bool = False
+    reason: Reason | None = None
+    message: str = ""
+
+    @classmethod
+    def fail(cls, reason: Reason, message: str | None = None) -> Self:
+        return cls(ok=False, reason=reason, message=message or MESSAGES[reason])
+
+
+@dataclass(frozen=True)
+class StampResult(_Result):
+    stamp: Stamp | None = None
+    progress: Progress | None = None
+    receipt: str = ""
+
+
+@dataclass(frozen=True)
+class RedemptionResult(_Result):
+    redemption: Redemption | None = None
+    progress: Progress | None = None
+    receipt: str = ""
+
+
+@dataclass(frozen=True)
+class CustomerResult(_Result):
+    customer: Customer | None = None
+
+
+class LoyaltyService:
+    def __init__(
+        self,
+        repo: Repository,
+        clock: Clock,
+        *,
+        staff_pin: str,
+        code_pepper: str,
+    ) -> None:
+        self._repo = repo
+        self._clock = clock
+        self._staff_pin = staff_pin
+        self._pepper = code_pepper
+        self._lock = threading.RLock()
+
+    # ---------------------------------------------------------------- configuration
+    def get_business(self) -> Business | None:
+        return self._repo.get_business()
+
+    def get_active_rule(self) -> LoyaltyRule | None:
+        business = self._repo.get_business()
+        if business is None or not business.active_rule_id:
+            return None
+        return self._repo.get_rule(business.active_rule_id)
+
+    def save_business(self, business: Business) -> None:
+        with self._lock:
+            self._repo.save_business(business)
+
+    def create_rule(self, business: Business, **fields: object) -> LoyaltyRule:
+        """Create the next version of a rule and make it the business's active rule."""
+        with self._lock:
+            versions = [r.version for r in self._repo.list_rules() if r.business_id == business.id]
+            rule = LoyaltyRule(
+                id=new_id("rule"),
+                business_id=business.id,
+                version=max(versions, default=0) + 1,
+                created_at=self._clock(),
+                **fields,  # type: ignore[arg-type]
+            )
+            self._repo.add_rule(rule)
+            self._repo.save_business(dataclasses.replace(business, active_rule_id=rule.id))
+            return rule
+
+    def edit_rule(self, **changes: object) -> LoyaltyRule:
+        """Editing never rewrites history: it creates version N+1 and activates it."""
+        business = self._require_business()
+        current = self.get_active_rule()
+        if current is None:
+            raise ValueError("No hay regla activa para editar.")
+        base = {
+            "rule_type": current.rule_type,
+            "stamps_required": current.stamps_required,
+            "reward_description": current.reward_description,
+            "min_purchase_cop": current.min_purchase_cop,
+            "min_hours_between_stamps": current.min_hours_between_stamps,
+            "stamp_expiry_days": current.stamp_expiry_days,
+            "carry_over": current.carry_over,
+        }
+        base.update(changes)
+        return self.create_rule(business, **base)
+
+    def _require_business(self) -> Business:
+        business = self._repo.get_business()
+        if business is None:
+            raise ValueError("El negocio aún no está configurado.")
+        return business
+
+    # ---------------------------------------------------------------- customers
+    def find_customer(self, phone: str) -> Customer | None:
+        try:
+            return self._repo.get_customer_by_phone(normalize_phone(phone))
+        except InvalidPhoneError:
+            return None
+
+    def register_customer(self, name: str, phone: str, data_consent: bool) -> CustomerResult:
+        if not data_consent:
+            return CustomerResult.fail(Reason.SIN_CONSENTIMIENTO)
+        try:
+            phone_e164 = normalize_phone(phone)
+        except InvalidPhoneError:
+            return CustomerResult.fail(Reason.TELEFONO_INVALIDO)
+        clean_name = clean_text(name, max_len=80)
+        if not clean_name:
+            return CustomerResult.fail(Reason.NOMBRE_INVALIDO)
+        with self._lock:
+            if self._repo.get_customer_by_phone(phone_e164):
+                return CustomerResult.fail(Reason.YA_REGISTRADO)
+            now = self._clock()
+            customer = Customer(
+                id=new_id("cus"),
+                name=clean_name,
+                phone_e164=phone_e164,
+                created_at=now,
+                data_consent=True,
+                consent_at=now,
+            )
+            self._repo.add_customer(customer)
+        return CustomerResult(ok=True, customer=customer)
+
+    # ---------------------------------------------------------------- codes & stamps
+    def generate_auth_code(self, staff_label: str = "") -> tuple[str, AuthCode]:
+        business = self._require_business()
+        label = clean_text(staff_label, max_len=40)
+        with self._lock:
+            for _ in range(50):
+                plain = generate_plain_code()
+                if self._repo.get_auth_code_by_hash(hash_code(plain, self._pepper)) is None:
+                    code = build_auth_code(
+                        plain, self._pepper, self._clock(), business.code_ttl_minutes, label
+                    )
+                    self._repo.add_auth_code(code)
+                    return plain, code
+        raise RuntimeError("No fue posible generar un código único.")
+
+    def register_stamp(
+        self,
+        phone: str,
+        code: str,
+        amount_cop: int | None = None,
+        staff_label: str = "",
+    ) -> StampResult:
+        if amount_cop is not None and (
+            isinstance(amount_cop, bool) or not isinstance(amount_cop, int)
+        ):
+            raise TypeError("amount_cop debe ser int (COP enteros).")
+        rule = self.get_active_rule()
+        if rule is None:
+            return StampResult.fail(Reason.SIN_REGLA)
+        try:
+            phone_e164 = normalize_phone(phone)
+        except InvalidPhoneError:
+            return StampResult.fail(Reason.TELEFONO_INVALIDO)
+        with self._lock:
+            customer = self._repo.get_customer_by_phone(phone_e164)
+            if customer is None:
+                return StampResult.fail(Reason.CLIENTE_NO_REGISTRADO)
+            if not customer.data_consent:
+                return StampResult.fail(Reason.SIN_CONSENTIMIENTO)
+
+            if not is_well_formed(code):
+                return StampResult.fail(Reason.CODIGO_INVALIDO)
+            auth = self._repo.get_auth_code_by_hash(hash_code(code, self._pepper))
+            now = self._clock()
+            if auth is None:
+                return StampResult.fail(Reason.CODIGO_INVALIDO)
+            if auth.used_at is not None:
+                return StampResult.fail(Reason.CODIGO_USADO)
+            if is_code_expired(auth, now):
+                return StampResult.fail(Reason.CODIGO_VENCIDO)
+
+            if not meets_minimum_purchase(rule, amount_cop):
+                minimum = format_cop(rule.min_purchase_cop or 0)
+                return StampResult.fail(
+                    Reason.MONTO_INSUFICIENTE, f"La compra debe ser de {minimum} o más."
+                )
+
+            stamps = self._repo.list_stamps(customer.id)
+            last = max((s.created_at for s in stamps), default=None)
+            if is_too_soon(last, rule, now):
+                allowed = next_allowed_at(last, rule)
+                when = format_bogota(allowed) if allowed else ""
+                return StampResult.fail(
+                    Reason.MUY_PRONTO, f"Ya tiene un sello reciente. Podrá sumar otro desde {when}."
+                )
+
+            self._repo.update_auth_code(
+                dataclasses.replace(auth, used_at=now, used_by_customer_id=customer.id)
+            )
+            stamp = Stamp(
+                id=new_id("stp"),
+                customer_id=customer.id,
+                rule_id=rule.id,
+                created_at=now,
+                auth_code_id=auth.id,
+                amount_cop=amount_cop if rule.rule_type == "purchase" else None,
+                staff_label=clean_text(staff_label, max_len=40),
+            )
+            self._repo.add_stamp(stamp)
+            progress = self._progress(customer, rule, now)
+        receipt = (
+            f"Sello registrado: {progress.valid_stamps}/{progress.stamps_required}. "
+            f"{RECEIPT_DISCLAIMER}"
+        )
+        return StampResult(ok=True, stamp=stamp, progress=progress, receipt=receipt)
+
+    # ---------------------------------------------------------------- progress & redemption
+    def _consumed_ids(self, customer_id: str) -> set[str]:
+        return {sid for r in self._repo.list_redemptions(customer_id) for sid in r.stamp_id_list}
+
+    def _progress(self, customer: Customer, rule: LoyaltyRule, now: datetime) -> Progress:
+        valid = valid_stamps(
+            self._repo.list_stamps(customer.id), rule, now, self._consumed_ids(customer.id)
+        )
+        count = len(valid)
+        return Progress(
+            customer=customer,
+            rule=rule,
+            valid_stamps=count,
+            stamps_required=rule.stamps_required,
+            remaining=max(rule.stamps_required - count, 0),
+            reward_available=count >= rule.stamps_required,
+            rewards_available=count // rule.stamps_required,
+            next_expiry=expires_at(valid[0], rule) if valid else None,
+        )
+
+    def get_progress(self, phone: str) -> Progress:
+        rule = self.get_active_rule()
+        if rule is None:
+            raise ValueError(MESSAGES[Reason.SIN_REGLA])
+        phone_e164 = normalize_phone(phone)
+        customer = self._repo.get_customer_by_phone(phone_e164)
+        if customer is None:
+            raise CustomerNotFoundError(phone_e164)
+        return self._progress(customer, rule, self._clock())
+
+    def redeem_reward(self, phone: str, staff_pin: str, staff_label: str = "") -> RedemptionResult:
+        if not verify_pin(staff_pin, self._staff_pin):
+            return RedemptionResult.fail(Reason.PIN_INVALIDO)
+        rule = self.get_active_rule()
+        if rule is None:
+            return RedemptionResult.fail(Reason.SIN_REGLA)
+        try:
+            phone_e164 = normalize_phone(phone)
+        except InvalidPhoneError:
+            return RedemptionResult.fail(Reason.TELEFONO_INVALIDO)
+        with self._lock:
+            customer = self._repo.get_customer_by_phone(phone_e164)
+            if customer is None:
+                return RedemptionResult.fail(Reason.CLIENTE_NO_REGISTRADO)
+            now = self._clock()
+            valid = valid_stamps(
+                self._repo.list_stamps(customer.id), rule, now, self._consumed_ids(customer.id)
+            )
+            if len(valid) < rule.stamps_required:
+                return RedemptionResult.fail(Reason.SIN_PREMIO)
+            consumed = valid[: rule.stamps_required]  # FIFO: oldest first
+            redemption = Redemption(
+                id=new_id("red"),
+                customer_id=customer.id,
+                rule_id=rule.id,
+                created_at=now,
+                stamps_consumed=len(consumed),
+                stamp_ids=";".join(s.id for s in consumed),
+                staff_label=clean_text(staff_label, max_len=40),
+            )
+            self._repo.add_redemption(redemption)
+            progress = self._progress(customer, rule, now)
+        receipt = f"Premio entregado: {rule.reward_description}. {RECEIPT_DISCLAIMER}"
+        return RedemptionResult(ok=True, redemption=redemption, progress=progress, receipt=receipt)
