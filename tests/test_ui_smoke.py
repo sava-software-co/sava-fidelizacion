@@ -172,3 +172,11 @@ def test_admin_rejects_non_https_address(secrets) -> None:
     base.set_value("javascript:alert(1)").run()
     assert not any('class="sava-qr"' in m.value for m in at.markdown)
     assert any("empieza por https" in i.value for i in at.info)
+
+
+def test_unconfigured_business_offers_a_way_into_admin(tmp_path) -> None:
+    st.cache_resource.clear()
+    empty = {**SECRETS, "excel_path": str(tmp_path / "empty.xlsx")}
+    at = run("app.py", empty)
+    assert not at.exception
+    assert any(b.label == "Ir a Admin" for b in at.button)
