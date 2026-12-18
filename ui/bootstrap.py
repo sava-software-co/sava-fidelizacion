@@ -14,6 +14,7 @@ import theme
 from sava_loyalty.auth import AttemptLimiter, session_is_valid, verify_pin
 from sava_loyalty.clock import Clock, system_clock
 from sava_loyalty.config import AppConfig, ConfigError
+from sava_loyalty.github_store import GitHubLocation, GitHubRepository, HttpGitHubClient
 from sava_loyalty.models import Business
 from sava_loyalty.repository import ExcelRepository, GoogleSheetsRepository, Repository
 from sava_loyalty.sanitize import is_http_url
@@ -35,6 +36,9 @@ class Context:
 def _build_repo(cfg: AppConfig) -> Repository:
     if cfg.storage_backend == "gsheets":
         return GoogleSheetsRepository.from_service_account(cfg.gcp_service_account, cfg.sheet_id)
+    if cfg.storage_backend == "github":
+        location = GitHubLocation(cfg.github_repo, cfg.github_path, cfg.github_branch)
+        return GitHubRepository(HttpGitHubClient(cfg.github_token, location))
     path = Path(cfg.excel_path)
     return ExcelRepository(path if path.is_absolute() else ROOT / path)
 

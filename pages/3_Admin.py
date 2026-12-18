@@ -202,14 +202,27 @@ with tab_rep:
 # ------------------------------------------------------------------ Datos
 with tab_data:
     st.markdown("**Almacenamiento**")
-    if ctx.config.storage_backend == "gsheets":
+    if ctx.config.storage_backend == "github":
+        try:
+            private = ctx.repo.is_private()
+        except Exception as exc:  # noqa: BLE001 - show the (token-free) reason to the admin
+            st.error(f"No se pudo verificar GitHub: {exc}")
+        else:
+            if private:
+                st.success(f"Base de datos en GitHub privado: {ctx.config.github_repo}")
+            else:
+                st.error(
+                    "¡El repositorio de datos es PÚBLICO! Cámbialo a privado en GitHub "
+                    "(Settings → Danger Zone) antes de registrar clientes."
+                )
+    elif ctx.config.storage_backend == "gsheets":
         email = ctx.config.gcp_service_account.get("client_email", "(sin client_email)")
         st.success("Google Sheets conectado (base de datos privada).")
         st.caption(f"La hoja debe estar compartida como Editor con: {email}")
     else:
         st.warning(
             "Excel local: sirve para pruebas. En Streamlit Cloud se borra al reiniciar; "
-            "para clientes reales usa Google Sheets."
+            "para clientes reales usa el repositorio privado de GitHub."
         )
     st.markdown("**Exportar (CSV)**")
     d1, d2 = st.columns(2)

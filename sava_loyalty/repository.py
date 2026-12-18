@@ -187,6 +187,52 @@ class InMemoryRepository(_TableRepository):
         self._data[table].append(dict(row))
 
 
+def workbook_to_data(source: Any) -> dict[str, list[Row]]:
+    """Read every entity sheet from an .xlsx path or file-like object."""
+    import openpyxl
+
+    wb = openpyxl.load_workbook(source, read_only=True, data_only=True)
+    try:
+        data: dict[str, list[Row]] = {}
+        for table in TABLES:
+            rows: list[Row] = []
+            if table in wb.sheetnames:
+                it = wb[table].iter_rows(values_only=True)
+                header = next(it, None)
+                if header:
+                    names = [str(h) for h in header if h is not None]
+                    for values in it:
+                        if all(v is None for v in values):
+                            continue
+                        rows.append(dict(zip(names, values, strict=False)))
+            data[table] = rows
+        return data
+    finally:
+        wb.close()
+
+
+def data_to_workbook_bytes(data: dict[str, list[Row]]) -> bytes:
+    """Serialize all tables to .xlsx bytes (text is forced to string cells: no formulas)."""
+    import io
+
+    import openpyxl
+
+    wb = openpyxl.Workbook()
+    wb.remove(wb.active)
+    for table, cols in TABLES.items():
+        ws = wb.create_sheet(table)
+        ws.append(cols)
+        for row in data.get(table, []):
+            ws.append([row.get(c) for c in cols])
+        for r in ws.iter_rows(min_row=2):
+            for cell in r:
+                if isinstance(cell.value, str):
+                    cell.data_type = "s"  # never let text starting with "=" become a formula
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
 class ExcelRepository(_TableRepository):
     """One ``.xlsx`` file, one sheet per entity. Every write is a locked, atomic file replace."""
 
@@ -197,52 +243,16 @@ class ExcelRepository(_TableRepository):
             if not self._path.exists():
                 self._write_all({t: [] for t in TABLES})
 
-    @staticmethod
-    def _load_openpyxl() -> Any:
-        import openpyxl
-
-        return openpyxl
-
     def _read_all(self) -> dict[str, list[Row]]:
-        openpyxl = self._load_openpyxl()
-        wb = openpyxl.load_workbook(self._path, read_only=True, data_only=True)
-        try:
-            data: dict[str, list[Row]] = {}
-            for table, cols in TABLES.items():
-                rows: list[Row] = []
-                if table in wb.sheetnames:
-                    it = wb[table].iter_rows(values_only=True)
-                    header = next(it, None)
-                    if header:
-                        names = [str(h) for h in header if h is not None]
-                        for values in it:
-                            if all(v is None for v in values):
-                                continue
-                            rows.append(dict(zip(names, values, strict=False)))
-                data[table] = rows
-                _ = cols
-            return data
-        finally:
-            wb.close()
+        return workbook_to_data(self._path)
 
     def _write_all(self, data: dict[str, list[Row]]) -> None:
-        openpyxl = self._load_openpyxl()
-        wb = openpyxl.Workbook()
-        wb.remove(wb.active)
-        for table, cols in TABLES.items():
-            ws = wb.create_sheet(table)
-            ws.append(cols)
-            for row in data.get(table, []):
-                ws.append([row.get(c) for c in cols])
-            for r in ws.iter_rows(min_row=2):
-                for cell in r:
-                    if isinstance(cell.value, str):
-                        cell.data_type = "s"  # never let text starting with "=" become a formula
+        payload = data_to_workbook_bytes(data)
         self._path.parent.mkdir(parents=True, exist_ok=True)
         fd, tmp = tempfile.mkstemp(suffix=".xlsx", dir=self._path.parent)
-        os.close(fd)
         try:
-            wb.save(tmp)
+            with os.fdopen(fd, "wb") as fh:
+                fh.write(payload)
             os.replace(tmp, self._path)
         finally:
             with contextlib.suppress(FileNotFoundError):
