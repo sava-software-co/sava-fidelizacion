@@ -36,6 +36,9 @@ class FakeWorksheet:
         row_no = int(range_name.split(":")[0][1:])
         self.rows[row_no - 1] = list(values[0])
 
+    def delete_rows(self, index: int) -> None:
+        del self.rows[index - 1]
+
 
 class FakeSpreadsheet:
     def __init__(self) -> None:

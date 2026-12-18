@@ -11,7 +11,14 @@ from typing import Self
 
 from .auth import verify_pin
 from .clock import Clock, format_bogota
-from .codes import build_auth_code, generate_plain_code, hash_code, is_code_expired, is_well_formed
+from .codes import (
+    build_auth_code,
+    generate_plain_code,
+    hash_code,
+    is_code_expired,
+    is_well_formed,
+    stale_code_ids,
+)
 from .models import (
     AuthCode,
     Business,
@@ -23,7 +30,7 @@ from .models import (
 )
 from .money import format_cop
 from .phone import InvalidPhoneError, normalize_phone
-from .repository import Repository
+from .repository import CodeAlreadyUsedError, Repository
 from .rules import (
     expires_at,
     is_too_soon,
@@ -224,13 +231,17 @@ class LoyaltyService:
         business = self._require_business()
         label = clean_text(staff_label, max_len=40)
         with self._lock:
+            now = self._clock()
+            existing = self._repo.list_auth_codes()
+            taken = {c.code_hash for c in existing}
+            stale = stale_code_ids(existing, now)  # cleaned up in the same write
             for _ in range(50):
                 plain = generate_plain_code()
-                if self._repo.get_auth_code_by_hash(hash_code(plain, self._pepper)) is None:
+                if hash_code(plain, self._pepper) not in taken:
                     code = build_auth_code(
-                        plain, self._pepper, self._clock(), business.code_ttl_minutes, label
+                        plain, self._pepper, now, business.code_ttl_minutes, label
                     )
-                    self._repo.add_auth_code(code)
+                    self._repo.add_auth_code(code, prune_ids=stale)
                     return plain, code
         raise RuntimeError("No fue posible generar un código único.")
 
@@ -285,9 +296,6 @@ class LoyaltyService:
                     Reason.MUY_PRONTO, f"Ya tiene un sello reciente. Podrá sumar otro desde {when}."
                 )
 
-            self._repo.update_auth_code(
-                dataclasses.replace(auth, used_at=now, used_by_customer_id=customer.id)
-            )
             stamp = Stamp(
                 id=new_id("stp"),
                 customer_id=customer.id,
@@ -297,7 +305,11 @@ class LoyaltyService:
                 amount_cop=amount_cop if rule.rule_type == "purchase" else None,
                 staff_label=clean_text(staff_label, max_len=40),
             )
-            self._repo.add_stamp(stamp)
+            used = dataclasses.replace(auth, used_at=now, used_by_customer_id=customer.id)
+            try:
+                self._repo.record_stamp(used, stamp)  # one write: code used + stamp
+            except CodeAlreadyUsedError:
+                return StampResult.fail(Reason.CODIGO_USADO)
             progress = self._progress(customer, rule, now)
         receipt = (
             f"Sello registrado: {progress.valid_stamps}/{progress.stamps_required}. "

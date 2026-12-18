@@ -15,10 +15,18 @@ import threading
 import time
 import urllib.error
 import urllib.request
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Protocol
 
-from .repository import TABLES, Row, _TableRepository, data_to_workbook_bytes, workbook_to_data
+from .repository import (
+    TABLES,
+    Data,
+    Row,
+    _WholeFileRepository,
+    data_to_workbook_bytes,
+    workbook_to_data,
+)
 
 API = "https://api.github.com"
 _REPO_RE = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
@@ -119,7 +127,7 @@ class HttpGitHubClient:
         return bool(info.get("private"))
 
 
-class GitHubRepository(_TableRepository):
+class GitHubRepository(_WholeFileRepository):
     """Repository backed by one .xlsx file in a private GitHub repo."""
 
     def __init__(self, client: GitHubClient, *, read_cache_seconds: float = 3.0) -> None:
@@ -148,7 +156,8 @@ class GitHubRepository(_TableRepository):
                 return [dict(r) for r in self._cache[1][table]]
             return [dict(r) for r in self._fresh()[0][table]]
 
-    def _modify(self, change: Any) -> None:
+    def _modify(self, change: Callable[[Data], None]) -> None:
+        """Apply ``change`` to fresh data and save it as ONE commit (retried on conflicts)."""
         with self._lock:
             for attempt in range(MAX_RETRIES):
                 data, sha = self._fresh()
@@ -161,19 +170,6 @@ class GitHubRepository(_TableRepository):
                     continue
                 self._cache = (time.monotonic(), data)
                 return
-
-    def _append(self, table: str, row: Row) -> None:
-        self._modify(lambda data: data[table].append(dict(row)))
-
-    def _replace(self, table: str, key: str, row: Row) -> None:
-        def change(data: dict[str, list[Row]]) -> None:
-            for i, existing in enumerate(data[table]):
-                if existing.get("id") == key:
-                    data[table][i] = dict(row)
-                    return
-            data[table].append(dict(row))
-
-        self._modify(change)
 
     def is_private(self) -> bool:
         return self._client.is_private()

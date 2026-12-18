@@ -11,6 +11,7 @@ import contextlib
 import os
 import tempfile
 import threading
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any, Protocol, runtime_checkable
 
@@ -72,6 +73,39 @@ TABLES: dict[str, list[str]] = {
 }
 
 Row = dict[str, Any]
+Data = dict[str, list[Row]]
+
+
+class CodeAlreadyUsedError(RuntimeError):
+    """Another device used the same code between our read and our write."""
+
+
+def replace_row(data: Data, table: str, key: str, row: Row) -> None:
+    """Replace the row whose ``id`` equals ``key`` inside ``data``; append it if absent."""
+    for i, existing in enumerate(data[table]):
+        if existing.get("id") == key:
+            data[table][i] = dict(row)
+            return
+    data[table].append(dict(row))
+
+
+def delete_rows(data: Data, table: str, keys: set[str]) -> None:
+    data[table] = [r for r in data[table] if r.get("id") not in keys]
+
+
+def record_stamp_in(data: Data, used_code: AuthCode, stamp: Stamp) -> None:
+    """Mark the code used and add the stamp, refusing a code that is already used."""
+    current = next((r for r in data["auth_codes"] if r.get("id") == used_code.id), None)
+    if current is not None and current.get("used_at") not in (None, ""):
+        raise CodeAlreadyUsedError(used_code.id)
+    replace_row(data, "auth_codes", used_code.id, used_code.to_row())
+    data["stamps"].append(stamp.to_row())
+
+
+def add_code_in(data: Data, code: AuthCode, prune_ids: set[str]) -> None:
+    if prune_ids:
+        delete_rows(data, "auth_codes", prune_ids)
+    data["auth_codes"].append(code.to_row())
 
 
 @runtime_checkable
@@ -86,9 +120,11 @@ class Repository(Protocol):
     def list_customers(self) -> list[Customer]: ...
     def add_stamp(self, stamp: Stamp) -> None: ...
     def list_stamps(self, customer_id: str | None = None) -> list[Stamp]: ...
-    def add_auth_code(self, code: AuthCode) -> None: ...
+    def add_auth_code(self, code: AuthCode, prune_ids: Iterable[str] = ()) -> None: ...
+    def list_auth_codes(self) -> list[AuthCode]: ...
     def get_auth_code_by_hash(self, code_hash: str) -> AuthCode | None: ...
     def update_auth_code(self, code: AuthCode) -> None: ...
+    def record_stamp(self, used_code: AuthCode, stamp: Stamp) -> None: ...
     def add_redemption(self, redemption: Redemption) -> None: ...
     def list_redemptions(self, customer_id: str | None = None) -> list[Redemption]: ...
 
@@ -105,6 +141,9 @@ class _TableRepository:
 
     def _replace(self, table: str, key: str, row: Row) -> None:
         """Replace the row whose ``id`` equals ``key``; append it if absent."""
+        raise NotImplementedError
+
+    def _delete(self, table: str, keys: set[str]) -> None:
         raise NotImplementedError
 
     # -- helpers ----------------------------------------------------------------------
@@ -149,16 +188,28 @@ class _TableRepository:
         return [s for s in stamps if customer_id is None or s.customer_id == customer_id]
 
     # -- auth codes -------------------------------------------------------------------
-    def add_auth_code(self, code: AuthCode) -> None:
+    def add_auth_code(self, code: AuthCode, prune_ids: Iterable[str] = ()) -> None:
+        """Add a code and drop ``prune_ids`` (stale codes). Whole-file backends do it in one
+        write; this fallback (Google Sheets) does it in two."""
+        prune = set(prune_ids)
+        if prune:
+            self._delete("auth_codes", prune)
         self._append("auth_codes", code.to_row())
 
+    def list_auth_codes(self) -> list[AuthCode]:
+        return self._all("auth_codes", AuthCode)
+
     def get_auth_code_by_hash(self, code_hash: str) -> AuthCode | None:
-        return next(
-            (c for c in self._all("auth_codes", AuthCode) if c.code_hash == code_hash), None
-        )
+        return next((c for c in self.list_auth_codes() if c.code_hash == code_hash), None)
 
     def update_auth_code(self, code: AuthCode) -> None:
         self._replace("auth_codes", code.id, code.to_row())
+
+    def record_stamp(self, used_code: AuthCode, stamp: Stamp) -> None:
+        """Mark the code used and add the stamp. Whole-file backends do it in one atomic
+        write (and refuse a code another device used meanwhile); this fallback does two."""
+        self.update_auth_code(used_code)
+        self.add_stamp(stamp)
 
     # -- redemptions ------------------------------------------------------------------
     def add_redemption(self, redemption: Redemption) -> None:
@@ -169,22 +220,40 @@ class _TableRepository:
         return [r for r in rows if customer_id is None or r.customer_id == customer_id]
 
 
-class InMemoryRepository(_TableRepository):
+class _WholeFileRepository(_TableRepository):
+    """Backends that read and write every table at once: each change is one write."""
+
+    def _modify(self, change: Callable[[Data], None]) -> None:
+        raise NotImplementedError
+
+    def _append(self, table: str, row: Row) -> None:
+        self._modify(lambda data: data[table].append(dict(row)))
+
+    def _replace(self, table: str, key: str, row: Row) -> None:
+        self._modify(lambda data: replace_row(data, table, key, row))
+
+    def _delete(self, table: str, keys: set[str]) -> None:
+        self._modify(lambda data: delete_rows(data, table, keys))
+
+    def add_auth_code(self, code: AuthCode, prune_ids: Iterable[str] = ()) -> None:
+        prune = set(prune_ids)
+        self._modify(lambda data: add_code_in(data, code, prune))
+
+    def record_stamp(self, used_code: AuthCode, stamp: Stamp) -> None:
+        self._modify(lambda data: record_stamp_in(data, used_code, stamp))
+
+
+class InMemoryRepository(_WholeFileRepository):
     def __init__(self) -> None:
         self._data: dict[str, list[Row]] = {t: [] for t in TABLES}
 
     def _read(self, table: str) -> list[Row]:
         return [dict(r) for r in self._data[table]]
 
-    def _append(self, table: str, row: Row) -> None:
-        self._data[table].append(dict(row))
-
-    def _replace(self, table: str, key: str, row: Row) -> None:
-        for i, existing in enumerate(self._data[table]):
-            if existing.get("id") == key:
-                self._data[table][i] = dict(row)
-                return
-        self._data[table].append(dict(row))
+    def _modify(self, change: Callable[[Data], None]) -> None:
+        data = {t: [dict(r) for r in rows] for t, rows in self._data.items()}
+        change(data)  # on error nothing is kept, like the file backends
+        self._data = data
 
 
 def workbook_to_data(source: Any) -> dict[str, list[Row]]:
@@ -233,7 +302,7 @@ def data_to_workbook_bytes(data: dict[str, list[Row]]) -> bytes:
     return buf.getvalue()
 
 
-class ExcelRepository(_TableRepository):
+class ExcelRepository(_WholeFileRepository):
     """One ``.xlsx`` file, one sheet per entity. Every write is a locked, atomic file replace."""
 
     def __init__(self, path: str | os.PathLike[str]) -> None:
@@ -262,21 +331,10 @@ class ExcelRepository(_TableRepository):
         with self._lock:
             return self._read_all()[table]
 
-    def _append(self, table: str, row: Row) -> None:
+    def _modify(self, change: Callable[[Data], None]) -> None:
         with self._lock:
             data = self._read_all()
-            data[table].append(row)
-            self._write_all(data)
-
-    def _replace(self, table: str, key: str, row: Row) -> None:
-        with self._lock:
-            data = self._read_all()
-            for i, existing in enumerate(data[table]):
-                if existing.get("id") == key:
-                    data[table][i] = row
-                    break
-            else:
-                data[table].append(row)
+            change(data)
             self._write_all(data)
 
 
@@ -336,3 +394,10 @@ class GoogleSheetsRepository(_TableRepository):
                     )
                     return
             self._ws[table].append_row(self._cells(table, row), value_input_option="RAW")
+
+    def _delete(self, table: str, keys: set[str]) -> None:
+        with self._lock:
+            values = self._values(table)
+            doomed = [i for i, r in enumerate(values[1:], start=2) if r and r[0] in keys]
+            for idx in reversed(doomed):  # bottom-up so earlier row numbers stay valid
+                self._ws[table].delete_rows(idx)
