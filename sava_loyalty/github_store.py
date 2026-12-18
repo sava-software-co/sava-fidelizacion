@@ -27,6 +27,7 @@ from .repository import (
     data_to_workbook_bytes,
     workbook_to_data,
 )
+from .tenants import StoreConflictError
 
 API = "https://api.github.com"
 _REPO_RE = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
@@ -37,7 +38,7 @@ class GitHubError(RuntimeError):
     """Raised for API failures. Messages never include the token."""
 
 
-class ConflictError(GitHubError):
+class ConflictError(GitHubError, StoreConflictError):
     """The file changed between read and write (sha mismatch)."""
 
 

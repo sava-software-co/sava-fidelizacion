@@ -50,10 +50,11 @@ def save_logo(upload) -> str:
     except (UnidentifiedImageError, OSError) as exc:
         raise ValueError("El archivo no es una imagen válida.") from exc
     img.thumbnail((512, 512))
-    target = ROOT / "assets" / "uploads"
+    folder = "assets/uploads" if ctx.tenant.is_default else f"assets/uploads/{ctx.tenant.slug}"
+    target = ROOT / folder
     target.mkdir(parents=True, exist_ok=True)
     img.save(target / "logo.png", format="PNG")
-    return "assets/uploads/logo.png"
+    return f"{folder}/logo.png"
 
 
 def detected_base_url() -> str:
@@ -248,7 +249,7 @@ with tab_biz:
         if ctx.config.nfc_enabled:
             targets.append(("Acceso NFC", NFC_PATH, "qr-nfc.svg"))
         for col, (title, path, filename) in zip(st.columns(len(targets)), targets, strict=True):
-            url = page_link(base, path)
+            url = page_link(base, path, "" if ctx.tenant.is_default else ctx.tenant.slug)
             svg = qr_svg(url)
             col.markdown(f'<div class="sava-section">{title}</div>', unsafe_allow_html=True)
             col.markdown(blocks.qr_html(svg, url), unsafe_allow_html=True)

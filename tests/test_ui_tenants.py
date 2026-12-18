@@ -1,0 +1,130 @@
+"""Several businesses in one app: links, isolation and the SAVA "Negocios" page (AppTest)."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+import streamlit as st
+from streamlit.testing.v1 import AppTest
+
+from sava_loyalty.clock import system_clock
+from sava_loyalty.demo import seed_demo
+from sava_loyalty.models import Business
+from sava_loyalty.repository import ExcelRepository
+from sava_loyalty.services import LoyaltyService
+from sava_loyalty.tenants import DEFAULT_SLUG, LocalBlobStore, Tenant, TenantDirectory
+
+ROOT = Path(__file__).resolve().parent.parent
+SECRETS = {"staff_pin": "1111", "admin_pin": "2222", "code_pepper": "pepper"}
+
+
+@pytest.fixture
+def env(tmp_path):
+    main = tmp_path / "loyalty.xlsx"
+    repo = ExcelRepository(main)
+    seed_demo(
+        repo,
+        LoyaltyService(repo, system_clock, staff_pin="x", code_pepper="y"),
+        "barberia",
+        system_clock(),
+    )
+    st.cache_resource.clear()
+    directory = TenantDirectory(
+        LocalBlobStore(tmp_path / "negocios.json"),
+        Tenant(slug=DEFAULT_SLUG, name="SAVA", data_path=str(main), is_default=True),
+        system_clock,
+        data_dir=str(tmp_path),
+        default_pins=("1111", "2222"),
+    )
+    made = directory.create("Tienda Dos", "tienda-dos")
+    other = ExcelRepository(Path(made.tenant.data_path))
+    other.save_business(Business(id="biz_dos", name="Tienda Dos"))
+    return {"secrets": {**SECRETS, "excel_path": str(main)}, "made": made, "dir": tmp_path}
+
+
+def run(page: str, env: dict, slug: str | None = None, at: AppTest | None = None) -> AppTest:
+    if at is None:
+        at = AppTest.from_file(str(ROOT / page), default_timeout=20)
+        at.secrets.update(env["secrets"])
+    if slug is not None:
+        at.query_params["n"] = slug
+    return at.run()
+
+
+def _submit(at: AppTest, pin: str) -> AppTest:
+    at.text_input[0].set_value(pin)
+    next(b for b in at.button if b.key != "refresh_btn").click().run()
+    return at
+
+
+def _texts(at: AppTest) -> str:
+    return " ".join(m.value for m in at.markdown) + " ".join(e.value for e in at.error)
+
+
+def test_unknown_link_shows_notice_and_creates_nothing(env) -> None:
+    at = run("app.py", env, "no-existe")
+    assert not at.exception
+    assert "Este enlace no es válido" in _texts(at)
+    assert not (env["dir"] / "negocios" / "no-existe.xlsx").exists()
+
+
+def test_each_business_has_its_own_pins(env) -> None:
+    made = env["made"]
+    at = _submit(run("pages/2_Mostrador.py", env, "tienda-dos"), "1111")  # main PIN
+    assert "PIN incorrecto" in _texts(at)
+    at = _submit(run("pages/2_Mostrador.py", env, "tienda-dos"), made.staff_pin)
+    assert not at.exception and "Sesión" in _texts(at)  # logged in (no rule yet: no tabs)
+    at = _submit(run("pages/2_Mostrador.py", env), made.staff_pin)  # main business
+    assert "PIN incorrecto" in _texts(at)
+
+
+def test_login_does_not_carry_over_to_another_business(env) -> None:
+    at = _submit(run("pages/3_Admin.py", env), "2222")
+    assert len(at.tabs) > 0
+    at = run("pages/3_Admin.py", env, "tienda-dos", at=at)  # same browser, other link
+    assert len(at.tabs) == 0
+    assert at.text_input[0].proto.type == 1  # back to the PIN form
+
+
+def test_customers_are_not_shared(env) -> None:
+    st.cache_resource.clear()
+    main_repo = ExcelRepository(Path(env["secrets"]["excel_path"]))
+    phone = main_repo.list_customers()[0].phone_e164[-10:]
+    at = run("app.py", env, "tienda-dos")
+    assert not at.exception
+    assert "Tienda Dos" in _texts(at) or "configurado" in " ".join(i.value for i in at.info)
+    assert (env["dir"] / "negocios" / "tienda-dos.xlsx").exists()
+    other = ExcelRepository(env["dir"] / "negocios" / "tienda-dos.xlsx")
+    assert other.list_customers() == []
+    assert all(c.phone_e164[-10:] != phone for c in other.list_customers())
+
+
+def test_paused_business_is_closed(env) -> None:
+    at = run("app.py", env)  # builds the shared directory
+    from ui import bootstrap
+
+    bootstrap.shared().directory.set_active("tienda-dos", False)
+    at = run("pages/2_Mostrador.py", env, "tienda-dos")
+    assert "está en pausa" in _texts(at)
+    assert len(at.text_input) == 0
+
+
+def test_negocios_page_is_for_sava_only_and_creates_a_business(env) -> None:
+    at = _submit(run("pages/6_Negocios.py", env), "1111")  # staff PIN is not enough
+    assert "PIN incorrecto" in _texts(at)
+    at = _submit(run("pages/6_Negocios.py", env), "2222")
+    assert not at.exception
+    form = {t.label: t for t in at.text_input}
+    form["Nombre del negocio"].set_value("Café Tres")
+    next(b for b in at.button if b.label == "Crear negocio").click().run()
+    assert not at.exception
+    shown = [c.value for c in at.code]
+    assert len(shown) >= 2 and shown[0].isdigit() and len(shown[0]) == 6
+    assert (env["dir"] / "negocios" / "cafe-tres.xlsx").exists()
+    assert ExcelRepository(env["dir"] / "negocios" / "cafe-tres.xlsx").get_business().name == (
+        "Café Tres"
+    )
+    next(b for b in at.button if b.label == "Ya los anoté").click().run()
+    assert "cafe-tres" in _texts(at)
+    assert not any(c.value == shown[0] for c in at.code)  # PINs are shown only once
