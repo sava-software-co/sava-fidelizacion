@@ -18,8 +18,12 @@ INSTAGRAM_URL = "https://www.instagram.com/savasoftware/"
 SITE_URL = "https://savasoftware.streamlit.app"
 
 COLIBRI = ASSETS / "sava-colibri.png"  # white bird, for the blue hero
-COLIBRI_AZUL = ASSETS / "sava-colibri-azul.png"  # blue bird, for white surfaces
-WORDMARK = ASSETS / "sava-logo-color.png"  # blue bird + navy SAVA, for the white page
+COLIBRI_AZUL = (
+    ASSETS / "sava-colibri-azul.png"
+)  # graphite bird (company logo colour), for white surfaces
+WORDMARK = (
+    ASSETS / "sava-logo-color.png"
+)  # official dark logo (sava-web logo_oscuro), for the white page
 ICON = ASSETS / "sava-icon.png"
 
 

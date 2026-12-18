@@ -37,3 +37,13 @@ def test_layout_is_symmetric_and_centered() -> None:
     assert "symmetry: everything centered" in css
     assert '[data-testid="stTabs"] [role="tablist"] { justify-content: center; }' in css
     assert "text-align: left; padding: 26px" not in css  # hero is centered on computers too
+
+
+def test_brand_uses_the_dark_company_logo_and_a_small_footer() -> None:
+    from PIL import Image
+
+    logo = Image.open(brand.WORDMARK).convert("RGBA")
+    opaque = [p for p in logo.resize((90, 30)).getdata() if p[3] > 200]
+    blue_heavy = sum(1 for r, g, b, _ in opaque if b - r > 120)
+    assert blue_heavy / len(opaque) < 0.05  # no bright-blue bird: the logo is graphite
+    assert "img.sava-wordmark { height: 26px;" in theme.css("#2563EB")
