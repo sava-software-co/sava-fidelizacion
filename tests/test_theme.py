@@ -65,9 +65,9 @@ def test_streamlit_chrome_is_hidden():
 
 def test_ui_is_zoomed_out_but_readable():
     css = theme.css("#2563EB")
-    assert "zoom: .8;" in css
-    assert "html { font-size: 17.5px; }" in css  # 17.5 x .8 = 14px on screen
-    assert "font-size: 20px;" in css  # inputs stay >= 16px on screen (no iOS auto-zoom)
+    assert "zoom: .85;" in css
+    assert "html { font-size: 17.5px; }" in css  # 17.5 x .85 = 14.9px on screen
+    assert "font-size: 19px;" in css  # inputs stay >= 16px on screen (no iOS auto-zoom)
 
 
 def test_slogan_capitalizes_every_word():
