@@ -51,7 +51,8 @@ def run(page: str, secrets: dict) -> AppTest:
 def test_public_pages_render(page, secrets) -> None:
     at = run(page, secrets)
     assert not at.exception
-    assert any("Hecho por SAVA Software" in m.value for m in at.markdown)
+    assert any("sava-brandcard" in m.value for m in at.markdown)
+    assert not any("Hecho por" in m.value for m in at.markdown)
 
 
 def test_customer_sees_progress_and_invalid_phone_warns(secrets) -> None:

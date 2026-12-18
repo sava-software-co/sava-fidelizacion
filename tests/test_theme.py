@@ -47,3 +47,17 @@ def test_brand_uses_the_dark_company_logo_and_a_small_footer() -> None:
     blue_heavy = sum(1 for r, g, b, _ in opaque if b - r > 120)
     assert blue_heavy / len(opaque) < 0.05  # no bright-blue bird: the logo is graphite
     assert "img.sava-wordmark { height: 26px;" in theme.css("#2563EB")
+
+
+def test_streamlit_chrome_is_hidden():
+    css = theme.css("#2563EB")
+    for sel in (
+        'header[data-testid="stHeader"]',
+        '[data-testid="stToolbar"]',
+        '[data-testid="stMainMenu"]',
+        '[data-testid="stAppDeployButton"]',
+        '[data-testid="stStatusWidget"]',
+        '[class*="viewerBadge"]',
+    ):
+        assert sel in css
+    assert "display: none !important" in css
