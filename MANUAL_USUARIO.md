@@ -27,7 +27,21 @@ Pestaña **Clientes**:
 - **Descargar todo:** un archivo .zip con la lista de clientes y la de sellos (abren en Excel).
 - **Borrar un cliente (Ley 1581):** si un cliente pide que borren sus datos, escribe su celular, revisa su nombre y cuántos sellos y premios tiene, marca la casilla que confirma que lo pidió y pulsa **Borrar cliente**. Se borran el cliente, sus sellos y sus premios. No se puede deshacer. Las versiones anteriores del Excel siguen en el historial del repositorio de datos.
 
+## Nuevo cliente de SAVA (solo SAVA)
+1. Abre `https://sava-fidelizacion.streamlit.app/Negocios` y escribe el PIN de administración de SAVA.
+2. En **Nuevo negocio** escribe el nombre. El enlace corto es opcional (sale del nombre, por ejemplo `barberia-el-paisa`). Deja marcado **Activar acceso NFC** si le entregas el chip. Pulsa **Crear negocio**.
+3. Anota los dos PIN que salen en pantalla (mostrador y administración) y entrégaselos al dueño. Solo se muestran esa vez.
+4. En la misma pantalla salen sus **3 enlaces**, cada uno con su QR:
+   - **Clientes:** `https://sava-fidelizacion.streamlit.app/NFC?n=<enlace>` (o `/?n=<enlace>` si el negocio no tiene NFC).
+   - **Mostrador:** `https://sava-fidelizacion.streamlit.app/Mostrador?n=<enlace>`
+   - **Administración:** `https://sava-fidelizacion.streamlit.app/Admin?n=<enlace>`
+5. Programa cada chip NFC con su enlace: copia el enlace, abre una app para escribir etiquetas NFC en el celular (por ejemplo NFC Tools), elige "Escribir" → "URL" y acerca el chip.
+6. Prueba cada chip con otro celular: el de clientes abre la tarjeta del negocio; el de mostrador y el de administración piden el PIN de ese negocio. Si sale "Este enlace no es válido", el enlace quedó mal copiado.
+7. Con el PIN de administración, el dueño entra a **Admin** → **Negocio** y llena sus datos y la regla del premio. Sin regla, el mostrador no puede dar sellos.
+
+Después, en **Negocios** → **Enlaces y QR** vuelves a ver los 3 enlaces de cada negocio. **Nuevos PIN** cambia sus PIN (los anteriores dejan de servir), **Pausar** cierra su acceso sin borrar sus datos y **Activar/Quitar NFC** cambia la página del chip de clientes. Cada negocio tiene su propio archivo de datos: ninguno ve los clientes de otro.
+
 ## Importante
 - Los comprobantes de esta app **no son factura**; la factura electrónica sigue en el sistema del negocio.
 - Cambiar la regla no borra los sellos anteriores.
-- La dirección antigua `/Cliente` lleva a la página de inicio, así que los QR ya impresos siguen sirviendo.
+- La dirección antigua `/Cliente` lleva a la página de inicio del mismo negocio, así que los QR ya impresos siguen sirviendo.
