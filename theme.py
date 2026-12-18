@@ -44,7 +44,7 @@ _BASE = """
 }
 
 /* ---------- page canvas (white, no dark mode) ---------- */
-html { font-size: 17px; }
+html { font-size: 17.5px; }
 [data-testid="stApp"] {
   background:
     radial-gradient(1100px 360px at 50% -140px, rgba(37,99,235,.10), transparent 70%),
@@ -61,8 +61,9 @@ header[data-testid="stHeader"], [data-testid="stToolbar"], [data-testid="stToolb
 [data-testid="stMainMenu"], #MainMenu, [data-testid="stAppDeployButton"],
 [data-testid="stStatusWidget"], [data-testid="stDecoration"], [class*="viewerBadge"],
 footer { display: none !important; visibility: hidden !important; }
+/* Zoomed out ~20% so nothing feels cramped; 17.5px x .8 = 14px body text on screen */
 [data-testid="stMainBlockContainer"] {
-  max-width: 1120px; padding: 1rem 2rem 3rem; animation: sava-fade .45s var(--ease) both; }
+  zoom: .8; max-width: 1400px; padding: 1rem 2rem 3rem; animation: sava-fade .45s var(--ease) both; }
 [data-testid="stSidebarNav"] { display: none; }
 a { color: var(--sava); }
 
@@ -141,7 +142,7 @@ a { color: var(--sava); }
 
 /* ---------- inputs / buttons ---------- */
 [data-testid="stTextInput"] input, [data-testid="stNumberInput"] input, textarea {
-  font-size: 1.02rem; min-height: 2.9rem; color: var(--text); }
+  font-size: 20px; min-height: 2.9rem; color: var(--text); } /* 20px x .8 = 16px: no iOS auto-zoom */
 [data-testid="stTextInput"] [data-baseweb="input"], [data-testid="stNumberInput"] [data-baseweb="input"] {
   border-radius: 12px; background: #F8FAFC; border-color: #D6DEEA; }
 [data-testid="stTextInput"] [data-baseweb="input"]:focus-within,
