@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.0 (2026-12-18)
+Rediseño visual y de usabilidad con la identidad de SAVA (fondo azul marino con brillo y rejilla, colibrí, paneles de vidrio, botones con degradado).
+- **Cliente / NFC**: formulario de un paso ("Ver mi tarjeta"), pasos 1-2-3, tarjeta con sellos animados, barra de progreso, premio dorado con confeti, registro en dos campos y "Consultar otro número". El encabezado dice "Junta N sellos y gana: premio" a partir de la regla activa.
+- **Mostrador**: pestañas 1 · Código / 2 · Sello / 3 · Premio; código grande con cuenta regresiva que cambia de color al final; vista previa del cliente (nombre y sellos) antes de sumar; resultado grande de éxito o error con el motivo; "Registrar cliente nuevo" plegable; el canje avisa cuántos sellos faltan.
+- **Admin**: pestaña **Inicio** con lista de pasos (negocio, regla, enlace, primer sello) y KPIs; nueva pestaña **Enlaces** con QR imprimible (SVG descargable) para Cliente y NFC; reportes con tarjetas de indicadores.
+- Navegación superior para el personal (sin barra lateral), pie con logo, lema, WhatsApp e Instagram de SAVA.
+- Animaciones solo con CSS y desactivadas con `prefers-reduced-motion`.
+- Nuevos módulos puros con pruebas: `sava_loyalty.colors`, `html_blocks`, `qr` (dependencia `segno`); `card.stamp_card_html` acepta título y titular y conserva los invariantes anteriores.
+- Logos transparentes de SAVA en `assets/` (script `scripts/make_brand_assets.py`) y capturas nuevas en `docs/screenshots/`.
+- Se reemplaza `use_container_width` por `width="stretch"` (API vigente de Streamlit).
+
 ## 0.2.0 (2026-12-18)
 - Nuevo backend `github`: base de datos en un Excel de un repositorio privado, token fine-grained, bloqueo optimista; alerta en Admin si el repositorio es público.
 - Llave de Google Sheets aceptada como JSON pegado.

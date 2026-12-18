@@ -8,19 +8,21 @@ Tarjeta de sellos digital (white-label) para barberías, perfumerías y comercio
 
 | Página | Quién | Para qué |
 |---|---|---|
-| `pages/1_Cliente.py` | Cliente | Ve su tarjeta (círculos llenos/vacíos), sellos que faltan, premio listo, vencimiento. Si es nuevo, se registra con consentimiento. |
-| `pages/2_Mostrador.py` | Personal (PIN) | Genera código con cuenta regresiva, suma sellos, canjea premios. |
-| `pages/3_Admin.py` | Admin (PIN) | Marca, regla con vista previa, reportes (Plotly), exportes CSV, datos demo. |
+| `pages/1_Cliente.py` | Cliente | Escribe su celular y ve su tarjeta animada, sellos que faltan, premio listo, vencimiento. Si es nuevo, se registra con consentimiento. |
+| `pages/2_Mostrador.py` | Personal (PIN) | Genera código con cuenta regresiva, ve al cliente antes de sumar el sello, canjea premios. |
+| `pages/3_Admin.py` | Admin (PIN) | Lista de pasos, marca, regla con vista previa, enlaces y QR imprimible, reportes (Plotly), exportes CSV, datos demo. |
 | `pages/4_NFC.py` | Cliente (opcional) | Destino de la etiqueta NFC: "Ver mis sellos" y botón "Pagar" si hay enlace de pago. Activar con `nfc_enabled = true`. |
 
 ## Arquitectura
 
 ```
 sava_loyalty/   lógica pura (sin Streamlit): models, rules, codes, services, reports,
-                repository, phone, money, clock, auth, config, exports, demo
-ui/             pegamento de Streamlit (contexto, PIN, componentes)
+                repository, phone, money, clock, auth, config, exports, demo,
+                card, html_blocks, colors, qr
+ui/             pegamento de Streamlit (contexto, PIN, componentes, marca SAVA)
 pages/, app.py  solo interfaz
-theme.py        identidad visual (fondo #0D1117, superficies #1E232B, acento #2563EB)
+theme.py        sistema visual SAVA (azul marino, vidrio, animaciones CSS); el color del
+                negocio solo tiñe la tarjeta y los botones principales
 tests/          pytest (cobertura de sava_loyalty/ ≥ 90 %)
 ```
 
