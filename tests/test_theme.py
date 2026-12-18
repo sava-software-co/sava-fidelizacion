@@ -29,7 +29,7 @@ def test_palette_and_type_follow_the_sava_website() -> None:
     assert theme.NAVY == "#0D1117" and theme.ACCENT == "#2563EB"
     assert "family=Inter" in css and "Poppins" not in css
     assert "#0D1117" in css and "#1E232B" in css and "#0B1F44" not in css
-    assert "html { font-size: 17px; }" in css
+    assert "html { font-size: 17.5px; }" in css
 
 
 def test_layout_is_symmetric_and_centered() -> None:
@@ -61,3 +61,10 @@ def test_streamlit_chrome_is_hidden():
     ):
         assert sel in css
     assert "display: none !important" in css
+
+
+def test_ui_is_zoomed_out_but_readable():
+    css = theme.css("#2563EB")
+    assert "zoom: .8;" in css
+    assert "html { font-size: 17.5px; }" in css  # 17.5 x .8 = 14px on screen
+    assert "font-size: 20px;" in css  # inputs stay >= 16px on screen (no iOS auto-zoom)
