@@ -154,3 +154,16 @@ def test_card_marks_only_the_new_filled_stamp() -> None:
     assert html_out.count('data-new="1"') == 1
     empty = stamp_card_html(3, 5, "#2563EB", "Corte", new_index=4)  # an empty slot is never "new"
     assert 'data-new="1"' not in empty
+
+
+def test_business_links_give_customer_counter_and_admin() -> None:
+    from sava_loyalty.qr import business_links
+
+    base = "https://sava-fidelizacion.streamlit.app"
+    assert business_links(base, "cafe-tres", nfc_enabled=True) == [
+        ("Clientes", f"{base}/NFC?n=cafe-tres"),
+        ("Mostrador", f"{base}/Mostrador?n=cafe-tres"),
+        ("Administración", f"{base}/Admin?n=cafe-tres"),
+    ]
+    assert business_links(base)[0] == ("Clientes", f"{base}/")
+    assert business_links(base, "cafe-tres")[0][1] == f"{base}/?n=cafe-tres"

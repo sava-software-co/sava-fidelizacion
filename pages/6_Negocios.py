@@ -8,7 +8,7 @@ import streamlit as st
 
 from sava_loyalty import html_blocks as blocks
 from sava_loyalty.models import Business, new_id
-from sava_loyalty.qr import CUSTOMER_PATH, app_base_url, page_link, qr_svg
+from sava_loyalty.qr import app_base_url, business_links, qr_svg
 from sava_loyalty.tenants import Tenant, TenantError, created_label, suggest_slug
 from ui.bootstrap import context_for, master_setup, render_footer, require_master, section
 
@@ -24,18 +24,53 @@ if not directory.supports_many:
     st.stop()
 
 
-def base_url() -> str:
+def detected_base_url() -> str:
     try:
         return app_base_url(st.context.url) or ""
     except Exception:  # noqa: BLE001 - st.context is unavailable outside a browser session
         return ""
 
 
-def link_for(tenant: Tenant) -> str:
-    base = base_url()
-    if not base:
-        return ""
-    return page_link(base, CUSTOMER_PATH, "" if tenant.is_default else tenant.slug)
+BASE = detected_base_url() or (
+    app_base_url(
+        st.text_input(
+            "Dirección de la app",
+            placeholder="https://sava-fidelizacion.streamlit.app",
+            help="No se detectó sola: pégala desde la barra del navegador.",
+        )
+    )
+    or ""
+)
+
+
+def links_for(tenant: Tenant) -> list[tuple[str, str]]:
+    if not BASE:
+        return []
+    nfc = sh.config.nfc_enabled if tenant.is_default else tenant.nfc_enabled
+    return business_links(BASE, "" if tenant.is_default else tenant.slug, nfc_enabled=nfc)
+
+
+def show_links(tenant: Tenant) -> None:
+    """The three links (customers, counter, admin) with their QR, ready for NFC tags."""
+    links = links_for(tenant)
+    if not links:
+        st.info("Escribe la dirección de la app para ver los enlaces.")
+        return
+    for col, (title, url) in zip(st.columns(len(links)), links, strict=True):
+        svg = qr_svg(url)
+        col.markdown(
+            f'<div class="sava-section">{html.escape(title)}</div>', unsafe_allow_html=True
+        )
+        col.code(url, language=None)
+        col.markdown(blocks.qr_html(svg, url), unsafe_allow_html=True)
+        col.download_button(
+            "Descargar QR",
+            svg,
+            f"qr-{tenant.slug}-{title.lower()}.svg",
+            "image/svg+xml",
+            key=f"dl_{tenant.slug}_{title}",
+            width="stretch",
+        )
 
 
 # ------------------------------------------------------------------ PINs shown once
@@ -52,13 +87,9 @@ if shown:
     pin_b.markdown("**PIN de administración** (dueño)")
     pin_b.code(shown["admin"], language=None)
     tenant = directory.get(shown["slug"])
-    url = link_for(tenant) if tenant else ""
-    if url:
-        svg = qr_svg(url)
-        st.markdown(blocks.qr_html(svg, url), unsafe_allow_html=True)
-        st.download_button(
-            "Descargar QR (SVG)", svg, f"qr-{shown['slug']}.svg", "image/svg+xml", width="stretch"
-        )
+    if tenant is not None:
+        section("Enlaces para el chip NFC")
+        show_links(tenant)
     if st.button("Ya los anoté", type="primary", width="stretch"):
         del st.session_state[NEW_PINS]
         st.rerun()
@@ -75,7 +106,7 @@ with st.form("new_business", clear_on_submit=False):
         placeholder="barberia-el-paisa",
         help="Va al final del enlace: ?n=barberia-el-paisa. Si lo dejas vacío, sale del nombre.",
     )
-    nfc = st.checkbox("Activar acceso NFC")
+    nfc = st.checkbox("Activar acceso NFC", value=True)
     create = st.form_submit_button("Crear negocio", type="primary", width="stretch")
 if create:
     try:
@@ -108,9 +139,8 @@ for tenant in directory.all():
             f"{html.escape(state)} · {html.escape(extra)}"
             + (f" · creado {html.escape(when)}" if when else "")
         )
-        url = link_for(tenant)
-        if url:
-            st.code(url, language=None)
+        with st.expander("Enlaces y QR (cliente, mostrador, administración)"):
+            show_links(tenant)
         if tenant.is_default:
             continue
         c1, c2, c3 = st.columns(3)

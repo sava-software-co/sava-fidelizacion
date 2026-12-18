@@ -128,3 +128,21 @@ def test_negocios_page_is_for_sava_only_and_creates_a_business(env) -> None:
     next(b for b in at.button if b.label == "Ya los anoté").click().run()
     assert "cafe-tres" in _texts(at)
     assert not any(c.value == shown[0] for c in at.code)  # PINs are shown only once
+
+
+def test_deep_links_open_the_right_business(env) -> None:
+    made = env["made"]
+    at = _submit(run("pages/3_Admin.py", env, "tienda-dos"), made.admin_pin)
+    assert not at.exception and "Tienda Dos" in _texts(at)
+    at = _submit(run("pages/3_Admin.py", env, "tienda-dos"), "2222")  # SAVA's admin PIN
+    assert "PIN incorrecto" in _texts(at)
+
+
+def test_negocios_page_shows_three_links_per_business(env) -> None:
+    at = _submit(run("pages/6_Negocios.py", env), "2222")
+    address = next(t for t in at.text_input if t.label == "Dirección de la app")
+    address.set_value("https://sava-fidelizacion.streamlit.app").run()
+    assert not at.exception
+    codes = [c.value for c in at.code]
+    for path in ("/?n=tienda-dos", "/Mostrador?n=tienda-dos", "/Admin?n=tienda-dos"):
+        assert f"https://sava-fidelizacion.streamlit.app{path}" in codes
