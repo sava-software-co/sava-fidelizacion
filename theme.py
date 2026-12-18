@@ -56,8 +56,11 @@ html { font-size: 17px; }
   [data-testid="stIconMaterial"]) { font-family: var(--font); }
 [data-testid="stApp"] h1, [data-testid="stApp"] h2, [data-testid="stApp"] h3 {
   font-family: var(--font-head); color: var(--navy); font-weight: 800; letter-spacing: -.03em; }
-[data-testid="stHeader"] { background: transparent; height: 0; }
-[data-testid="stToolbar"], [data-testid="stDecoration"], #MainMenu, footer { display: none; }
+/* Hide every piece of Streamlit's own chrome so customers only see SAVA */
+header[data-testid="stHeader"], [data-testid="stToolbar"], [data-testid="stToolbarActions"],
+[data-testid="stMainMenu"], #MainMenu, [data-testid="stAppDeployButton"],
+[data-testid="stStatusWidget"], [data-testid="stDecoration"], [class*="viewerBadge"],
+footer { display: none !important; visibility: hidden !important; }
 [data-testid="stMainBlockContainer"] {
   max-width: 1120px; padding: 1rem 2rem 3rem; animation: sava-fade .45s var(--ease) both; }
 [data-testid="stSidebarNav"] { display: none; }
@@ -333,7 +336,6 @@ a.sava-btn.ghost { background: #fff; border: 1px solid var(--line-strong); color
   background: #F6F8FB; }
 .sava-brandcard img.sava-wordmark { height: 26px; width: auto; display: block; }
 .sava-brand-name { font-family: var(--font-head); font-weight: 700; font-size: .85rem; color: var(--navy); }
-.sava-footer-by { color: var(--muted); font-size: .76rem; margin-top: 2px; }
 .sava-footer-lema { color: var(--muted); font-size: .76rem; margin: 2px 0; max-width: 46ch; }
 .sava-footer-site { font-size: .76rem; font-weight: 600; color: var(--sava); text-decoration: none; }
 .sava-footer-links { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; min-width: 180px; }

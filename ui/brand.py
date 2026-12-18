@@ -60,7 +60,6 @@ def footer_html() -> str:
         f"{img}"
         "<div>"
         '<div class="sava-brand-name">SAVA Software</div>'
-        '<div class="sava-footer-by">Hecho por SAVA Software · Buga, Tuluá y Cali</div>'
         f'<div class="sava-footer-lema">{html.escape(LEMA)}</div>'
         f'<a class="sava-footer-site" href="{SITE_URL}" target="_blank" rel="noopener noreferrer">'
         f"{site}</a>"
