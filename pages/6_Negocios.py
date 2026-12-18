@@ -8,7 +8,7 @@ import streamlit as st
 
 from sava_loyalty import html_blocks as blocks
 from sava_loyalty.models import Business, new_id
-from sava_loyalty.qr import app_base_url, business_links, qr_svg
+from sava_loyalty.qr import app_base_url, business_link, qr_svg
 from sava_loyalty.tenants import Tenant, TenantError, created_label, suggest_slug
 from ui.bootstrap import context_for, master_setup, render_footer, require_master, section
 
@@ -43,34 +43,26 @@ BASE = detected_base_url() or (
 )
 
 
-def links_for(tenant: Tenant) -> list[tuple[str, str]]:
-    if not BASE:
-        return []
-    nfc = sh.config.nfc_enabled if tenant.is_default else tenant.nfc_enabled
-    return business_links(BASE, "" if tenant.is_default else tenant.slug, nfc_enabled=nfc)
-
-
 def show_links(tenant: Tenant) -> None:
-    """The three links (customers, counter, admin) with their QR, ready for NFC tags."""
-    links = links_for(tenant)
-    if not links:
-        st.info("Escribe la dirección de la app para ver los enlaces.")
+    """The business's one link and QR: write it on its NFC tag or print it."""
+    if not BASE:
+        st.info("Escribe la dirección de la app para ver el enlace.")
         return
-    for col, (title, url) in zip(st.columns(len(links)), links, strict=True):
-        svg = qr_svg(url)
-        col.markdown(
-            f'<div class="sava-section">{html.escape(title)}</div>', unsafe_allow_html=True
-        )
-        col.code(url, language=None)
-        col.markdown(blocks.qr_html(svg, url), unsafe_allow_html=True)
-        col.download_button(
-            "Descargar QR",
-            svg,
-            f"qr-{tenant.slug}-{title.lower()}.svg",
-            "image/svg+xml",
-            key=f"dl_{tenant.slug}_{title}",
-            width="stretch",
-        )
+    url = business_link(BASE, "" if tenant.is_default else tenant.slug)
+    st.caption(
+        "Un solo enlace para el chip NFC y el QR. Abre la app con los botones Cliente, "
+        "Mostrador y Administración arriba; Mostrador y Administración piden su PIN."
+    )
+    st.code(url, language=None)
+    st.markdown(blocks.qr_html(qr_svg(url), url), unsafe_allow_html=True)
+    st.download_button(
+        "Descargar QR",
+        qr_svg(url),
+        f"qr-{tenant.slug}.svg",
+        "image/svg+xml",
+        key=f"dl_{tenant.slug}",
+        width="stretch",
+    )
 
 
 # ------------------------------------------------------------------ PINs shown once
@@ -88,7 +80,7 @@ if shown:
     pin_b.code(shown["admin"], language=None)
     tenant = directory.get(shown["slug"])
     if tenant is not None:
-        section("Enlaces para el chip NFC")
+        section("Enlace para el chip NFC")
         show_links(tenant)
     if st.button("Ya los anoté", type="primary", width="stretch"):
         del st.session_state[NEW_PINS]
@@ -106,11 +98,10 @@ with st.form("new_business", clear_on_submit=False):
         placeholder="barberia-el-paisa",
         help="Va al final del enlace: ?n=barberia-el-paisa. Si lo dejas vacío, sale del nombre.",
     )
-    nfc = st.checkbox("Activar acceso NFC", value=True)
     create = st.form_submit_button("Crear negocio", type="primary", width="stretch")
 if create:
     try:
-        made = directory.create(name, slug.strip() or suggest_slug(name), nfc_enabled=nfc)
+        made = directory.create(name, slug.strip() or suggest_slug(name), nfc_enabled=True)
     except TenantError as exc:
         st.error(str(exc))
     else:
@@ -139,11 +130,11 @@ for tenant in directory.all():
             f"{html.escape(state)} · {html.escape(extra)}"
             + (f" · creado {html.escape(when)}" if when else "")
         )
-        with st.expander("Enlaces y QR (cliente, mostrador, administración)"):
+        with st.expander("Enlace y QR para el chip NFC"):
             show_links(tenant)
         if tenant.is_default:
             continue
-        c1, c2, c3 = st.columns(3)
+        c1, c2 = st.columns(2)
         if c1.button("Nuevos PIN", key=f"pins_{tenant.slug}", width="stretch"):
             st.session_state[f"confirm_pins_{tenant.slug}"] = True
         if st.session_state.get(f"confirm_pins_{tenant.slug}"):
@@ -161,9 +152,5 @@ for tenant in directory.all():
         label = "Pausar" if tenant.active else "Activar"
         if c2.button(label, key=f"active_{tenant.slug}", width="stretch"):
             directory.set_active(tenant.slug, not tenant.active)
-            st.rerun()
-        nfc_label = "Quitar NFC" if tenant.nfc_enabled else "Activar NFC"
-        if c3.button(nfc_label, key=f"nfc_{tenant.slug}", width="stretch"):
-            directory.set_nfc(tenant.slug, not tenant.nfc_enabled)
             st.rerun()
 render_footer()

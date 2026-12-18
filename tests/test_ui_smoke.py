@@ -213,7 +213,8 @@ def test_admin_has_four_tabs_summary_and_qr(secrets) -> None:
     qr = [m.value for m in at.markdown if 'class="sava-qr"' in m.value]
     assert any("mi-negocio.streamlit.app/" in v for v in qr)
     assert not any("/Cliente" in v for v in qr)
-    assert any("/NFC" in m.value for m in at.markdown)
+    assert not any("/NFC" in v or "/Admin" in v or "/Mostrador" in v for v in qr)
+    assert len(qr) == 1  # one link for customers, counter and admin
 
 
 def test_admin_rejects_non_https_address(secrets) -> None:
@@ -403,3 +404,23 @@ def test_staff_login_in_one_view_does_not_unlock_admin(secrets) -> None:
     at.button_group(key="view_switch_mostrador").set_value("admin").run()
     assert not at.exception
     assert any(t.label == "PIN" for t in at.text_input)  # admin still asks for its own PIN
+
+
+@pytest.mark.parametrize(
+    "page", ["app.py", "pages/4_NFC.py", "pages/2_Mostrador.py", "pages/3_Admin.py"]
+)
+def test_every_route_shows_the_view_selector(page, secrets) -> None:
+    at = run(page, secrets)
+    assert not at.exception
+    selectors = [g for g in at.button_group if str(g.key).startswith("view_switch_")]
+    assert len(selectors) == 1
+    assert list(selectors[0].options) == ["👤 Cliente", "🧾 Mostrador", "⚙️ Administración"]
+
+
+def test_nfc_route_can_switch_to_admin_and_asks_for_the_pin(secrets) -> None:
+    at = run("pages/4_NFC.py", secrets)
+    at.button_group(key="view_switch_cliente").set_value("admin").run()
+    assert not at.exception
+    assert any(t.type == "password" for t in at.text_input) or any(
+        "PIN" in (t.label or "") for t in at.text_input
+    )

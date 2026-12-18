@@ -2,14 +2,14 @@
 
 Todo se hace desde la app web; no hay que correr scripts.
 
-La app es **una sola pantalla**. Arriba están tres botones: **👤 Cliente**, **🧾 Mostrador** y **⚙️ Administración**. Toca el que necesites; Mostrador y Administración piden el PIN de ese negocio la primera vez.
+La app es **una sola pantalla** con **un solo enlace** por negocio. Arriba están tres botones: **👤 Cliente**, **🧾 Mostrador** y **⚙️ Administración**. Toca el que necesites; Mostrador y Administración piden el PIN de ese negocio la primera vez.
 
 ## Primera vez (administrador)
 1. Toca **⚙️ Administración** arriba y escribe el PIN de administración.
 2. Pestaña **Negocio**:
    - **Datos del negocio:** nombre, color, logo, WhatsApp, enlace de pago, política de datos y vigencia del código. Guarda.
    - **Regla del premio:** "por visita" o "por compra", sellos necesarios, premio, compra mínima y vigencia de los sellos. Las horas entre sellos están en **Opciones avanzadas**. Mira cómo la verá tu cliente y pulsa **Guardar regla**.
-   - **Enlace y QR:** la app detecta su dirección; descarga el **QR** e imprímelo para el mostrador, o copia el enlace y envíalo por WhatsApp. Si usas NFC, también sale su QR.
+   - **Tu enlace y QR:** la app detecta su dirección y te da un solo enlace con su **QR**. Ese mismo enlace sirve para clientes, mostrador y administración: grábalo en el chip NFC, imprime el QR o envíalo por WhatsApp.
 3. Pestaña **Resumen**: cuántos clientes, sellos y premios entregados llevas.
 
 ## Día a día (mostrador)
@@ -31,19 +31,16 @@ Pestaña **Clientes**:
 
 ## Nuevo cliente de SAVA (solo SAVA)
 1. Abre `https://sava-fidelizacion.streamlit.app/Negocios` y escribe el PIN de administración de SAVA.
-2. En **Nuevo negocio** escribe el nombre. El enlace corto es opcional (sale del nombre, por ejemplo `barberia-el-paisa`). Deja marcado **Activar acceso NFC** si le entregas el chip. Pulsa **Crear negocio**.
+2. En **Nuevo negocio** escribe el nombre. El enlace corto es opcional (sale del nombre, por ejemplo `barberia-el-paisa`). Pulsa **Crear negocio**.
 3. Anota los dos PIN que salen en pantalla (mostrador y administración) y entrégaselos al dueño. Solo se muestran esa vez.
-4. En la misma pantalla salen sus **3 enlaces**, cada uno con su QR:
-   - **Clientes:** `https://sava-fidelizacion.streamlit.app/NFC?n=<enlace>` (o `/?n=<enlace>` si el negocio no tiene NFC).
-   - **Mostrador:** `https://sava-fidelizacion.streamlit.app/Mostrador?n=<enlace>`
-   - **Administración:** `https://sava-fidelizacion.streamlit.app/Admin?n=<enlace>`
-5. Programa cada chip NFC con su enlace: copia el enlace, abre una app para escribir etiquetas NFC en el celular (por ejemplo NFC Tools), elige "Escribir" → "URL" y acerca el chip.
-6. Prueba cada chip con otro celular: el de clientes abre la tarjeta del negocio; el de mostrador y el de administración piden el PIN de ese negocio. Si sale "Este enlace no es válido", el enlace quedó mal copiado.
+4. En la misma pantalla sale su **enlace único** con su QR: `https://sava-fidelizacion.streamlit.app/?n=<enlace>`. Sirve para todos: el cliente lo abre y ve su tarjeta; el personal toca **🧾 Mostrador** y el dueño **⚙️ Administración**, y cada uno escribe su PIN.
+5. Programa el chip NFC con ese enlace: copia el enlace, abre una app para escribir etiquetas NFC en el celular (por ejemplo NFC Tools), elige "Escribir" → "URL" y acerca el chip.
+6. Prueba el chip con otro celular: debe abrir la tarjeta del negocio con los tres botones arriba. Si sale "Este enlace no es válido", el enlace quedó mal copiado.
 7. Con el PIN de administración, el dueño toca **⚙️ Administración** → **Negocio** y llena sus datos y la regla del premio. Sin regla, el mostrador no puede dar sellos.
 
-Todos los enlaces abren la misma pantalla, solo que con otro botón ya elegido. Los QR y chips que ya estaban impresos siguen sirviendo, incluido el antiguo `/Cliente`. También sirve `/?n=<enlace>&vista=mostrador` (o `vista=admin` / `vista=cliente`).
+Los chips y QR que ya estaban programados con los enlaces antiguos (`/NFC`, `/Mostrador`, `/Admin` o `/Cliente`) siguen funcionando: abren esta misma pantalla. No hace falta volver a grabarlos.
 
-Después, en **Negocios** → **Enlaces y QR** vuelves a ver los 3 enlaces de cada negocio. **Nuevos PIN** cambia sus PIN (los anteriores dejan de servir), **Pausar** cierra su acceso sin borrar sus datos y **Activar/Quitar NFC** cambia la página del chip de clientes. Cada negocio tiene su propio archivo de datos: ninguno ve los clientes de otro.
+Después, en **Negocios** → **Enlace y QR para el chip NFC** vuelves a ver el enlace de cada negocio. **Nuevos PIN** cambia sus PIN (los anteriores dejan de servir) y **Pausar** cierra su acceso sin borrar sus datos. Cada negocio tiene su propio archivo de datos: ninguno ve los clientes de otro.
 
 ## Importante
 - Los comprobantes de esta app **no son factura**; la factura electrónica sigue en el sistema del negocio.
