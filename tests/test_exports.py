@@ -55,3 +55,47 @@ def test_stamps_csv_joins_customer_and_handles_empty() -> None:
     empty = exports.stamps_csv(reports.stamps_df([]), reports.customers_df([]))
     assert empty.decode("utf-8-sig").startswith("fecha,cliente")
     assert exports.customers_csv(reports.customers_df([])).decode("utf-8-sig").startswith("nombre")
+
+
+def test_lapsed_csv_lists_lapsed_customers_with_consent() -> None:
+    from datetime import timedelta
+
+    from sava_loyalty import retention
+
+    customers = [
+        Customer(
+            id=cid,
+            name=name,
+            phone_e164=phone,
+            created_at=NOW - timedelta(days=90),
+            data_consent=cid == "c1",
+            consent_at=NOW if cid == "c1" else None,
+        )
+        for cid, name, phone in [("c1", "@Ana", "+573001234567"), ("c2", "Luis", "+573007654321")]
+    ]
+    stamps = [
+        Stamp(
+            id=f"s{i}",
+            customer_id=cid,
+            rule_id="r",
+            created_at=NOW - timedelta(days=days),
+            auth_code_id="pin",
+            amount_cop=None,
+            staff_label="",
+        )
+        for i, (cid, days) in enumerate([("c1", 40), ("c1", 45), ("c2", 35)])
+    ]
+    lapsed = retention.lapsed_customers(
+        reports.stamps_df(stamps), reports.customers_df(customers), NOW, 30
+    )
+    consent = {c.id: c.data_consent for c in customers}
+    df = pd.read_csv(io.BytesIO(exports.lapsed_csv(lapsed, consent)), dtype=str)
+    assert list(df["nombre"]) == ["'@Ana", "Luis"]
+    assert list(df["consentimiento"]) == ["sí", "no"]
+    assert list(df["sellos"]) == ["2", "1"]
+    assert list(df["dias_sin_venir"]) == ["40", "35"]
+    assert df.loc[0, "celular"] == "300 123 4567"
+    empty = exports.lapsed_csv(
+        retention.lapsed_customers(reports.stamps_df([]), reports.customers_df([]), NOW, 30), {}
+    )
+    assert empty.decode("utf-8-sig").startswith("nombre,celular,ultima_visita")

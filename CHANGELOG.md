@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.5.1 (2026-12-18)
+- Seguimiento: la lista de clientes que dejaron de venir se puede descargar en CSV (nombre, celular, última visita, días sin venir, sellos y consentimiento). Tomado de la rama `feat/insights-recordatorios`; el resto de esa rama ya estaba cubierto por Seguimiento.
+
 ## 0.5.0 (2026-12-18)
 - **Mostrador más simple**: dos pestañas (1 · Sello y 2 · Premio). El sello se suma con el celular y el PIN del personal, sin código de 6 dígitos. 5 PIN equivocados seguidos bloquean unos minutos. Las reglas de la tarjeta (compra mínima, tiempo entre sellos, vencimiento) siguen igual.
 - **Borrar un cliente (Ley 1581)** en Admin → Datos: muestra al cliente, pide confirmar y borra cliente, sellos y premios en un solo guardado. El historial de git del repositorio de datos no se modifica.

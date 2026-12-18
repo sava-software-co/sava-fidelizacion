@@ -43,3 +43,20 @@ def stamps_csv(stamps: pd.DataFrame, customers: pd.DataFrame) -> bytes:
         }
     )
     return _to_csv(df)
+
+
+def lapsed_csv(lapsed: pd.DataFrame, consent: dict[str, bool]) -> bytes:
+    """Lapsed customers (output of ``retention.lapsed_customers``) as a call/WhatsApp list."""
+    df = pd.DataFrame(
+        {
+            "nombre": lapsed["name"],
+            "celular": lapsed["phone_e164"].map(format_phone),
+            "ultima_visita": _local(lapsed["last_visit"]) if len(lapsed) else [],
+            "dias_sin_venir": lapsed["days_since"],
+            "sellos": lapsed["stamps"],
+            "consentimiento": lapsed["customer_id"].map(
+                lambda cid: "sí" if consent.get(cid) else "no"
+            ),
+        }
+    )
+    return _to_csv(df)

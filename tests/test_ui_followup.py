@@ -81,6 +81,8 @@ def test_retention_reports_render_and_list_lapsed_customers(demo) -> None:
     assert not at.exception
     labels = [b.proto.label for b in at.get("link_button")]
     assert "Escribirle por WhatsApp" in labels
+    downloads = [b.proto.label for b in at.get("download_button")]
+    assert "Descargar la lista (CSV)" in downloads
     assert any("se registraron y todavía no tienen" in c.value for c in at.caption)
 
 
