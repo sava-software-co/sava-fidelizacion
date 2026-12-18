@@ -416,6 +416,10 @@ a.sava-btn.ghost { background: #fff; border: 1px solid var(--line-strong); color
 
 /* ---------- phone: compact, one column, easy to scan ---------- */
 @media (max-width: 640px) {
+  .st-key-staffnav [data-testid="stPageLink"] a { padding: 9px 4px; gap: 4px; }
+  .st-key-staffnav [data-testid="stPageLink"] p { font-size: .8rem; }
+  .st-key-staffnav [data-testid="stPageLink"] a > span:first-child { margin-right: 0; }
+
   [data-testid="stMainBlockContainer"] { padding: .6rem .92rem 2.2rem; }
   [class*="st-key-desk_only_"] { display: none; }
   .sava-topbar { padding: 6px 2px 10px; gap: 10px; }
