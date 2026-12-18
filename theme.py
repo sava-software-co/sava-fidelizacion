@@ -51,8 +51,9 @@ html { font-size: 17px; }
     var(--bg);
   color: var(--text); font-family: var(--font);
 }
-[data-testid="stAppViewContainer"], [data-testid="stApp"] p, [data-testid="stApp"] label,
-[data-testid="stApp"] li { font-family: var(--font); }
+[data-testid="stAppViewContainer"],
+[data-testid="stApp"] :is(p, label, li, div, span, input, textarea, button, a, b, strong, small, h4, h5, h6):not(
+  [data-testid="stIconMaterial"]) { font-family: var(--font); }
 [data-testid="stApp"] h1, [data-testid="stApp"] h2, [data-testid="stApp"] h3 {
   font-family: var(--font-head); color: var(--navy); font-weight: 800; letter-spacing: -.03em; }
 [data-testid="stHeader"] { background: transparent; height: 0; }
