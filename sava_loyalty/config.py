@@ -28,6 +28,14 @@ class AppConfig:
     github_repo: str = ""
     github_path: str = "data/loyalty.xlsx"
     github_branch: str = "main"
+    master_pin: str = ""  # SAVA's own PIN for the "Negocios" page; defaults to admin_pin
+
+    @property
+    def data_dir(self) -> str:
+        """Folder of the main data file; other businesses' files live in ``<data_dir>/negocios``."""
+        path = self.github_path if self.storage_backend == "github" else self.excel_path
+        parent = path.rsplit("/", 1)[0] if "/" in path else ""
+        return parent
 
     @classmethod
     def from_mapping(cls, secrets: Mapping[str, Any]) -> AppConfig:
@@ -62,6 +70,9 @@ class AppConfig:
         staff_pin, admin_pin = req("staff_pin"), req("admin_pin")
         if staff_pin == admin_pin:
             raise ConfigError("staff_pin y admin_pin deben ser distintos.")
+        master_pin = str(secrets.get("sava_master_pin", "") or "").strip() or admin_pin
+        if master_pin == staff_pin:
+            raise ConfigError("sava_master_pin no puede ser igual a staff_pin.")
         return cls(
             staff_pin=staff_pin,
             admin_pin=admin_pin,
@@ -76,4 +87,5 @@ class AppConfig:
             github_repo=github_repo,
             github_path=str(secrets.get("github_path", "data/loyalty.xlsx")),
             github_branch=str(secrets.get("github_branch", "main")),
+            master_pin=master_pin,
         )

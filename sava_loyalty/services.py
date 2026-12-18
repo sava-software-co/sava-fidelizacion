@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import dataclasses
 import threading
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
@@ -145,12 +146,18 @@ class LoyaltyService:
         repo: Repository,
         clock: Clock,
         *,
-        staff_pin: str,
+        staff_pin: str | Callable[[str], bool],
         code_pepper: str,
     ) -> None:
+        """``staff_pin`` is the plain PIN (single business) or a checker that answers whether a
+        typed PIN is right (several businesses, where PINs are only stored as hashes)."""
         self._repo = repo
         self._clock = clock
-        self._staff_pin = staff_pin
+        if callable(staff_pin):
+            self._check_staff_pin: Callable[[str], bool] = staff_pin
+        else:
+            expected = staff_pin
+            self._check_staff_pin = lambda candidate: verify_pin(candidate, expected)
         self._pepper = code_pepper
         self._lock = threading.RLock()
 
@@ -312,7 +319,7 @@ class LoyaltyService:
     ) -> StampResult:
         """Counter flow: the employee confirms each stamp with the staff PIN (no one-time code)."""
         _check_amount_type(amount_cop)
-        if not verify_pin(staff_pin, self._staff_pin):
+        if not self._check_staff_pin(staff_pin):
             return StampResult.fail(Reason.PIN_INVALIDO)
         return self._stamp(phone, amount_cop, staff_label, code=None)
 
@@ -427,7 +434,7 @@ class LoyaltyService:
         return self._progress(customer, rule, self._clock())
 
     def redeem_reward(self, phone: str, staff_pin: str, staff_label: str = "") -> RedemptionResult:
-        if not verify_pin(staff_pin, self._staff_pin):
+        if not self._check_staff_pin(staff_pin):
             return RedemptionResult.fail(Reason.PIN_INVALIDO)
         rule = self.get_active_rule()
         if rule is None:

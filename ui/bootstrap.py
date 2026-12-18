@@ -1,8 +1,9 @@
-"""Streamlit glue: build the service once per process, page chrome, role gate."""
+"""Streamlit glue: build the services once per process, pick the business, page chrome, PIN gate."""
 
 from __future__ import annotations
 
 import contextlib
+import dataclasses
 import html
 from dataclasses import dataclass
 from pathlib import Path
@@ -11,7 +12,14 @@ import streamlit as st
 from streamlit.errors import StreamlitAPIException
 
 import theme
-from sava_loyalty.auth import AttemptLimiter, SessionLimiter, session_is_valid, verify_pin
+from sava_loyalty.auth import (
+    AttemptLimiter,
+    ScopedAttemptLimiter,
+    ScopedSessionLimiter,
+    SessionLimiter,
+    session_is_valid,
+    verify_pin,
+)
 from sava_loyalty.clock import Clock, system_clock
 from sava_loyalty.config import AppConfig, ConfigError
 from sava_loyalty.fingerprint import source_fingerprint
@@ -19,6 +27,14 @@ from sava_loyalty.github_store import GitHubLocation, GitHubRepository, HttpGitH
 from sava_loyalty.models import Business
 from sava_loyalty.repository import ExcelRepository, GoogleSheetsRepository, Repository
 from sava_loyalty.services import LoyaltyService
+from sava_loyalty.tenants import (
+    DEFAULT_SLUG,
+    BlobStore,
+    LocalBlobStore,
+    Tenant,
+    TenantDirectory,
+    TenantError,
+)
 from ui import brand
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -26,48 +42,159 @@ ROOT = Path(__file__).resolve().parent.parent
 CUSTOMER = "customer"
 STAFF = "staff"
 ADMIN = "admin"
+TENANT_PARAM = "n"  # ?n=<slug> picks the business; no parameter = the main business
+_TENANT_KEY = "_sava_tenant"
+
+
+class UnknownTenantError(LookupError):
+    """The link names a business that does not exist (or is malformed)."""
 
 
 @dataclass(frozen=True)
-class Context:
+class Shared:
+    """Everything that does not depend on the business: config, registry, attempt counters."""
+
     config: AppConfig
-    repo: Repository
-    service: LoyaltyService
     clock: Clock
+    directory: TenantDirectory
     limiter: AttemptLimiter
     pins: SessionLimiter
     lookups: SessionLimiter
 
 
-def _build_repo(cfg: AppConfig) -> Repository:
+@dataclass(frozen=True)
+class Context:
+    """One business as seen by a page. PINs are checked through ``check_pin`` only."""
+
+    config: AppConfig
+    repo: Repository
+    service: LoyaltyService
+    clock: Clock
+    limiter: ScopedAttemptLimiter
+    pins: ScopedSessionLimiter
+    lookups: ScopedSessionLimiter
+    tenant: Tenant
+    directory: TenantDirectory
+
+    def check_pin(self, role: str, pin: str) -> bool:
+        return self.directory.check_pin(self.tenant.slug, role, pin)
+
+
+def _resolve_path(path: str) -> Path:
+    p = Path(path)
+    return p if p.is_absolute() else ROOT / p
+
+
+def _build_repo(cfg: AppConfig, data_path: str | None = None) -> Repository:
+    """The data of one business. ``data_path`` is None for the main business."""
     if cfg.storage_backend == "gsheets":
+        if data_path is not None:
+            raise TenantError("Varios negocios requieren almacenamiento en GitHub o Excel.")
         return GoogleSheetsRepository.from_service_account(cfg.gcp_service_account, cfg.sheet_id)
     if cfg.storage_backend == "github":
-        location = GitHubLocation(cfg.github_repo, cfg.github_path, cfg.github_branch)
+        location = GitHubLocation(cfg.github_repo, data_path or cfg.github_path, cfg.github_branch)
         return GitHubRepository(HttpGitHubClient(cfg.github_token, location))
-    path = Path(cfg.excel_path)
-    return ExcelRepository(path if path.is_absolute() else ROOT / path)
+    return ExcelRepository(_resolve_path(data_path or cfg.excel_path))
+
+
+def _registry_store(cfg: AppConfig) -> BlobStore | None:
+    """Where the list of businesses lives (next to the data). None: only the main business."""
+    name = f"{cfg.data_dir}/negocios.json" if cfg.data_dir else "negocios.json"
+    if cfg.storage_backend == "github":
+        location = GitHubLocation(cfg.github_repo, name, cfg.github_branch)
+        return HttpGitHubClient(cfg.github_token, location)
+    if cfg.storage_backend == "excel":
+        return LocalBlobStore(_resolve_path(name))
+    return None
 
 
 @st.cache_resource(show_spinner=False, max_entries=1)
-def _context_for(code_version: str) -> Context:
-    """One service per code version: a redeploy builds a fresh one (see fingerprint.py)."""
+def _shared_for(code_version: str) -> Shared:
+    """One per code version: a redeploy builds a fresh one (see fingerprint.py)."""
     cfg = AppConfig.from_mapping(st.secrets.to_dict())
-    repo = _build_repo(cfg)
-    service = LoyaltyService(
-        repo, system_clock, staff_pin=cfg.staff_pin, code_pepper=cfg.code_pepper
+    default = Tenant(
+        slug=DEFAULT_SLUG,
+        name="SAVA",
+        data_path=cfg.github_path if cfg.storage_backend == "github" else cfg.excel_path,
+        nfc_enabled=cfg.nfc_enabled,
+        is_default=True,
     )
-    return Context(
-        cfg,
-        repo,
-        service,
+    directory = TenantDirectory(
+        _registry_store(cfg),
+        default,
         system_clock,
+        data_dir=cfg.data_dir,
+        default_pins=(cfg.staff_pin, cfg.admin_pin),
+    )
+    return Shared(
+        cfg,
+        system_clock,
+        directory,
         limiter=AttemptLimiter(system_clock),
         pins=SessionLimiter(system_clock),
         lookups=SessionLimiter(
             system_clock, per_session=6, session_window=600, in_total=150, total_window=3600
         ),
     )
+
+
+@st.cache_resource(show_spinner=False, max_entries=64)
+def _business_for(
+    code_version: str, slug: str, data_path: str
+) -> tuple[Repository, LoyaltyService]:
+    """Repository + service of one business, built only for a slug the registry knows."""
+    shared = _shared_for(code_version)
+    tenant_path = None if slug == shared.directory.default.slug else data_path
+    repo = _build_repo(shared.config, tenant_path)
+    directory = shared.directory
+    service = LoyaltyService(
+        repo,
+        shared.clock,
+        staff_pin=lambda pin: directory.check_pin(slug, STAFF, pin),
+        code_pepper=shared.config.code_pepper,
+    )
+    return repo, service
+
+
+def shared() -> Shared:
+    return _shared_for(source_fingerprint())
+
+
+def requested_slug() -> str | None:
+    """Business named by the link (``?n=``), else the one this browser session already uses."""
+    raw = st.query_params.get(TENANT_PARAM)
+    if raw is not None and str(raw).strip():
+        return str(raw).strip().lower()
+    return st.session_state.get(_TENANT_KEY)
+
+
+def context_for(slug: str | None) -> Context:
+    sh = shared()
+    tenant = sh.directory.resolve(slug)
+    if tenant is None:
+        raise UnknownTenantError(slug)
+    repo, service = _business_for(source_fingerprint(), tenant.slug, tenant.data_path)
+    # PINs never travel in the per-business config: pages must use ctx.check_pin().
+    config = dataclasses.replace(
+        sh.config, staff_pin="", admin_pin="", master_pin="", nfc_enabled=tenant.nfc_enabled
+    )
+    return Context(
+        config,
+        repo,
+        service,
+        sh.clock,
+        ScopedAttemptLimiter(sh.limiter, tenant.slug),
+        ScopedSessionLimiter(sh.pins, tenant.slug),
+        ScopedSessionLimiter(sh.lookups, tenant.slug),
+        tenant,
+        sh.directory,
+    )
+
+
+def current_query() -> dict[str, str]:
+    """``{"n": slug}`` for links inside the app (empty for the main business)."""
+    slug = st.session_state.get(_TENANT_KEY)
+    return {TENANT_PARAM: slug} if slug and slug != DEFAULT_SLUG else {}
 
 
 def session_id() -> str:
@@ -80,12 +207,28 @@ def session_id() -> str:
 
 
 def _context() -> Context:
-    return _context_for(source_fingerprint())
+    return context_for(requested_slug())
+
+
+def _remember(tenant: Tenant) -> None:
+    """Keep the business for this browser session and show it in the address bar."""
+    st.session_state[_TENANT_KEY] = tenant.slug
+    if not tenant.is_default and st.query_params.get(TENANT_PARAM) != tenant.slug:
+        st.query_params[TENANT_PARAM] = tenant.slug
+
+
+def _notice(title: str, body: str) -> None:
+    st.markdown(
+        '<div class="sava-panel" style="text-align:center">'
+        f'<div class="sava-h">{html.escape(title)}</div>'
+        f'<div class="sava-note">{html.escape(body)}</div></div>',
+        unsafe_allow_html=True,
+    )
 
 
 def load_context() -> Context:
     try:
-        return _context()
+        ctx = _context()
     except FileNotFoundError:
         st.error(
             "Falta `.streamlit/secrets.toml`. Copia `.streamlit/secrets.example.toml` "
@@ -93,6 +236,25 @@ def load_context() -> Context:
         )
     except ConfigError as exc:
         st.error(str(exc))
+    except UnknownTenantError:
+        st.session_state.pop(_TENANT_KEY, None)
+        _notice(
+            "Este enlace no es válido",
+            "Revisa que el enlace esté completo o pídele uno nuevo al negocio.",
+        )
+        render_footer()
+    except TenantError as exc:
+        st.error(str(exc))
+    else:
+        _remember(ctx.tenant)
+        if not ctx.tenant.active:
+            _notice(
+                "Este programa de fidelización está en pausa",
+                "Vuelve a intentarlo más tarde o pregunta en el negocio.",
+            )
+            render_footer()
+            st.stop()
+        return ctx
     st.stop()
     raise RuntimeError  # pragma: no cover - st.stop() raises
 
@@ -146,7 +308,7 @@ def page_setup(
     if business is None and require_business:
         st.info("El negocio aún no está configurado. Entra a **Admin** para empezar.")
         if st.button("Ir a Admin", type="primary", width="stretch"):
-            st.switch_page("pages/3_Admin.py")
+            st.switch_page("pages/3_Admin.py", query_params=current_query())
         render_footer()
         st.stop()
     return ctx, business
@@ -212,7 +374,7 @@ def section(title: str) -> None:
 def safe_page_link(page: str, label: str, icon: str, *, container=None) -> None:
     """``st.page_link`` that skips silently when the page is not registered (page run alone)."""
     try:
-        (container or st).page_link(page, label=label, icon=icon)
+        (container or st).page_link(page, label=label, icon=icon, query_params=current_query())
     except StreamlitAPIException:
         return
 
@@ -243,12 +405,20 @@ def refresh_button(ctx: Context) -> None:
             st.rerun()
 
 
-def require_role(ctx: Context, role: str, label: str) -> None:
+def _pin_gate(
+    *,
+    key: str,
+    role: str,
+    label: str,
+    clock: Clock,
+    session_hours: float,
+    check,
+    limiter: SessionLimiter | ScopedSessionLimiter,
+    hint: str,
+) -> None:
     """PIN gate (constant-time check, throttled, session timeout). Stops the page if not logged in."""
-    key = f"auth_{role}_at"
-    expected = ctx.config.staff_pin if role == STAFF else ctx.config.admin_pin
-    now = ctx.clock()
-    if session_is_valid(st.session_state.get(key), now, ctx.config.session_hours):
+    now = clock()
+    if session_is_valid(st.session_state.get(key), now, session_hours):
         with st.container(key="sessionbar"):
             left, right = st.columns([1, 1], vertical_alignment="center")
         left.markdown(
@@ -264,8 +434,7 @@ def require_role(ctx: Context, role: str, label: str) -> None:
         '<div class="sava-panel" style="text-align:center">'
         '<div style="font-size:2rem">🔒</div>'
         f'<div class="sava-h">Acceso: {html.escape(label)}</div>'
-        '<div class="sava-note">Escribe tu PIN. Si no lo tienes, pídelo a quien administra el negocio.'
-        "</div></div>",
+        f'<div class="sava-note">{html.escape(hint)}</div></div>',
         unsafe_allow_html=True,
     )
     with st.form(f"login_{role}"):
@@ -273,14 +442,65 @@ def require_role(ctx: Context, role: str, label: str) -> None:
         submitted = st.form_submit_button("Entrar", type="primary", width="stretch")
     if submitted:
         sid = session_id()
-        if ctx.pins.is_blocked(role, sid):
+        if limiter.is_blocked(role, sid):
             st.error("Demasiados intentos. Espera unos minutos e inténtalo de nuevo.")
-        elif verify_pin(pin, expected):
-            ctx.pins.reset(role, sid)
+        elif check(pin):
+            limiter.reset(role, sid)
             st.session_state[key] = now
             st.rerun()
         else:
-            ctx.pins.record_failure(role, sid)
+            limiter.record_failure(role, sid)
             st.error("PIN incorrecto.")
     render_footer()
     st.stop()
+
+
+def require_role(ctx: Context, role: str, label: str) -> None:
+    """PIN gate of one business: a login never carries over to another business."""
+    _pin_gate(
+        key=f"auth_{ctx.tenant.slug}_{role}_at",
+        role=role,
+        label=label,
+        clock=ctx.clock,
+        session_hours=ctx.config.session_hours,
+        check=lambda pin: ctx.check_pin(role, pin),
+        limiter=ctx.pins,
+        hint="Escribe tu PIN. Si no lo tienes, pídelo a quien administra el negocio.",
+    )
+
+
+MASTER = "master"
+
+
+def master_setup(title: str) -> Shared:
+    """Start of SAVA's own page (list of businesses): no business chrome, SAVA colors."""
+    st.set_page_config(
+        page_title=f"SAVA · {title}",
+        page_icon=str(brand.ICON) if brand.ICON.is_file() else "🎟️",
+        layout="wide",
+        initial_sidebar_state="collapsed",
+    )
+    st.markdown(theme.css(theme.ACCENT, hide_sidebar=True), unsafe_allow_html=True)
+    st.markdown(brand.topbar_html("Fidelización", "Negocios SAVA"), unsafe_allow_html=True)
+    try:
+        return shared()
+    except FileNotFoundError:
+        st.error("Falta `.streamlit/secrets.toml` (ver README).")
+    except ConfigError as exc:
+        st.error(str(exc))
+    st.stop()
+    raise RuntimeError  # pragma: no cover - st.stop() raises
+
+
+def require_master(sh: Shared) -> None:
+    """Gate of the "Negocios" page: only SAVA (sava_master_pin, or admin_pin when unset)."""
+    _pin_gate(
+        key="auth_master_at",
+        role=MASTER,
+        label="SAVA (negocios)",
+        clock=sh.clock,
+        session_hours=min(sh.config.session_hours, 2),
+        check=lambda pin: verify_pin(pin, sh.config.master_pin),
+        limiter=sh.pins,
+        hint="Solo SAVA Software. Escribe el PIN maestro.",
+    )

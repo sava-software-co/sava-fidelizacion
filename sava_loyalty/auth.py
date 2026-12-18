@@ -95,3 +95,43 @@ class SessionLimiter:
 
     def reset(self, scope: str, session: str) -> None:
         self._session.reset(self._key(scope, session))
+
+
+class ScopedAttemptLimiter:
+    """An :class:`AttemptLimiter` seen through one business: its keys never touch another's."""
+
+    def __init__(self, inner: AttemptLimiter, scope: str) -> None:
+        self._inner = inner
+        self._scope = scope
+
+    def _key(self, key: str) -> str:
+        return f"{self._scope}|{key}"
+
+    def is_blocked(self, key: str) -> bool:
+        return self._inner.is_blocked(self._key(key))
+
+    def record_failure(self, key: str) -> None:
+        self._inner.record_failure(self._key(key))
+
+    def reset(self, key: str) -> None:
+        self._inner.reset(self._key(key))
+
+
+class ScopedSessionLimiter:
+    """A :class:`SessionLimiter` seen through one business (its total cap is per business too)."""
+
+    def __init__(self, inner: SessionLimiter, scope: str) -> None:
+        self._inner = inner
+        self._scope = scope
+
+    def _name(self, name: str) -> str:
+        return f"{self._scope}|{name}"
+
+    def is_blocked(self, name: str, session: str) -> bool:
+        return self._inner.is_blocked(self._name(name), session)
+
+    def record_failure(self, name: str, session: str) -> None:
+        self._inner.record_failure(self._name(name), session)
+
+    def reset(self, name: str, session: str) -> None:
+        self._inner.reset(self._name(name), session)

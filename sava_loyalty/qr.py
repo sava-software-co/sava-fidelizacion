@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import io
-from urllib.parse import urlsplit
+from urllib.parse import urlencode, urlsplit
 
 import segno
 
@@ -23,9 +23,10 @@ def app_base_url(current_url: str) -> str | None:
     return f"{parts.scheme}://{parts.netloc}"
 
 
-def page_link(base_url: str, path: str) -> str:
-    """``https://host`` + ``Cliente`` -> ``https://host/Cliente``."""
-    return f"{base_url.rstrip('/')}/{path.strip('/')}"
+def page_link(base_url: str, path: str, tenant_slug: str = "") -> str:
+    """``https://host`` + ``Cliente`` -> ``https://host/Cliente`` (``?n=<slug>`` per business)."""
+    url = f"{base_url.rstrip('/')}/{path.strip('/')}"
+    return f"{url}?{urlencode({'n': tenant_slug})}" if tenant_slug else url
 
 
 def qr_svg(data: str, *, scale: int = 8, dark: str = "#0B1220") -> str:
