@@ -222,7 +222,7 @@ def render_staff_nav() -> None:
     links = (
         ("pages/2_Mostrador.py", "Mostrador", "🧾"),
         ("pages/3_Admin.py", "Admin", "⚙️"),
-        ("pages/1_Cliente.py", "Cliente", "🎟️"),
+        ("app.py", "Inicio", "🏠"),
     )
     with st.container(key="staffnav"):
         for col, (page, label, icon) in zip(st.columns(3), links, strict=True):

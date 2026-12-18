@@ -51,7 +51,7 @@ def test_page_is_admin_pin_gated(demo) -> None:
 def test_reminders_list_whatsapp_buttons_per_customer(demo) -> None:
     at = _open(demo)
     assert not at.exception
-    assert len(at.tabs) == 2
+    assert len(at.tabs) == 0
     buttons = [b for b in at.get("link_button") if b.proto.label == "Abrir en WhatsApp"]
     # Demo: customer 1 has the reward ready and customer 5 is one stamp away.
     urls = [b.proto.url for b in buttons]
@@ -72,18 +72,11 @@ def test_marking_a_reminder_as_sent_hides_it(demo) -> None:
     assert shown == before
 
 
-def test_retention_reports_render_and_list_lapsed_customers(demo) -> None:
+def test_follow_up_shows_only_the_reminder_list(demo) -> None:
     at = _open(demo)
-    assert any("Clientes que volvieron" in m.value for m in at.markdown)
-    assert any("Premios entregados" in m.value for m in at.markdown)
-    days = next(n for n in at.number_input if n.label == "Días sin venir")
-    days.set_value(1).run()
     assert not at.exception
-    labels = [b.proto.label for b in at.get("link_button")]
-    assert "Escribirle por WhatsApp" in labels
-    downloads = [b.proto.label for b in at.get("download_button")]
-    assert "Descargar la lista (CSV)" in downloads
-    assert any("se registraron y todavía no tienen" in c.value for c in at.caption)
+    assert not at.tabs
+    assert not any("Clientes que volvieron" in m.value for m in at.markdown)
 
 
 def test_empty_business_shows_friendly_messages(tmp_path) -> None:
@@ -101,4 +94,3 @@ def test_empty_business_shows_friendly_messages(tmp_path) -> None:
     at = _open({**SECRETS, "excel_path": str(path)})
     assert not at.exception
     assert any("nadie necesita recordatorio" in s.value for s in at.success)
-    assert any("Todavía no hay sellos" in i.value for i in at.info)

@@ -1,14 +1,7 @@
-"""Customer page: type your phone, see your stamp card, or create one in seconds."""
+"""Old customer address (/Cliente): printed QR codes still point here, so send them home."""
 
 from __future__ import annotations
 
-from ui.bootstrap import page_setup, render_footer, two_pane
-from ui.components import phone_lookup, program_panel
+import streamlit as st
 
-ctx, business = page_setup("Mis sellos")
-main, side = two_pane()
-with main:
-    phone_lookup(ctx, business, "cliente")
-with side:
-    program_panel(ctx, business)
-render_footer()
+st.switch_page("app.py")

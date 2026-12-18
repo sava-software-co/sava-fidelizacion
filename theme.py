@@ -93,6 +93,7 @@ a { color: var(--sava); }
   align-items: center; justify-content: center; overflow: hidden; background: #fff;
   box-shadow: 0 12px 30px rgba(0,0,0,.25); animation: sava-float 4s ease-in-out infinite; }
 .sava-hero-logo img { width: 100%; height: 100%; object-fit: cover; }
+.sava-hero-logo:not(.sava-bird-wrap) { border: 1px solid rgba(255,255,255,.22); }
 .sava-hero-logo.sava-bird-wrap { background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.3); }
 .sava-hero-logo img.sava-bird { width: 62%; height: auto; object-fit: contain; }
 .sava-hero h1 { font-family: var(--font-head); font-size: 2.15rem; line-height: 1.12; margin: 0;
@@ -326,19 +327,17 @@ a.sava-btn.ghost { background: #fff; border: 1px solid var(--line-strong); color
 .sava-link { word-break: break-all; font-size: .92rem; color: var(--sava); text-align: center; }
 
 /* ---------- SAVA brand card (footer) ---------- */
-.sava-footer { margin-top: 36px; animation: sava-up .6s var(--ease) both; }
-.sava-brandcard { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 24px;
-  padding: 24px 28px; border-radius: 22px; border: 1px solid #D6E2FF; box-shadow: var(--shadow);
-  background:
-    radial-gradient(600px 240px at 0% 0%, rgba(37,99,235,.10), transparent 70%),
-    linear-gradient(135deg, #F6F8FB, #FFFFFF 70%); }
-.sava-brandcard img.sava-wordmark { height: 64px; width: auto; display: block; }
-.sava-brand-name { font-family: var(--font-head); font-weight: 800; font-size: 1.15rem; color: var(--navy); }
-.sava-footer-by { color: var(--muted); font-size: .9rem; margin-top: 2px; }
-.sava-footer-lema { color: var(--text); font-size: .95rem; margin: 6px 0 4px; max-width: 46ch; }
-.sava-footer-site { font-size: .92rem; font-weight: 600; color: var(--sava); text-decoration: none; }
-.sava-footer-links { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; min-width: 260px; }
-.sava-footer-links a.sava-btn { min-height: 2.6rem; font-size: .95rem; }
+.sava-footer { margin-top: 28px; opacity: .92; animation: sava-up .6s var(--ease) both; }
+.sava-brandcard { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 16px;
+  padding: 12px 18px; border-radius: 14px; border: 1px solid var(--line); box-shadow: none;
+  background: #F6F8FB; }
+.sava-brandcard img.sava-wordmark { height: 26px; width: auto; display: block; }
+.sava-brand-name { font-family: var(--font-head); font-weight: 700; font-size: .85rem; color: var(--navy); }
+.sava-footer-by { color: var(--muted); font-size: .76rem; margin-top: 2px; }
+.sava-footer-lema { color: var(--muted); font-size: .76rem; margin: 2px 0; max-width: 46ch; }
+.sava-footer-site { font-size: .76rem; font-weight: 600; color: var(--sava); text-decoration: none; }
+.sava-footer-links { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; min-width: 180px; }
+.sava-footer-links a.sava-btn { min-height: 2rem; font-size: .78rem; padding: 4px 10px; }
 
 /* ---------- the stamp the customer just earned ---------- */
 .sava-stamp[data-new="1"] { border: 3px solid #FDE68A;
@@ -411,7 +410,7 @@ a.sava-btn.ghost { background: #fff; border: 1px solid var(--line-strong); color
 .sava-topbar-pill { margin-left: 0; }
 .sava-brandcard { grid-template-columns: 1fr; justify-items: center; text-align: center; gap: 14px; }
 .sava-footer-lema { margin-left: auto; margin-right: auto; }
-.sava-footer-links { width: min(100%, 520px); }
+.sava-footer-links { width: min(100%, 320px); }
 .sava-card-sign { justify-content: center; }
 
 /* ---------- phone: compact, one column, easy to scan ---------- */
@@ -449,8 +448,8 @@ a.sava-btn.ghost { background: #fff; border: 1px solid var(--line-strong); color
   [data-testid="stTab"] { padding: 8px 10px; flex: 0 0 auto; }
   [data-testid="stTab"] p { font-size: .92rem; white-space: nowrap; }
   .sava-brandcard { grid-template-columns: 1fr; justify-items: center; text-align: center; gap: 12px;
-    padding: 18px 14px; }
-  .sava-brandcard img.sava-wordmark { height: 46px; }
+    padding: 12px; gap: 8px; }
+  .sava-brandcard img.sava-wordmark { height: 22px; }
   .sava-footer-lema { margin-left: auto; margin-right: auto; }
   .sava-footer-links { min-width: 0; width: 100%; }
 }
