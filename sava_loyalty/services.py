@@ -41,6 +41,12 @@ from .rules import (
 from .sanitize import clean_text
 
 RECEIPT_DISCLAIMER = "Comprobante de fidelización, no es factura."
+PIN_AUTH = "pin"  # auth_code_id of stamps confirmed with the staff PIN instead of a one-time code
+
+
+def _check_amount_type(amount_cop: object) -> None:
+    if amount_cop is not None and (isinstance(amount_cop, bool) or not isinstance(amount_cop, int)):
+        raise TypeError("amount_cop debe ser int (COP enteros).")
 
 
 class Reason(StrEnum):
@@ -124,6 +130,13 @@ class RedemptionResult(_Result):
 @dataclass(frozen=True)
 class CustomerResult(_Result):
     customer: Customer | None = None
+
+
+@dataclass(frozen=True)
+class DeletionResult(_Result):
+    name: str = ""
+    stamps_deleted: int = 0
+    redemptions_deleted: int = 0
 
 
 class LoyaltyService:
@@ -226,6 +239,36 @@ class LoyaltyService:
             self._repo.add_customer(customer)
         return CustomerResult(ok=True, customer=customer)
 
+    def deletion_preview(self, phone: str) -> tuple[Customer, int, int] | None:
+        """Customer plus how many stamps and redemptions a deletion would remove."""
+        customer = self.find_customer(phone)
+        if customer is None:
+            return None
+        stamps = len(self._repo.list_stamps(customer.id))
+        redemptions = len(self._repo.list_redemptions(customer.id))
+        return customer, stamps, redemptions
+
+    def delete_customer(self, phone: str) -> DeletionResult:
+        """Ley 1581 deletion request: remove the customer, their stamps and redemptions for good.
+
+        The UI must ask for an explicit confirmation before calling this.
+        """
+        try:
+            phone_e164 = normalize_phone(phone)
+        except InvalidPhoneError:
+            return DeletionResult.fail(Reason.TELEFONO_INVALIDO)
+        with self._lock:
+            customer = self._repo.get_customer_by_phone(phone_e164)
+            if customer is None:
+                return DeletionResult.fail(Reason.CLIENTE_NO_REGISTRADO)
+            counts = self._repo.delete_customer(customer.id)
+        return DeletionResult(
+            ok=True,
+            name=customer.name,
+            stamps_deleted=counts.stamps,
+            redemptions_deleted=counts.redemptions,
+        )
+
     # ---------------------------------------------------------------- codes & stamps
     def generate_auth_code(self, staff_label: str = "") -> tuple[str, AuthCode]:
         business = self._require_business()
@@ -245,6 +288,19 @@ class LoyaltyService:
                     return plain, code
         raise RuntimeError("No fue posible generar un código único.")
 
+    def stamp_with_pin(
+        self,
+        phone: str,
+        staff_pin: str,
+        amount_cop: int | None = None,
+        staff_label: str = "",
+    ) -> StampResult:
+        """Counter flow: the employee confirms each stamp with the staff PIN (no one-time code)."""
+        _check_amount_type(amount_cop)
+        if not verify_pin(staff_pin, self._staff_pin):
+            return StampResult.fail(Reason.PIN_INVALIDO)
+        return self._stamp(phone, amount_cop, staff_label, code=None)
+
     def register_stamp(
         self,
         phone: str,
@@ -252,10 +308,18 @@ class LoyaltyService:
         amount_cop: int | None = None,
         staff_label: str = "",
     ) -> StampResult:
-        if amount_cop is not None and (
-            isinstance(amount_cop, bool) or not isinstance(amount_cop, int)
-        ):
-            raise TypeError("amount_cop debe ser int (COP enteros).")
+        """Legacy flow: a one-time code generated at the counter authorizes the stamp."""
+        _check_amount_type(amount_cop)
+        return self._stamp(phone, amount_cop, staff_label, code=code)
+
+    def _stamp(
+        self,
+        phone: str,
+        amount_cop: int | None,
+        staff_label: str,
+        *,
+        code: str | None,
+    ) -> StampResult:
         rule = self.get_active_rule()
         if rule is None:
             return StampResult.fail(Reason.SIN_REGLA)
@@ -270,16 +334,18 @@ class LoyaltyService:
             if not customer.data_consent:
                 return StampResult.fail(Reason.SIN_CONSENTIMIENTO)
 
-            if not is_well_formed(code):
-                return StampResult.fail(Reason.CODIGO_INVALIDO)
-            auth = self._repo.get_auth_code_by_hash(hash_code(code, self._pepper))
             now = self._clock()
-            if auth is None:
-                return StampResult.fail(Reason.CODIGO_INVALIDO)
-            if auth.used_at is not None:
-                return StampResult.fail(Reason.CODIGO_USADO)
-            if is_code_expired(auth, now):
-                return StampResult.fail(Reason.CODIGO_VENCIDO)
+            auth: AuthCode | None = None
+            if code is not None:
+                if not is_well_formed(code):
+                    return StampResult.fail(Reason.CODIGO_INVALIDO)
+                auth = self._repo.get_auth_code_by_hash(hash_code(code, self._pepper))
+                if auth is None:
+                    return StampResult.fail(Reason.CODIGO_INVALIDO)
+                if auth.used_at is not None:
+                    return StampResult.fail(Reason.CODIGO_USADO)
+                if is_code_expired(auth, now):
+                    return StampResult.fail(Reason.CODIGO_VENCIDO)
 
             if not meets_minimum_purchase(rule, amount_cop):
                 minimum = format_cop(rule.min_purchase_cop or 0)
@@ -301,15 +367,18 @@ class LoyaltyService:
                 customer_id=customer.id,
                 rule_id=rule.id,
                 created_at=now,
-                auth_code_id=auth.id,
+                auth_code_id=auth.id if auth is not None else PIN_AUTH,
                 amount_cop=amount_cop if rule.rule_type == "purchase" else None,
                 staff_label=clean_text(staff_label, max_len=40),
             )
-            used = dataclasses.replace(auth, used_at=now, used_by_customer_id=customer.id)
-            try:
-                self._repo.record_stamp(used, stamp)  # one write: code used + stamp
-            except CodeAlreadyUsedError:
-                return StampResult.fail(Reason.CODIGO_USADO)
+            if auth is None:
+                self._repo.add_stamp(stamp)
+            else:
+                used = dataclasses.replace(auth, used_at=now, used_by_customer_id=customer.id)
+                try:
+                    self._repo.record_stamp(used, stamp)  # one write: code used + stamp
+                except CodeAlreadyUsedError:
+                    return StampResult.fail(Reason.CODIGO_USADO)
             progress = self._progress(customer, rule, now)
         receipt = (
             f"Sello registrado: {progress.valid_stamps}/{progress.stamps_required}. "

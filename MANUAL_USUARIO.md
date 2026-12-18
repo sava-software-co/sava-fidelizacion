@@ -13,9 +13,8 @@ Todo se hace desde la app web; no hay que correr scripts.
 ## Día a día (mostrador)
 1. Entra a **Mostrador** con el PIN del personal.
 2. Escribe tu nombre en "¿Quién atiende?" (queda en el registro).
-3. Pestaña **1 · Código**: después del corte o la compra pulsa **Generar código nuevo** y díselo al cliente. La barra verde muestra cuánto le queda (se pone naranja al final).
-4. Pestaña **2 · Sello**: escribe el celular y pulsa Enter; verás el nombre y los sellos del cliente. Luego el código (+ valor de la compra si la regla es por compra) y **Sumar sello**. Si el cliente es nuevo, usa **Registrar cliente nuevo**.
-5. Pestaña **3 · Premio**: celular, tu PIN y **Entregar premio**. Si aún no completa los sellos, la app te dice cuántos le faltan. Se descuentan los sellos más antiguos.
+3. Pestaña **1 · Sello**: escribe el celular y pulsa Enter; verás el nombre y los sellos del cliente. Si la regla es por compra, escribe el valor de la compra. Confirma con tu PIN y pulsa **Sumar sello**. Si el cliente es nuevo, usa **Registrar cliente nuevo**. Con 5 PIN equivocados seguidos, la app se bloquea unos minutos.
+4. Pestaña **2 · Premio**: celular, tu PIN y **Entregar premio**. Si aún no completa los sellos, la app te dice cuántos le faltan. Se descuentan los sellos más antiguos.
 
 ## Seguimiento (administrador)
 Entra desde **Admin** → **Recordatorios y clientes que vuelven** (pide el PIN de administración).
@@ -28,3 +27,11 @@ Escribe su celular en **Cliente** (o en la página NFC) y pulsa **Ver mi tarjeta
 ## Importante
 - Los comprobantes de esta app **no son factura**; la factura electrónica sigue en el sistema del negocio.
 - Cambiar la regla crea una versión nueva y no borra sellos anteriores.
+
+## Borrar un cliente (Ley 1581)
+Si un cliente pide que borren sus datos:
+1. Entra a **Admin** con el PIN de administración y abre la pestaña **Datos**.
+2. En **Borrar un cliente**, escribe su celular. Verás su nombre y cuántos sellos y premios tiene.
+3. Marca la casilla que confirma que el cliente lo pidió y pulsa **Borrar cliente**.
+
+Se borran el cliente, sus sellos y sus premios. No se puede deshacer. Las versiones anteriores del Excel siguen en el historial del repositorio de datos.

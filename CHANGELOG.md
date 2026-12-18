@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.0 (2026-12-18)
+- **Mostrador más simple**: dos pestañas (1 · Sello y 2 · Premio). El sello se suma con el celular y el PIN del personal, sin código de 6 dígitos. 5 PIN equivocados seguidos bloquean unos minutos. Las reglas de la tarjeta (compra mínima, tiempo entre sellos, vencimiento) siguen igual.
+- **Borrar un cliente (Ley 1581)** en Admin → Datos: muestra al cliente, pide confirmar y borra cliente, sellos y premios en un solo guardado. El historial de git del repositorio de datos no se modifica.
+
 ## 0.4.1 (2026-12-18)
 - Cada sello se guarda en **un solo guardado**: el código queda usado y el sello sumado a la vez (antes eran dos commits en el repositorio de datos). Si dos equipos usan el mismo código casi al tiempo, solo el primero suma el sello y el segundo ve "código ya usado".
 - Limpieza automática de códigos: al generar un código nuevo se borran, en el mismo guardado, los códigos que nadie usó y vencieron hace más de un día. Los códigos usados se conservan porque cada sello apunta al suyo.

@@ -113,7 +113,8 @@ def test_pin_login_opens_counter(secrets) -> None:
     at.text_input[0].set_value("1111")
     at.button[0].click().run()
     assert not at.exception
-    assert len(at.tabs) == 3
+    assert len(at.tabs) == 2
+    assert not any(b.label == "Generar código nuevo" for b in at.button)
 
 
 def _login(page: str, pin: str, secrets: dict) -> AppTest:
@@ -124,26 +125,34 @@ def _login(page: str, pin: str, secrets: dict) -> AppTest:
     return at
 
 
-def test_counter_shows_customer_preview_and_stamps_with_code(secrets) -> None:
-    at = _login("pages/2_Mostrador.py", "1111", secrets)
-    gen = next(b for b in at.button if b.label == "Generar código nuevo")
-    gen.click().run()
-    assert any('class="sava-code"' in m.value for m in at.markdown)
-    code = at.session_state["last_code"]["plain"]
-    next(t for t in at.text_input if t.key == "stamp_phone").set_value("3000000004").run()
-    assert any('class="sava-person"' in m.value for m in at.markdown)
-    next(t for t in at.text_input if t.label == "Código de 6 dígitos").set_value(code)
+def _stamp_form(at: AppTest, phone: str, pin: str) -> AppTest:
+    next(t for t in at.text_input if t.key == "stamp_phone").set_value(phone).run()
+    next(t for t in at.text_input if t.key == "stamp_pin").set_value(pin)
     next(b for b in at.button if b.label == "Sumar sello").click().run()
     assert not at.exception
+    return at
+
+
+def test_counter_shows_customer_preview_and_stamps_with_pin(secrets) -> None:
+    at = _login("pages/2_Mostrador.py", "1111", secrets)
+    next(t for t in at.text_input if t.key == "stamp_phone").set_value("3000000004").run()
+    assert any('class="sava-person"' in m.value for m in at.markdown)
+    at = _stamp_form(at, "3000000004", "1111")
     assert any("¡Sello sumado!" in m.value for m in at.markdown)
 
 
-def test_counter_rejects_bad_code_with_clear_message(secrets) -> None:
+def test_counter_rejects_wrong_pin_with_clear_message(secrets) -> None:
     at = _login("pages/2_Mostrador.py", "1111", secrets)
-    next(t for t in at.text_input if t.key == "stamp_phone").set_value("3000000004").run()
-    next(t for t in at.text_input if t.label == "Código de 6 dígitos").set_value("000000")
-    next(b for b in at.button if b.label == "Sumar sello").click().run()
-    assert any("No se pudo sumar" in m.value for m in at.markdown)
+    at = _stamp_form(at, "3000000004", "0000")
+    assert any("No se pudo sumar" in m.value and "PIN incorrecto" in m.value for m in at.markdown)
+
+
+def test_counter_blocks_after_repeated_wrong_pins(secrets) -> None:
+    at = _login("pages/2_Mostrador.py", "1111", secrets)
+    for _ in range(5):
+        at = _stamp_form(at, "3000000004", "0000")
+    at = _stamp_form(at, "3000000004", "1111")
+    assert any("Demasiados intentos" in e.value for e in at.error)
 
 
 def test_counter_redeem_requires_reward_and_pin(secrets) -> None:
@@ -208,3 +217,17 @@ def test_other_lookup_errors_are_not_hidden_as_unknown_number(secrets, monkeypat
     at.text_input[0].set_value("3109998877")
     at.button[0].click().run()
     assert at.exception
+
+
+def test_admin_deletes_customer_only_after_confirming(secrets) -> None:
+    at = _login("pages/3_Admin.py", "2222", secrets)
+    next(t for t in at.text_input if t.key == "delete_phone").set_value("3000000002").run()
+    assert any('class="sava-person"' in m.value and "3 sellos" in m.value for m in at.markdown)
+    button = next(b for b in at.button if b.key == "delete_button")
+    assert button.disabled
+    next(c for c in at.checkbox if (c.key or "").startswith("delete_confirm_")).check().run()
+    next(b for b in at.button if b.key == "delete_button").click().run()
+    assert not at.exception
+    assert any("Se borró a" in s.value and "3 sellos" in s.value for s in at.success)
+    next(t for t in at.text_input if t.key == "delete_phone").set_value("3000000002").run()
+    assert any("No hay ningún cliente" in i.value for i in at.info)

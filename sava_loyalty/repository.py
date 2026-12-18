@@ -12,6 +12,7 @@ import os
 import tempfile
 import threading
 from collections.abc import Callable, Iterable
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol, runtime_checkable
 
@@ -102,6 +103,39 @@ def record_stamp_in(data: Data, used_code: AuthCode, stamp: Stamp) -> None:
     data["stamps"].append(stamp.to_row())
 
 
+@dataclass(frozen=True)
+class DeletionCounts:
+    customers: int = 0
+    stamps: int = 0
+    redemptions: int = 0
+    auth_codes_unlinked: int = 0
+
+
+def purge_customer(data: Data, customer_id: str) -> DeletionCounts:
+    """Remove a customer and everything that names them, in place, across all tables.
+
+    Stamps and redemptions are deleted; used one-time codes keep their row (they hold no personal
+    data) but lose the link to the customer.
+    """
+    counts: dict[str, int] = {}
+    for table in ("customers", "stamps", "redemptions"):
+        key = "id" if table == "customers" else "customer_id"
+        before = len(data.get(table, []))
+        data[table] = [r for r in data.get(table, []) if r.get(key) != customer_id]
+        counts[table] = before - len(data[table])
+    unlinked = 0
+    for row in data.get("auth_codes", []):
+        if row.get("used_by_customer_id") == customer_id:
+            row["used_by_customer_id"] = ""
+            unlinked += 1
+    return DeletionCounts(
+        customers=counts["customers"],
+        stamps=counts["stamps"],
+        redemptions=counts["redemptions"],
+        auth_codes_unlinked=unlinked,
+    )
+
+
 def add_code_in(data: Data, code: AuthCode, prune_ids: set[str]) -> None:
     if prune_ids:
         delete_rows(data, "auth_codes", prune_ids)
@@ -127,6 +161,7 @@ class Repository(Protocol):
     def record_stamp(self, used_code: AuthCode, stamp: Stamp) -> None: ...
     def add_redemption(self, redemption: Redemption) -> None: ...
     def list_redemptions(self, customer_id: str | None = None) -> list[Redemption]: ...
+    def delete_customer(self, customer_id: str) -> DeletionCounts: ...
 
 
 class _TableRepository:
@@ -219,6 +254,22 @@ class _TableRepository:
         rows = self._all("redemptions", Redemption)
         return [r for r in rows if customer_id is None or r.customer_id == customer_id]
 
+    # -- deletion (Ley 1581) ----------------------------------------------------------
+    def delete_customer(self, customer_id: str) -> DeletionCounts:
+        """Remove the customer, their stamps and redemptions. Whole-file backends do it in one
+        write; this fallback (Google Sheets) does one write per table."""
+        data = {t: self._read(t) for t in ("customers", "stamps", "redemptions", "auth_codes")}
+        before = {t: [dict(r) for r in rows] for t, rows in data.items()}
+        counts = purge_customer(data, customer_id)
+        for table in ("customers", "stamps", "redemptions"):
+            gone = {r["id"] for r in before[table]} - {r["id"] for r in data[table]}
+            if gone:
+                self._delete(table, gone)
+        for old, new in zip(before["auth_codes"], data["auth_codes"], strict=True):
+            if old != new:
+                self._replace("auth_codes", new["id"], new)
+        return counts
+
 
 class _WholeFileRepository(_TableRepository):
     """Backends that read and write every table at once: each change is one write."""
@@ -241,6 +292,16 @@ class _WholeFileRepository(_TableRepository):
 
     def record_stamp(self, used_code: AuthCode, stamp: Stamp) -> None:
         self._modify(lambda data: record_stamp_in(data, used_code, stamp))
+
+    def delete_customer(self, customer_id: str) -> DeletionCounts:
+        """One write (one commit on GitHub) removes the customer and their history."""
+        result: list[DeletionCounts] = []
+
+        def change(data: Data) -> None:
+            result[:] = [purge_customer(data, customer_id)]
+
+        self._modify(change)
+        return result[0]
 
 
 class InMemoryRepository(_WholeFileRepository):
