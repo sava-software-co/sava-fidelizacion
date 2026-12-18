@@ -14,6 +14,7 @@ from sava_loyalty.money import format_cop
 from sava_loyalty.phone import InvalidPhoneError, normalize_phone
 from sava_loyalty.sanitize import is_http_url
 from sava_loyalty.services import RECEIPT_DISCLAIMER, Progress
+from ui import brand
 from ui.bootstrap import Context
 
 CONSENT_TEXT = (
@@ -21,7 +22,9 @@ CONSENT_TEXT = (
     "mi tarjeta de fidelización, conforme a la Ley 1581 de 2012. Puedo consultar, corregir "
     "o pedir la eliminación de mis datos cuando quiera."
 )
-CUSTOMER_STEPS = ("Escribe tu celular", "Mira tus sellos", "Gana tu premio")
+CUSTOMER_STEPS = ("Escribe tu celular", "Ingresa tu código", "Gana tu premio")
+ACTIVE_PHONE = "customer_phone"  # shared by Inicio, Cliente and NFC: the card stays open
+JUST_STAMPED = "customer_just_stamped"
 
 
 def _reraise_unless_not_found(exc: LookupError) -> None:
@@ -31,9 +34,17 @@ def _reraise_unless_not_found(exc: LookupError) -> None:
         raise exc
 
 
-def render_progress(progress: Progress, business: Business) -> None:
+def render_progress(
+    progress: Progress, business: Business, *, new_index: int | None = None
+) -> None:
     """The customer's card, reward state and the one next thing they should do."""
     reward = progress.rule.reward_description
+    if new_index is not None:
+        st.markdown(
+            f'<div class="sava-win">¡Sello #{new_index + 1} sumado! 🎉'
+            f"<small>{_remaining_text(progress)}</small></div>",
+            unsafe_allow_html=True,
+        )
     st.markdown(
         stamp_card_html(
             progress.filled,
@@ -42,6 +53,7 @@ def render_progress(progress: Progress, business: Business) -> None:
             reward,
             title=business.name,
             holder=progress.customer.first_name,
+            new_index=new_index,
         ),
         unsafe_allow_html=True,
     )
@@ -68,6 +80,125 @@ def render_progress(progress: Progress, business: Business) -> None:
         "".join(f'<p class="sava-note">{html.escape(n)}</p>' for n in notes),
         unsafe_allow_html=True,
     )
+
+
+def _remaining_text(progress: Progress) -> str:
+    if progress.reward_available:
+        return "¡Completaste tu tarjeta! Ya puedes reclamar tu premio."
+    n = progress.remaining
+    return f"{'Te falta' if n == 1 else 'Te faltan'} {n} para tu premio."
+
+
+def code_entry(ctx: Context, progress: Progress) -> None:
+    """The customer types the one-time code the counter gave them and the stamp lands at once.
+
+    Failed attempts are throttled per phone and per browser session (``AttemptLimiter``) so the
+    6-digit codes cannot be guessed by brute force.
+    """
+    rule = progress.rule
+    phone = progress.customer.phone_e164
+    limit_keys = (f"code:{phone}", f"code-session:{_session_key()}")
+    with st.container(key="codebox"):
+        st.markdown(
+            f'<div class="sava-codehead"><i>{_bird_icon()}</i><div><b>Suma tu sello</b>'
+            "<span>Escribe el código de 6 dígitos que te dieron en el mostrador.</span>"
+            "</div></div>",
+            unsafe_allow_html=True,
+        )
+        with st.form("code_form", clear_on_submit=True, border=False):
+            code = st.text_input(
+                "Código de 6 dígitos",
+                max_chars=7,
+                placeholder="000000",
+                label_visibility="collapsed",
+            )
+            amount = None
+            if rule.rule_type == "purchase":
+                amount = st.number_input(
+                    "¿Cuánto pagaste? (COP)",
+                    min_value=0,
+                    value=None,
+                    step=1000,
+                    placeholder=f"Desde {format_cop(rule.min_purchase_cop or 0)}",
+                )
+            go = st.form_submit_button("Sumar mi sello", type="primary", width="stretch")
+    if not go:
+        return
+    if any(ctx.limiter.is_blocked(k) for k in limit_keys):
+        st.error("Demasiados intentos. Espera unos minutos y vuelve a intentarlo.")
+        return
+    clean = "".join(ch for ch in code if ch.isdigit())
+    result = ctx.service.register_stamp(
+        phone, clean, int(amount) if amount is not None else None, "Cliente"
+    )
+    if result.ok:
+        for k in limit_keys:
+            ctx.limiter.reset(k)
+        st.session_state[JUST_STAMPED] = result.progress.filled - 1
+        if result.progress.reward_available:
+            st.session_state[JUST_STAMPED + "_reward"] = True
+        st.rerun()
+    if result.reason is not None and result.reason.value in {"CODIGO_INVALIDO", "CODIGO_USADO"}:
+        for k in limit_keys:
+            ctx.limiter.record_failure(k)
+    st.markdown(
+        blocks.result_html("No se pudo sumar", result.message, ok=False), unsafe_allow_html=True
+    )
+
+
+def code_generator(ctx: Context, business: Business, staff_label: str, *, key: str) -> None:
+    """Staff side of the customer code flow: one big code with a live countdown."""
+    state = f"last_code_{key}"
+    rule = ctx.service.get_active_rule()
+    minimum = ""
+    if rule is not None and rule.rule_type == "purchase":
+        minimum = (
+            f" Dalo solo si la compra es de <b>{html.escape(format_cop(rule.min_purchase_cop or 0))}"
+            "</b> o más."
+        )
+    st.markdown(
+        '<div class="sava-panel"><div class="sava-h">El cliente suma su sello desde su celular</div>'
+        f"Genera el código y díselo al cliente: lo escribe en <b>Ver mis sellos</b> y el sello "
+        f"cae al instante. Dura {int(business.code_ttl_minutes)} minutos y sirve una sola vez."
+        f"{minimum}</div>",
+        unsafe_allow_html=True,
+    )
+    if st.button("Generar código", type="primary", width="stretch", key=f"gen_{key}"):
+        plain, auth = ctx.service.generate_auth_code(staff_label)
+        st.session_state[state] = {
+            "plain": plain,
+            "expires_at": auth.expires_at,
+            "total": int(business.code_ttl_minutes) * 60,
+        }
+
+    @st.fragment(run_every="1s")
+    def _countdown() -> None:
+        shown = st.session_state.get(state)
+        if not shown:
+            return
+        left = int((shown["expires_at"] - ctx.clock()).total_seconds())
+        if left <= 0:
+            st.session_state.pop(state, None)
+            st.warning("El código venció. Genera uno nuevo.")
+            return
+        st.markdown(blocks.code_html(shown["plain"], left, shown["total"]), unsafe_allow_html=True)
+
+    _countdown()
+
+
+def _bird_icon() -> str:
+    """The blue SAVA hummingbird (falls back to a ticket emoji if the asset is missing)."""
+    uri = brand.data_uri(brand.COLIBRI_AZUL)
+    return f'<img src="{uri}" alt="SAVA">' if uri else "🎟️"
+
+
+def _session_key() -> str:
+    """A random id per browser session (never shown, only used to throttle attempts)."""
+    if "_sava_sid" not in st.session_state:
+        import secrets
+
+        st.session_state["_sava_sid"] = secrets.token_hex(8)
+    return st.session_state["_sava_sid"]
 
 
 def rule_facts(rule) -> list[tuple[str, str]]:
@@ -121,8 +252,8 @@ def consent_block(business: Business) -> bool:
 def phone_lookup(
     ctx: Context, business: Business, key: str, *, allow_register: bool = True
 ) -> None:
-    """One clear path: phone -> card (or a two-field registration when the number is new)."""
-    state_key = f"phone_active_{key}"
+    """One clear path: phone -> card + code entry (or a two-field registration when new)."""
+    state_key = ACTIVE_PHONE
     phone = st.session_state.get(state_key)
     if not phone:
         st.markdown(blocks.steps_html(CUSTOMER_STEPS), unsafe_allow_html=True)
@@ -156,7 +287,12 @@ def phone_lookup(
         st.session_state.pop(state_key, None)
         st.warning(str(exc))
         return
-    render_progress(progress, business)
+    new_index = st.session_state.pop(JUST_STAMPED, None)
+    if st.session_state.pop(JUST_STAMPED + "_reward", False):
+        st.balloons()
+    render_progress(progress, business, new_index=new_index)
+    if not progress.reward_available:
+        code_entry(ctx, progress)
     if st.button("Consultar otro número", key=f"other_{key}", width="stretch"):
         st.session_state.pop(state_key, None)
         st.rerun()

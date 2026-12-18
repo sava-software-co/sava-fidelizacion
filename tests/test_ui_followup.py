@@ -32,7 +32,7 @@ def _open(secrets: dict, pin: str = "2222") -> AppTest:
     at.secrets.update(secrets)
     at.run()
     at.text_input[0].set_value(pin)
-    at.button[0].click().run()
+    next(b for b in at.button if b.key != "refresh_btn").click().run()
     return at
 
 

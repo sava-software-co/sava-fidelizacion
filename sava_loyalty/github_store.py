@@ -150,6 +150,11 @@ class GitHubRepository(_WholeFileRepository):
         self._cache = (time.monotonic(), data)
         return data, sha
 
+    def invalidate(self) -> None:
+        """Forget the read cache so the next read sees changes made elsewhere (refresh button)."""
+        with self._lock:
+            self._cache = None
+
     def _read(self, table: str) -> list[Row]:
         with self._lock:
             if self._cache and time.monotonic() - self._cache[0] < self._cache_ttl:

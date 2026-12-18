@@ -233,3 +233,14 @@ def test_http_is_private_and_requires_token(http) -> None:
         client.is_private()
     with pytest.raises(ValueError):
         HttpGitHubClient("", GitHubLocation("a/b"))
+
+
+def test_invalidate_drops_the_read_cache() -> None:
+    client = FakeClient()
+    repo = GitHubRepository(client, read_cache_seconds=3600)
+    writer = GitHubRepository(client, read_cache_seconds=0)
+    assert repo.list_customers() == []
+    writer.add_customer(customer())  # another process writes
+    assert repo.list_customers() == []  # still cached
+    repo.invalidate()
+    assert [c.id for c in repo.list_customers()] == ["c1"]

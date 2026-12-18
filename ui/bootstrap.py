@@ -106,6 +106,7 @@ def page_setup(
     business = ctx.service.get_business()
     pill = {CUSTOMER: "Programa de fidelización", STAFF: "Mostrador", ADMIN: "Administración"}
     st.markdown(brand.topbar_html("Fidelización", pill.get(audience, "")), unsafe_allow_html=True)
+    refresh_button(ctx)
     if audience == CUSTOMER:
         if business is not None:
             render_brand(
@@ -209,6 +210,16 @@ def render_staff_nav() -> None:
 
 def render_footer() -> None:
     st.markdown(brand.footer_html(), unsafe_allow_html=True)
+
+
+def refresh_button(ctx: Context) -> None:
+    """Small "Actualizar" pill in the top bar: re-reads the data and redraws the page."""
+    with st.container(key="refreshbar"):
+        if st.button("↻ Actualizar", key="refresh_btn", help="Ver los cambios más recientes"):
+            invalidate = getattr(ctx.repo, "invalidate", None)
+            if callable(invalidate):
+                invalidate()
+            st.rerun()
 
 
 def require_role(ctx: Context, role: str, label: str) -> None:

@@ -36,6 +36,11 @@ def secrets(tmp_path):
     return {**SECRETS, "excel_path": str(path)}
 
 
+def _first_button(at: AppTest):
+    """First button of the page body (the small "Actualizar" pill in the top bar is skipped)."""
+    return next(b for b in at.button if b.key != "refresh_btn")
+
+
 def run(page: str, secrets: dict) -> AppTest:
     at = AppTest.from_file(str(ROOT / page), default_timeout=15)
     at.secrets.update(secrets)
@@ -52,10 +57,10 @@ def test_public_pages_render(page, secrets) -> None:
 def test_customer_sees_progress_and_invalid_phone_warns(secrets) -> None:
     at = run("pages/1_Cliente.py", secrets)
     at.text_input[0].set_value("6012345678")
-    at.button[0].click().run()
+    _first_button(at).click().run()
     assert at.warning
     at.text_input[0].set_value("3000000001")
-    at.button[0].click().run()
+    _first_button(at).click().run()
     assert not at.exception
     assert any("Tienes tu premio" in m.value for m in at.markdown)
     assert any('class="sava-stamp"' in m.value for m in at.markdown)
@@ -64,12 +69,12 @@ def test_customer_sees_progress_and_invalid_phone_warns(secrets) -> None:
 def test_customer_can_switch_number_and_unknown_number_offers_registration(secrets) -> None:
     at = run("pages/1_Cliente.py", secrets)
     at.text_input[0].set_value("3000000001")
-    at.button[0].click().run()
+    _first_button(at).click().run()
     other = next(b for b in at.button if "otro número" in b.label)
     other.click().run()
     assert at.text_input[0].label == "Tu celular"
     at.text_input[0].set_value("3109998877")
-    at.button[0].click().run()
+    _first_button(at).click().run()
     assert any("Aún no tienes tarjeta" in m.value for m in at.markdown)
     assert any(b.label == "Crear mi tarjeta" for b in at.button)
 
@@ -77,7 +82,7 @@ def test_customer_can_switch_number_and_unknown_number_offers_registration(secre
 def test_customer_registers_with_consent(secrets) -> None:
     at = run("pages/1_Cliente.py", secrets)
     at.text_input[0].set_value("3109998877")
-    at.button[0].click().run()
+    _first_button(at).click().run()
     at.text_input[0].set_value("Ana Prueba")
     at.checkbox[0].check()
     next(b for b in at.button if b.label == "Crear mi tarjeta").click().run()
@@ -94,7 +99,7 @@ def test_nfc_page_shows_pay_link_only_when_configured(secrets) -> None:
 def test_landing_has_one_primary_action(secrets) -> None:
     at = run("app.py", secrets)
     assert not at.exception
-    assert any(b.label == "Ver mis sellos" for b in at.button)
+    assert any(b.label == "Ver mi tarjeta" for b in at.button)  # phone box right on the landing
 
 
 @pytest.mark.parametrize("page", ["pages/2_Mostrador.py", "pages/3_Admin.py"])
@@ -103,7 +108,7 @@ def test_staff_pages_are_pin_gated(page, secrets) -> None:
     assert not at.exception
     assert at.text_input[0].proto.type == 1  # PASSWORD: only the login form is shown
     at.text_input[0].set_value("0000")
-    at.button[0].click().run()
+    _first_button(at).click().run()
     assert any("PIN incorrecto" in e.value for e in at.error)
     assert len(at.tabs) == 0
 
@@ -111,16 +116,16 @@ def test_staff_pages_are_pin_gated(page, secrets) -> None:
 def test_pin_login_opens_counter(secrets) -> None:
     at = run("pages/2_Mostrador.py", secrets)
     at.text_input[0].set_value("1111")
-    at.button[0].click().run()
+    _first_button(at).click().run()
     assert not at.exception
-    assert len(at.tabs) == 2
-    assert not any(b.label == "Generar código nuevo" for b in at.button)
+    assert len(at.tabs) == 3
+    assert any(b.label == "Generar código" for b in at.button)
 
 
 def _login(page: str, pin: str, secrets: dict) -> AppTest:
     at = run(page, secrets)
     at.text_input[0].set_value(pin)
-    at.button[0].click().run()
+    _first_button(at).click().run()
     assert not at.exception
     return at
 
@@ -165,9 +170,9 @@ def test_counter_redeem_requires_reward_and_pin(secrets) -> None:
     assert any("¡Premio entregado!" in m.value for m in at.markdown)
 
 
-def test_admin_has_six_tabs_checklist_and_qr(secrets) -> None:
+def test_admin_has_seven_tabs_checklist_and_qr(secrets) -> None:
     at = _login("pages/3_Admin.py", "2222", secrets)
-    assert len(at.tabs) == 6
+    assert len(at.tabs) == 7
     assert any('class="sava-checklist"' in m.value for m in at.markdown)
     base = next(t for t in at.text_input if t.label == "Dirección de tu app")
     base.set_value("https://mi-negocio.streamlit.app").run()
@@ -203,7 +208,7 @@ def test_unknown_number_offers_registration_even_with_stale_service_class(
     monkeypatch.setattr(LoyaltyService, "get_progress", _raise_stale_not_found)
     at = run("pages/1_Cliente.py", secrets)
     at.text_input[0].set_value("3109998877")
-    at.button[0].click().run()
+    _first_button(at).click().run()
     assert not at.exception
     assert any("Aún no tienes tarjeta" in m.value for m in at.markdown)
 
@@ -215,7 +220,7 @@ def test_other_lookup_errors_are_not_hidden_as_unknown_number(secrets, monkeypat
     monkeypatch.setattr(LoyaltyService, "get_progress", broken)
     at = run("pages/1_Cliente.py", secrets)
     at.text_input[0].set_value("3109998877")
-    at.button[0].click().run()
+    _first_button(at).click().run()
     assert at.exception
 
 
@@ -231,3 +236,56 @@ def test_admin_deletes_customer_only_after_confirming(secrets) -> None:
     assert any("Se borró a" in s.value and "3 sellos" in s.value for s in at.success)
     next(t for t in at.text_input if t.key == "delete_phone").set_value("3000000002").run()
     assert any("No hay ningún cliente" in i.value for i in at.info)
+
+
+def _code_for(secrets: dict) -> str:
+    repo = ExcelRepository(Path(secrets["excel_path"]))
+    service = LoyaltyService(repo, system_clock, staff_pin="1111", code_pepper="pepper")
+    plain, _ = service.generate_auth_code("Prueba")
+    return plain
+
+
+def _open_card(secrets: dict, phone: str) -> AppTest:
+    at = run("pages/1_Cliente.py", secrets)
+    at.text_input[0].set_value(phone)
+    _first_button(at).click().run()
+    assert not at.exception
+    return at
+
+
+def _type_code(at: AppTest, code: str) -> AppTest:
+    box = next(t for t in at.text_input if t.label == "Código de 6 dígitos")
+    box.set_value(code)
+    amount = [n for n in at.number_input if n.label.startswith("¿Cuánto pagaste?")]
+    if amount:
+        amount[0].set_value(100_000)
+    next(b for b in at.button if b.label == "Sumar mi sello").click().run()
+    assert not at.exception
+    return at
+
+
+def test_customer_types_counter_code_and_the_stamp_lands(secrets) -> None:
+    at = _open_card(secrets, "3000000004")
+    before = sum(m.value.count('data-state="filled"') for m in at.markdown)
+    _type_code(at, _code_for(secrets))
+    assert any('class="sava-win"' in m.value for m in at.markdown)
+    assert any('data-new="1"' in m.value for m in at.markdown)
+    after = sum(m.value.count('data-state="filled"') for m in at.markdown)
+    assert after == before + 1
+
+
+def test_customer_code_rejects_bad_code_and_locks_after_five_tries(secrets) -> None:
+    at = _open_card(secrets, "3000000004")
+    _type_code(at, "000000")
+    assert any("No se pudo sumar" in m.value for m in at.markdown)
+    for _ in range(5):
+        _type_code(at, "000000")
+    assert any("Demasiados intentos" in e.value for e in at.error)
+    _type_code(at, _code_for(secrets))  # even a valid code waits out the lock
+    assert not any('class="sava-win"' in m.value for m in at.markdown)
+
+
+def test_refresh_button_reruns_without_errors(secrets) -> None:
+    at = run("app.py", secrets)
+    next(b for b in at.button if b.key == "refresh_btn").click().run()
+    assert not at.exception
