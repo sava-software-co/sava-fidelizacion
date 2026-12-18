@@ -7,7 +7,15 @@ import streamlit as st
 from sava_loyalty import html_blocks as blocks
 from sava_loyalty.money import format_cop
 from sava_loyalty.services import RECEIPT_DISCLAIMER
-from ui.bootstrap import STAFF, desk_only, page_setup, render_footer, require_role, two_pane
+from ui.bootstrap import (
+    STAFF,
+    desk_only,
+    page_setup,
+    render_footer,
+    require_role,
+    session_id,
+    two_pane,
+)
 from ui.components import code_generator, customer_preview, rule_facts
 
 ctx, business = page_setup("Mostrador", audience=STAFF)
@@ -56,16 +64,16 @@ with main:
             go = st.form_submit_button("Sumar sello", type="primary", width="stretch")
         if go:
             result = None
-            if ctx.limiter.is_blocked("staff"):
+            if ctx.pins.is_blocked("staff", session_id()):
                 st.error("Demasiados intentos. Espera unos minutos.")
             else:
                 result = ctx.service.stamp_with_pin(
                     phone, s_pin, int(amount) if amount is not None else None, staff_label
                 )
                 if result.reason and result.reason.value == "PIN_INVALIDO":
-                    ctx.limiter.record_failure("staff")
+                    ctx.pins.record_failure("staff", session_id())
             if result is not None and result.ok:
-                ctx.limiter.reset("staff")
+                ctx.pins.reset("staff", session_id())
                 done = result.progress
                 st.markdown(
                     blocks.result_html(
@@ -117,14 +125,14 @@ with main:
             r_pin = st.text_input("Confirma con tu PIN", type="password", key="redeem_pin")
             redeem = st.form_submit_button("Entregar premio", type="primary", width="stretch")
         if redeem:
-            if ctx.limiter.is_blocked("staff"):
+            if ctx.pins.is_blocked("staff", session_id()):
                 st.error("Demasiados intentos. Espera unos minutos.")
             else:
                 res = ctx.service.redeem_reward(r_phone, r_pin, staff_label)
                 if res.reason and res.reason.value == "PIN_INVALIDO":
-                    ctx.limiter.record_failure("staff")
+                    ctx.pins.record_failure("staff", session_id())
                 if res.ok:
-                    ctx.limiter.reset("staff")
+                    ctx.pins.reset("staff", session_id())
                     st.balloons()
                     st.markdown(
                         blocks.result_html("¡Premio entregado!", rule.reward_description),

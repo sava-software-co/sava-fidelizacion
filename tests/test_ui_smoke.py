@@ -87,7 +87,25 @@ def test_customer_registers_with_consent(secrets) -> None:
     at.checkbox[0].check()
     next(b for b in at.button if b.label == "Crear mi tarjeta").click().run()
     assert not at.exception
-    assert any("Ana" in m.value and "sava-card" in m.value for m in at.markdown)
+    assert any("A•••" in m.value and "sava-card" in m.value for m in at.markdown)
+    assert not any("Ana Prueba" in m.value or ">Ana<" in m.value for m in at.markdown)
+
+
+def test_public_lookup_is_throttled_per_session(secrets) -> None:
+    at = run("pages/1_Cliente.py", secrets)
+    for _ in range(6):
+        at.text_input[0].set_value("3000000001")
+        _first_button(at).click().run()
+        other = [b for b in at.button if b.label in {"Consultar otro número", "Cambiar número"}]
+        if other:
+            other[0].click().run()
+    at.text_input[0].set_value("3000000001")
+    _first_button(at).click().run()
+    assert any("Demasiadas consultas" in e.value for e in at.error)
+    fresh = run("pages/1_Cliente.py", secrets)  # another browser is not affected
+    fresh.text_input[0].set_value("3000000001")
+    _first_button(fresh).click().run()
+    assert not fresh.error
 
 
 def test_nfc_page_shows_pay_link_only_when_configured(secrets) -> None:

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.0 (2026-12-18)
+- **PIN del personal**: el límite de intentos ahora es por navegador (5 errores en 5 minutos bloquean solo ese navegador) más un tope total de 60 errores por hora entre todos. Así un extraño que prueba PIN ya no deja al personal sin entrar, y adivinar el PIN sigue igual de limitado.
+- **Página del cliente**: la consulta por celular tiene límite (6 por navegador cada 10 minutos y 150 por hora en total) y el nombre sale enmascarado ("A•••"), para que nadie pueda ver nombres ajenos escribiendo números.
+- **SECURITY.md** con el protocolo de seguridad de SAVA, revisión semanal de dependencias con `pip-audit` (flujo **Seguridad**) y Dependabot.
+
 ## 0.5.1 (2026-12-18)
 - Seguimiento: la lista de clientes que dejaron de venir se puede descargar en CSV (nombre, celular, última visita, días sin venir, sellos y consentimiento). Tomado de la rama `feat/insights-recordatorios`; el resto de esa rama ya estaba cubierto por Seguimiento.
 

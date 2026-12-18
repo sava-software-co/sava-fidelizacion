@@ -26,3 +26,12 @@ def csv_safe(value: object) -> object:
 def is_http_url(value: str) -> bool:
     """True for plain http(s) URLs only (blocks javascript:, data:, etc.)."""
     return bool(re.fullmatch(r"https?://[^\s<>\"']+", value.strip(), flags=re.IGNORECASE))
+
+
+def mask_name(name: str) -> str:
+    """First letter plus a fixed mask, so a public page never reveals a full name or its length.
+
+    ``"Ana María"`` -> ``"A•••"``; an empty name gives ``"•••"``.
+    """
+    first = (name or "").strip()[:1]
+    return f"{first.upper()}•••"

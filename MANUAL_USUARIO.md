@@ -13,7 +13,7 @@ Todo se hace desde la app web; no hay que correr scripts.
 ## Día a día (mostrador)
 1. Entra a **Mostrador** con el PIN del personal.
 2. Escribe tu nombre en "¿Quién atiende?" (queda en el registro).
-3. Pestaña **1 · Sello**: escribe el celular y pulsa Enter; verás el nombre y los sellos del cliente. Si la regla es por compra, escribe el valor de la compra. Confirma con tu PIN y pulsa **Sumar sello**. Si el cliente es nuevo, usa **Registrar cliente nuevo**. Con 5 PIN equivocados seguidos, la app se bloquea unos minutos.
+3. Pestaña **1 · Sello**: escribe el celular y pulsa Enter; verás el nombre y los sellos del cliente. Si la regla es por compra, escribe el valor de la compra. Confirma con tu PIN y pulsa **Sumar sello**. Si el cliente es nuevo, usa **Registrar cliente nuevo**. Con 5 PIN equivocados seguidos, ese equipo se bloquea unos minutos (los demás siguen funcionando).
 4. Pestaña **2 · Premio**: celular, tu PIN y **Entregar premio**. Si aún no completa los sellos, la app te dice cuántos le faltan. Se descuentan los sellos más antiguos.
 
 ## Seguimiento (administrador)
