@@ -102,6 +102,7 @@ with tab_home:
         )
         safe_page_link("pages/2_Mostrador.py", "Ir al Mostrador", "🧾")
         safe_page_link("pages/1_Cliente.py", "Probar como cliente", "🎟️")
+        safe_page_link("pages/5_Seguimiento.py", "Recordatorios y clientes que vuelven", "💬")
 
 # ------------------------------------------------------------------ Negocio
 with tab_biz:
@@ -267,6 +268,9 @@ with tab_links:
 
 # ------------------------------------------------------------------ Reportes
 with tab_rep:
+    safe_page_link(
+        "pages/5_Seguimiento.py", "Ver quién vuelve, quién se fue y a quién escribirle", "💬"
+    )
     st.markdown(
         blocks.kpis_html(
             [
