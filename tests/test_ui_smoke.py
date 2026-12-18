@@ -180,3 +180,31 @@ def test_unconfigured_business_offers_a_way_into_admin(tmp_path) -> None:
     at = run("app.py", empty)
     assert not at.exception
     assert any(b.label == "Ir a Admin" for b in at.button)
+
+
+def _raise_stale_not_found(self, phone):  # noqa: ARG001 - signature mirrors get_progress
+    """Mimic a service built from an older copy of services.py (a different class object)."""
+    stale = type("CustomerNotFoundError", (LookupError,), {})
+    raise stale(phone)
+
+
+def test_unknown_number_offers_registration_even_with_stale_service_class(
+    secrets, monkeypatch
+) -> None:
+    monkeypatch.setattr(LoyaltyService, "get_progress", _raise_stale_not_found)
+    at = run("pages/1_Cliente.py", secrets)
+    at.text_input[0].set_value("3109998877")
+    at.button[0].click().run()
+    assert not at.exception
+    assert any("Aún no tienes tarjeta" in m.value for m in at.markdown)
+
+
+def test_other_lookup_errors_are_not_hidden_as_unknown_number(secrets, monkeypatch) -> None:
+    def broken(self, phone):  # noqa: ARG001
+        raise KeyError("bug")
+
+    monkeypatch.setattr(LoyaltyService, "get_progress", broken)
+    at = run("pages/1_Cliente.py", secrets)
+    at.text_input[0].set_value("3109998877")
+    at.button[0].click().run()
+    assert at.exception

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.2 (2026-12-18)
+- Corrige: un número no registrado mostraba un error en Cliente y NFC en vez del registro. Tras una actualización, Streamlit conservaba el servicio creado con el código anterior; ahora el servicio se recrea cuando cambia el código y el caso "cliente no encontrado" se reconoce aunque venga de una copia anterior del módulo.
+- Los errores ya no muestran detalles técnicos al cliente (los detalles quedan en los registros de Streamlit Cloud).
+
 ## 0.3.1 (2026-12-18)
 - Corrige: con el negocio sin configurar, la pantalla de inicio ahora trae el botón "Ir a Admin" (antes no había forma de llegar a Admin sin la barra lateral).
 

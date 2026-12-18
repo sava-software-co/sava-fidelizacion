@@ -14,6 +14,7 @@ import theme
 from sava_loyalty.auth import AttemptLimiter, session_is_valid, verify_pin
 from sava_loyalty.clock import Clock, system_clock
 from sava_loyalty.config import AppConfig, ConfigError
+from sava_loyalty.fingerprint import source_fingerprint
 from sava_loyalty.github_store import GitHubLocation, GitHubRepository, HttpGitHubClient
 from sava_loyalty.models import Business
 from sava_loyalty.repository import ExcelRepository, GoogleSheetsRepository, Repository
@@ -46,14 +47,19 @@ def _build_repo(cfg: AppConfig) -> Repository:
     return ExcelRepository(path if path.is_absolute() else ROOT / path)
 
 
-@st.cache_resource(show_spinner=False)
-def _context() -> Context:
+@st.cache_resource(show_spinner=False, max_entries=1)
+def _context_for(code_version: str) -> Context:
+    """One service per code version: a redeploy builds a fresh one (see fingerprint.py)."""
     cfg = AppConfig.from_mapping(st.secrets.to_dict())
     repo = _build_repo(cfg)
     service = LoyaltyService(
         repo, system_clock, staff_pin=cfg.staff_pin, code_pepper=cfg.code_pepper
     )
     return Context(cfg, repo, service, system_clock, AttemptLimiter(system_clock))
+
+
+def _context() -> Context:
+    return _context_for(source_fingerprint())
 
 
 def load_context() -> Context:
