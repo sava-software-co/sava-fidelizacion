@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0 (2026-12-18)
+- Nueva página **Seguimiento** (solo administración), enlazada desde Admin:
+  - **Recordatorios** uno a uno por WhatsApp para clientes con premio listo, sellos por vencer (aviso a 3, 7, 15 o 30 días) o a un sello del premio. Cada botón abre el WhatsApp del negocio con el mensaje ya escrito; lo envía el negocio. Solo clientes con autorización de datos; sin envíos masivos.
+  - **Clientes que vuelven**: porcentaje que volvió, días entre visitas, gráfica mensual de nuevos y que volvieron, ritmo de visitas, quién dejó de venir (con mensaje para invitarlo a volver) y premios entregados o sin reclamar.
+- Módulos puros nuevos con pruebas: `sava_loyalty.reminders` y `sava_loyalty.retention`.
+
 ## 0.3.2 (2026-12-18)
 - Corrige: un número no registrado mostraba un error en Cliente y NFC en vez del registro. Tras una actualización, Streamlit conservaba el servicio creado con el código anterior; ahora el servicio se recrea cuando cambia el código y el caso "cliente no encontrado" se reconoce aunque venga de una copia anterior del módulo.
 - Los errores ya no muestran detalles técnicos al cliente (los detalles quedan en los registros de Streamlit Cloud).
