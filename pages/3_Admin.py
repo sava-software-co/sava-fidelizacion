@@ -1,0 +1,260 @@
+"""Admin page: branding, rule editor with live preview, reports and exports."""
+
+from __future__ import annotations
+
+import plotly.express as px
+import streamlit as st
+from PIL import Image, UnidentifiedImageError
+
+import theme
+from sava_loyalty import reports
+from sava_loyalty.card import stamp_card_html
+from sava_loyalty.demo import DEMO_KINDS, seed_demo
+from sava_loyalty.exports import customers_csv, stamps_csv
+from sava_loyalty.models import Business
+from sava_loyalty.money import format_cop
+from ui.bootstrap import ROOT, page_setup, render_footer, require_role
+
+ctx, business = page_setup("Administración", require_business=False)
+require_role(ctx, "admin", "Administración")
+svc = ctx.service
+now = ctx.clock()
+
+tab_biz, tab_rule, tab_rep, tab_data = st.tabs(["Negocio", "Regla", "Reportes", "Datos"])
+
+
+def save_logo(upload) -> str:
+    """Validate and re-encode the upload (strips metadata, caps size). Returns the stored path."""
+    if upload.size > 2_000_000:
+        raise ValueError("El logo pesa más de 2 MB.")
+    try:
+        img = Image.open(upload)
+        img.verify()
+        upload.seek(0)
+        img = Image.open(upload).convert("RGBA")
+    except (UnidentifiedImageError, OSError) as exc:
+        raise ValueError("El archivo no es una imagen válida.") from exc
+    img.thumbnail((512, 512))
+    target = ROOT / "assets" / "uploads"
+    target.mkdir(parents=True, exist_ok=True)
+    img.save(target / "logo.png", format="PNG")
+    return "assets/uploads/logo.png"
+
+
+# ------------------------------------------------------------------ Negocio
+with tab_biz:
+    b = business
+    with st.form("business_form"):
+        name = st.text_input("Nombre del negocio", value=b.name if b else "", max_chars=60)
+        color = st.color_picker("Color principal", value=b.primary_color if b else theme.ACCENT)
+        logo = st.file_uploader("Logo (PNG o JPG, máx. 2 MB)", type=["png", "jpg", "jpeg"])
+        whatsapp = st.text_input("WhatsApp del negocio (opcional)", value=b.whatsapp if b else "")
+        payment_url = st.text_input(
+            "Enlace de pago (opcional, https://...)", value=b.payment_url if b else ""
+        )
+        policy_url = st.text_input(
+            "URL de la política de datos (opcional, https://...)",
+            value=b.data_policy_url if b else "",
+        )
+        ttl = st.number_input(
+            "Vigencia del código (minutos)", 1, 120, value=b.code_ttl_minutes if b else 10
+        )
+        saved = st.form_submit_button("Guardar negocio", type="primary")
+    if saved:
+        try:
+            logo_path = save_logo(logo) if logo else (b.logo_path if b else "")
+            new = Business(
+                id=b.id if b else "negocio",
+                name=name,
+                logo_path=logo_path,
+                primary_color=color,
+                whatsapp=whatsapp.strip(),
+                payment_url=payment_url.strip(),
+                active_rule_id=b.active_rule_id if b else "",
+                data_policy_url=policy_url.strip(),
+                code_ttl_minutes=int(ttl),
+            )
+            svc.save_business(new)
+            st.success("Negocio guardado.")
+            st.rerun()
+        except ValueError as exc:
+            st.error(str(exc))
+
+# ------------------------------------------------------------------ Regla
+with tab_rule:
+    if business is None:
+        st.info("Guarda primero los datos del negocio.")
+    else:
+        rule = svc.get_active_rule()
+        st.caption(
+            f"Versión activa: {rule.version}" if rule else "Aún no hay regla. Crea la primera."
+        )
+        types = {
+            "Por visita (ej. corte de pelo)": "visit",
+            "Por compra (ej. perfumería)": "purchase",
+        }
+        labels = list(types)
+        current = (
+            labels.index(next(k for k, v in types.items() if v == rule.rule_type)) if rule else 0
+        )
+        rule_label = st.radio("Tipo de regla", labels, index=current, horizontal=True)
+        rule_type = types[rule_label]
+        required = st.number_input(
+            "Sellos para el premio", 1, 50, value=rule.stamps_required if rule else 5
+        )
+        reward = st.text_input(
+            "Premio", value=rule.reward_description if rule else "Corte gratis", max_chars=80
+        )
+        min_purchase = None
+        if rule_type == "purchase":
+            min_purchase = st.number_input(
+                "Compra mínima para ganar un sello (COP)",
+                min_value=1,
+                step=1000,
+                value=(rule.min_purchase_cop if rule and rule.min_purchase_cop else 50_000),
+            )
+        hours = st.number_input(
+            "Horas mínimas entre sellos (antiabuso; 20 = un sello por día)",
+            0,
+            24 * 90,
+            value=rule.min_hours_between_stamps if rule else 20,
+        )
+        never = st.checkbox(
+            "Los sellos nunca vencen", value=bool(rule) and rule.stamp_expiry_days is None
+        )
+        expiry = None
+        if not never:
+            expiry = st.number_input(
+                "Días de vigencia de cada sello",
+                1,
+                3650,
+                value=(rule.stamp_expiry_days if rule and rule.stamp_expiry_days else 120),
+            )
+        carry = st.checkbox(
+            "Los sellos de versiones anteriores siguen contando",
+            value=rule.carry_over if rule else True,
+        )
+        st.markdown("**Vista previa de la tarjeta**")
+        st.markdown(
+            stamp_card_html(
+                min(2, int(required)), int(required), business.primary_color, reward or "Premio"
+            ),
+            unsafe_allow_html=True,
+        )
+        if rule_type == "purchase":
+            st.caption(f"Cada compra de {format_cop(int(min_purchase))} o más suma un sello.")
+        if st.button("Guardar regla (crea una nueva versión)", type="primary"):
+            fields = {
+                "rule_type": rule_type,
+                "stamps_required": int(required),
+                "reward_description": reward,
+                "min_purchase_cop": int(min_purchase) if min_purchase is not None else None,
+                "min_hours_between_stamps": int(hours),
+                "stamp_expiry_days": int(expiry) if expiry is not None else None,
+                "carry_over": carry,
+            }
+            try:
+                if rule is None:
+                    svc.create_rule(business, **fields)
+                else:
+                    svc.edit_rule(**fields)
+                st.success("Regla guardada. Los sellos anteriores no se modifican.")
+                st.rerun()
+            except ValueError as exc:
+                st.error(str(exc))
+
+# ------------------------------------------------------------------ Reportes
+cust_df = reports.customers_df(ctx.repo.list_customers())
+stamps_df = reports.stamps_df(ctx.repo.list_stamps())
+red_df = reports.redemptions_df(ctx.repo.list_redemptions())
+
+with tab_rep:
+    c1, c2 = st.columns(2)
+    c1.metric("Clientes", len(cust_df))
+    c2.metric("Activos (30 días)", reports.active_customers(stamps_df, now))
+    c3, c4 = st.columns(2)
+    c3.metric("Sellos", len(stamps_df))
+    c4.metric("Premios canjeados", reports.redemptions_count(red_df))
+    st.metric("Tasa de repetición", f"{reports.repeat_visit_rate(stamps_df):.0%}")
+    if stamps_df.empty:
+        st.info("Todavía no hay sellos para graficar.")
+    else:
+        freq = st.radio("Agrupar por", ["Día", "Semana"], horizontal=True)
+        series = reports.stamps_per_period(stamps_df, "D" if freq == "Día" else "W")
+        fig = px.bar(series, x="period", y="stamps", labels={"period": "", "stamps": "Sellos"})
+        fig.update_traces(marker_color=business.primary_color if business else theme.ACCENT)
+        fig.update_layout(
+            template="plotly_dark",
+            paper_bgcolor="rgba(0,0,0,0)",
+            plot_bgcolor="rgba(0,0,0,0)",
+            margin={"l": 0, "r": 0, "t": 10, "b": 0},
+            height=280,
+        )
+        if series["stamps"].max() <= 8:
+            fig.update_yaxes(dtick=1)
+        st.plotly_chart(fig, use_container_width=True)
+        st.markdown("**Mejores clientes**")
+        top = reports.top_customers(stamps_df, cust_df).rename(
+            columns={"name": "Cliente", "stamps": "Sellos"}
+        )
+        st.dataframe(top, hide_index=True, use_container_width=True)
+
+# ------------------------------------------------------------------ Datos
+with tab_data:
+    st.markdown("**Almacenamiento**")
+    if ctx.config.storage_backend == "gsheets":
+        email = ctx.config.gcp_service_account.get("client_email", "(sin client_email)")
+        st.success("Google Sheets conectado (base de datos privada).")
+        st.caption(f"La hoja debe estar compartida como Editor con: {email}")
+    else:
+        st.warning(
+            "Excel local: sirve para pruebas. En Streamlit Cloud se borra al reiniciar; "
+            "para clientes reales usa Google Sheets."
+        )
+    st.markdown("**Exportar (CSV)**")
+    d1, d2 = st.columns(2)
+    d1.download_button(
+        "Clientes", customers_csv(cust_df), "clientes.csv", "text/csv", use_container_width=True
+    )
+    d2.download_button(
+        "Sellos", stamps_csv(stamps_df, cust_df), "sellos.csv", "text/csv", use_container_width=True
+    )
+
+    if business is not None:
+        st.markdown("**Historial de reglas**")
+        st.dataframe(
+            [
+                {
+                    "Versión": r.version,
+                    "Sellos": r.stamps_required,
+                    "Premio": r.reward_description,
+                    "Mínimo": format_cop(r.min_purchase_cop) if r.min_purchase_cop else "—",
+                    "Horas": r.min_hours_between_stamps,
+                    "Vence (días)": r.stamp_expiry_days or "nunca",
+                }
+                for r in ctx.repo.list_rules()
+            ],
+            hide_index=True,
+            use_container_width=True,
+        )
+
+    st.markdown("**Datos de demostración**")
+    if cust_df.empty:
+        st.caption(
+            "Solo se pueden cargar en un sistema vacío. Reemplazan el nombre y la regla del negocio."
+        )
+        kind = st.selectbox(
+            "Tipo",
+            DEMO_KINDS,
+            format_func=lambda k: {"barberia": "Barbería Demo", "perfumeria": "Perfumería Demo"}[k],
+        )
+        if st.button("Cargar datos demo"):
+            seed_demo(ctx.repo, svc, kind, now)
+            st.success("Datos demo cargados.")
+            st.rerun()
+    else:
+        st.caption(
+            "Ya hay clientes registrados; los datos demo están bloqueados para proteger tu información."
+        )
+
+render_footer()
