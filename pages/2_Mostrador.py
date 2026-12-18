@@ -1,4 +1,4 @@
-"""Counter page for staff: stamps confirmed with the staff PIN, and reward redemption."""
+"""Counter page for staff: customer codes, stamps confirmed with the staff PIN, rewards."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from sava_loyalty import html_blocks as blocks
 from sava_loyalty.money import format_cop
 from sava_loyalty.services import RECEIPT_DISCLAIMER
 from ui.bootstrap import STAFF, desk_only, page_setup, render_footer, require_role, two_pane
-from ui.components import customer_preview, rule_facts
+from ui.components import code_generator, customer_preview, rule_facts
 
 ctx, business = page_setup("Mostrador", audience=STAFF)
 require_role(ctx, "staff", "Mostrador")
@@ -26,7 +26,11 @@ with main:
         key="staff_label",
         placeholder="Tu nombre (queda en el registro)",
     )
-    tab_stamp, tab_redeem = st.tabs(["1 · Sello", "2 · Premio"])
+    tab_code, tab_stamp, tab_redeem = st.tabs(["🎟️ Código", "✅ Sello con PIN", "🎁 Premio"])
+
+    # ------------------------------------------------------------------ 0. code for the customer
+    with tab_code:
+        code_generator(ctx, business, staff_label, key="mostrador")
 
     # ------------------------------------------------------------------ 1. register stamp
     with tab_stamp:
@@ -75,7 +79,7 @@ with main:
                     st.balloons()
                     st.markdown(
                         blocks.reward_banner_html(
-                            rule.reward_description, "Ya puede canjearlo en la pestaña 2 · Premio."
+                            rule.reward_description, "Ya puede canjearlo en la pestaña Premio."
                         ),
                         unsafe_allow_html=True,
                     )
@@ -141,10 +145,11 @@ with side, desk_only("mostrador"):
         unsafe_allow_html=True,
     )
     st.markdown(
-        '<div class="sava-panel"><div class="sava-h">Cómo atender en 2 pasos</div>'
-        '<p class="sava-note"><b>1 · Sello:</b> cuando el cliente ya pagó, escribe su celular, '
-        "confirma con tu PIN y suma el sello.</p>"
-        '<p class="sava-note"><b>2 · Premio:</b> cuando complete la tarjeta, entrégalo con tu PIN.'
+        '<div class="sava-panel"><div class="sava-h">Dos formas de dar el sello</div>'
+        '<p class="sava-note"><b>🎟️ Código:</b> genera el código y el cliente lo escribe en su '
+        "celular. Es la forma más rápida.</p>"
+        '<p class="sava-note"><b>✅ Sello con PIN:</b> escribe su celular y confirma con tu PIN.</p>'
+        '<p class="sava-note"><b>🎁 Premio:</b> cuando complete la tarjeta, entrégalo con tu PIN.'
         "</p></div>",
         unsafe_allow_html=True,
     )

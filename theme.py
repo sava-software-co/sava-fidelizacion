@@ -72,23 +72,27 @@ a { color: var(--sava); }
   background: var(--ok); animation: sava-ping 2s infinite; }
 
 /* ---------- hero (computer: horizontal banner / phone: centered and compact) ---------- */
-.sava-hero { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 22px;
-  text-align: left; padding: 22px 26px; margin: 10px 0 18px; border-radius: 22px;
-  border: 1px solid #DBE6FF; box-shadow: var(--shadow);
+.sava-hero { position: relative; overflow: hidden; display: grid; grid-template-columns: auto 1fr;
+  align-items: center; gap: 22px; text-align: left; padding: 26px 30px; margin: 10px 0 18px;
+  border-radius: 24px; border: 0; color: #fff; box-shadow: 0 20px 48px rgba(11,31,68,.22);
   background:
-    radial-gradient(520px 220px at 100% 0%, rgba(37,99,235,.12), transparent 70%),
-    linear-gradient(135deg, #F5F8FF 0%, #FFFFFF 70%);
+    radial-gradient(360px 220px at 92% -10%, rgba(147,197,253,.55), transparent 70%),
+    radial-gradient(260px 200px at 0% 120%, rgba(34,197,94,.28), transparent 70%),
+    linear-gradient(135deg, #2563EB 0%, #1E40AF 45%, #0B1F44 100%);
   animation: sava-up .55s var(--ease) both; }
+.sava-hero::after { content: ""; position: absolute; right: -60px; top: -60px; width: 220px; height: 220px;
+  border-radius: 50%; border: 28px solid rgba(255,255,255,.07); pointer-events: none; }
 .sava-hero.no-logo { grid-template-columns: 1fr; }
-.sava-hero-logo { width: 92px; height: 92px; border-radius: 24px; display: flex;
+.sava-hero-logo { width: 96px; height: 96px; border-radius: 26px; display: flex;
   align-items: center; justify-content: center; overflow: hidden; background: #fff;
-  border: 1px solid var(--line); box-shadow: var(--shadow); }
+  box-shadow: 0 12px 30px rgba(0,0,0,.25); animation: sava-float 4s ease-in-out infinite; }
 .sava-hero-logo img { width: 100%; height: 100%; object-fit: cover; }
-.sava-hero-logo.sava-bird-wrap { background: linear-gradient(145deg, #2563EB, #0B1F44); border: 0; }
+.sava-hero-logo.sava-bird-wrap { background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.3); }
 .sava-hero-logo img.sava-bird { width: 62%; height: auto; object-fit: contain; }
-.sava-hero h1 { font-family: var(--font-head); font-size: 2rem; line-height: 1.15; margin: 0;
-  padding: 0; font-weight: 800; color: var(--navy); }
-.sava-hero p { margin: .4rem 0 0; color: var(--muted); font-size: 1.02rem; }
+.sava-hero h1 { font-family: var(--font-head); font-size: 2.15rem; line-height: 1.12; margin: 0;
+  padding: 0; font-weight: 800; color: #fff; }
+.sava-hero p { margin: .45rem 0 0; color: #DBE6FF; font-size: 1.05rem; }
+.sava-hero .sava-eyebrow { background: rgba(255,255,255,.14); border-color: rgba(255,255,255,.3); color: #fff; }
 .sava-eyebrow { display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px;
   border-radius: 999px; background: #fff; border: 1px solid #DBE6FF; color: #1E3A8A;
   font-size: .7rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase;
@@ -327,7 +331,41 @@ a.sava-btn.ghost { background: #fff; border: 1px solid var(--line-strong); color
 .sava-footer-links { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; min-width: 260px; }
 .sava-footer-links a.sava-btn { min-height: 2.6rem; font-size: .88rem; }
 
+/* ---------- the stamp the customer just earned ---------- */
+.sava-stamp[data-new="1"] { border: 3px solid #FDE68A;
+  background: radial-gradient(circle at 30% 25%, rgba(255,255,255,.6), transparent 45%), #F59E0B;
+  color: #fff; animation: sava-land 1.1s var(--ease) .35s both, sava-glow 1.8s ease-in-out 1.5s 3; }
+/* ---------- customer code entry ---------- */
+.st-key-codebox { border: 2px dashed #93C5FD; border-radius: 22px; padding: 16px 18px 6px;
+  background: linear-gradient(160deg, #F5F8FF, #FFFFFF); animation: sava-up .5s var(--ease) both; }
+.st-key-codebox [data-testid="stForm"] { border: 0; padding: 0; background: transparent; box-shadow: none; }
+.st-key-codebox [data-testid="stTextInput"] input { font: 800 2rem/1.2 ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  letter-spacing: .45em; text-align: center; color: var(--navy); padding: 10px 0 10px .45em; }
+.sava-codehead { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; }
+.sava-codehead b { display: block; font-family: var(--font-head); font-size: 1.15rem; color: var(--navy); }
+.sava-codehead span { color: var(--muted); font-size: .9rem; }
+.sava-codehead i { font-style: normal; font-size: 1.9rem; width: 52px; height: 52px; flex: none;
+  display: grid; place-items: center; border-radius: 16px; background: #DBEAFE; }
+.sava-codehead i img { width: 34px; height: auto; display: block; }
+.sava-win { position: relative; overflow: hidden; text-align: center; padding: 18px 16px; margin: 0 0 14px;
+  border-radius: 20px; color: #fff; font-family: var(--font-head); font-weight: 800; font-size: 1.35rem;
+  background: linear-gradient(135deg, #16A34A, #059669); box-shadow: 0 14px 34px rgba(22,163,74,.3);
+  animation: sava-pop .6s var(--ease) both; }
+.sava-win small { display: block; margin-top: 4px; font: 500 .95rem var(--font-body, inherit); color: #DCFCE7; }
+/* ---------- small refresh button, on the right of the top bar ---------- */
+.sava-topbar { padding-right: 150px; }
+.st-key-refreshbar { display: flex; flex-direction: row; justify-content: flex-end; margin: -58px 0 22px; height: 40px; }
+.st-key-refreshbar [data-testid="stButton"] { width: auto; }
+.st-key-refreshbar [data-testid^="stBaseButton"] { min-height: 34px; padding: 2px 14px; border-radius: 999px;
+  font-size: .82rem; font-weight: 600; background: #fff; border: 1px solid var(--line-strong); color: var(--navy); }
+.st-key-refreshbar [data-testid^="stBaseButton"] p { font-size: .82rem; }
 /* ---------- keyframes ---------- */
+@keyframes sava-land { 0% { opacity: 0; transform: translateY(-60px) scale(1.8) rotate(-25deg); }
+  60% { opacity: 1; transform: translateY(4px) scale(.92) rotate(6deg); }
+  100% { opacity: 1; transform: none; } }
+@keyframes sava-glow { 0%,100% { box-shadow: 0 0 0 0 rgba(253,230,138,.9); }
+  50% { box-shadow: 0 0 0 12px rgba(253,230,138,0); } }
+@keyframes sava-float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
 @keyframes sava-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes sava-up { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 @keyframes sava-pop { 0% { opacity: 0; transform: scale(.6); } 70% { transform: scale(1.06); }
@@ -349,7 +387,10 @@ a.sava-btn.ghost { background: #fff; border: 1px solid var(--line-strong); color
   .sava-topbar { padding: 6px 2px 10px; gap: 10px; }
   .sava-topbar img { height: 24px; }
   .sava-topbar-title { font-size: .9rem; }
-  .sava-topbar-pill { padding: 4px 9px; font-size: .7rem; }
+  .sava-topbar-pill { display: none; }
+  .sava-topbar { padding-right: 120px; }
+  .st-key-codebox [data-testid="stTextInput"] input { font-size: 1.6rem; letter-spacing: .35em; }
+  .sava-win { font-size: 1.15rem; }
   .sava-hero { grid-template-columns: 1fr; justify-items: center; text-align: center; gap: 10px;
     padding: 16px 14px; margin: 6px 0 12px; border-radius: 18px; }
   .sava-hero-logo { width: 68px; height: 68px; border-radius: 18px; }

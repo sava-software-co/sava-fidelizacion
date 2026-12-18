@@ -145,3 +145,12 @@ def test_card_carries_sava_seal_and_numbers_empty_stamps() -> None:
     assert 'class="sava-seal"' in out and "SAVA Software" in out
     assert '<div class="sava-stamp" data-state="empty" data-next="1" style="--i:2">3</div>' in out
     assert "Ana" in out
+
+
+def test_card_marks_only_the_new_filled_stamp() -> None:
+    from sava_loyalty.card import stamp_card_html
+
+    html_out = stamp_card_html(3, 5, "#2563EB", "Corte", title="SAVA", holder="Ana", new_index=2)
+    assert html_out.count('data-new="1"') == 1
+    empty = stamp_card_html(3, 5, "#2563EB", "Corte", new_index=4)  # an empty slot is never "new"
+    assert 'data-new="1"' not in empty

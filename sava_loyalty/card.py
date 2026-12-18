@@ -25,6 +25,7 @@ def stamp_card_html(
     *,
     title: str = "",
     holder: str = "",
+    new_index: int | None = None,
 ) -> str:
     """A loyalty card: stamps (filled vs empty), progress meter and the reward label.
 
@@ -40,6 +41,8 @@ def stamp_card_html(
     for i in range(total):
         state = "filled" if i < filled else "empty"
         nxt = ' data-next="1"' if i == first_empty else ""
+        if i == new_index and state == "filled":
+            nxt = ' data-new="1"'  # the stamp the customer just earned: bounces in with a glow
         mark = "✓" if state == "filled" else str(i + 1)
         stamps.append(
             f'<div class="sava-stamp" data-state="{state}"{nxt} style="--i:{i}">{mark}</div>'

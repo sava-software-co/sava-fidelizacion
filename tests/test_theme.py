@@ -1,0 +1,24 @@
+"""SAVA brand chrome on the white theme (no Streamlit runtime)."""
+
+from __future__ import annotations
+
+import theme
+from ui import brand
+
+
+def test_css_is_light_and_never_paints_a_white_accent_on_buttons() -> None:
+    css = theme.css("#FFFFFF", hide_sidebar=True)
+    assert "#FFFFFF" in css
+    assert theme.chrome_accent("#FFFFFF") == "#2563EB"
+    assert ".st-key-codebox" in css and ".st-key-refreshbar" in css
+
+
+def test_brand_uses_colour_logos_on_white() -> None:
+    assert brand.WORDMARK.name == "sava-logo-color.png" and brand.WORDMARK.is_file()
+    assert brand.COLIBRI.is_file() and brand.COLIBRI_AZUL.is_file() and brand.ICON.is_file()
+    top = brand.topbar_html("Mostrador <b>")
+    assert 'class="sava-topbar"' in top and "data:image/png;base64," in top
+    assert "Mostrador &lt;b&gt;" in top
+    foot = brand.footer_html()
+    assert "SAVA Software" in foot and brand.LEMA in foot
+    assert "Software + IA" not in foot + top

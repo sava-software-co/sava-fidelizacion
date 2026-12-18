@@ -26,6 +26,7 @@ from ui.bootstrap import (
     two_pane,
 )
 from ui.borrado import render_customer_deletion
+from ui.components import code_generator
 
 ctx, business = page_setup("Administración", require_business=False, audience=ADMIN)
 require_role(ctx, "admin", "Administración")
@@ -37,8 +38,8 @@ cust_df = reports.customers_df(ctx.repo.list_customers())
 stamps_df = reports.stamps_df(ctx.repo.list_stamps())
 red_df = reports.redemptions_df(ctx.repo.list_redemptions())
 
-tab_home, tab_biz, tab_rule, tab_links, tab_rep, tab_data = st.tabs(
-    ["Inicio", "Negocio", "Regla", "Enlaces", "Reportes", "Datos"]
+tab_home, tab_code, tab_biz, tab_rule, tab_links, tab_rep, tab_data = st.tabs(
+    ["Inicio", "🎟️ Código", "Negocio", "Regla", "Enlaces", "Reportes", "Datos"]
 )
 
 
@@ -123,6 +124,23 @@ with tab_home:
                 '<div class="sava-panel soft"><div class="sava-h">Empieza por aquí</div>'
                 "Completa los datos del negocio y la regla de sellos. Después verás aquí tus "
                 "clientes, sellos y premios.</div>",
+                unsafe_allow_html=True,
+            )
+
+# ------------------------------------------------------------------ Código para el cliente
+with tab_code:
+    if business is None or rule is None:
+        st.info("Primero guarda el negocio y la regla: después podrás generar códigos.")
+    else:
+        code_left, code_right = two_pane((3, 2))
+        with code_left:
+            code_generator(ctx, business, "Admin", key="admin")
+        with code_right:
+            st.markdown(
+                '<div class="sava-panel soft"><div class="sava-h">Así lo usa el cliente</div>'
+                '<p class="sava-note">1. Abre <b>Ver mis sellos</b> y escribe su celular.</p>'
+                '<p class="sava-note">2. Escribe el código que le diste.</p>'
+                '<p class="sava-note">3. El sello aparece en su tarjeta al instante.</p></div>',
                 unsafe_allow_html=True,
             )
 
