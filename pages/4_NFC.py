@@ -15,7 +15,9 @@ if not ctx.config.nfc_enabled:
     st.stop()
 
 if business.payment_url and is_http_url(business.payment_url):
-    st.link_button("💳 Pagar", business.payment_url, type="primary", width="stretch")
+    st.container(key="narrow_pay").link_button(
+        "💳 Pagar", business.payment_url, type="primary", width="stretch"
+    )
 phone_lookup(ctx, business, "nfc", allow_register=True)
 contact_links(business)
 render_footer()

@@ -6,6 +6,11 @@ Reads the official artwork ("LOGO COLIBRI.png" and "LOGO.jpg") and writes, into 
 - ``sava-colibri.png``: white hummingbird on transparent background.
 - ``sava-logo-blanco.png``: white hummingbird + SAVA wordmark on transparent background.
 - ``sava-icon.png``: hummingbird on a rounded blue square (favicon / app icon).
+- ``sava-logo-color.png``: two-tone wordmark for light backgrounds (blue bird, navy SAVA).
+- ``sava-colibri-azul.png``: SAVA-blue hummingbird for light backgrounds.
+
+``--from-assets`` rebuilds only the two light-background variants from the white cutouts that
+are already in ``assets/`` (no source artwork needed).
 """
 
 from __future__ import annotations
@@ -17,6 +22,8 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
+SAVA_BLUE = (37, 99, 235)
+SAVA_NAVY = (11, 27, 58)
 
 
 def _white_cutout(img: Image.Image, low: float, high: float) -> Image.Image:
@@ -72,15 +79,46 @@ def make_icon(colibri: Image.Image, size: int = 192) -> Image.Image:
     return base
 
 
+def tint(cutout: Image.Image, rgb: tuple[int, int, int]) -> Image.Image:
+    """Recolor a white cutout, keeping its alpha (shading lives in the alpha channel)."""
+    out = np.zeros((cutout.height, cutout.width, 4), dtype=np.uint8)
+    out[..., :3] = rgb
+    out[..., 3] = np.asarray(cutout.getchannel("A"))
+    return Image.fromarray(out, "RGBA")
+
+
+def make_color_wordmark(white: Image.Image) -> Image.Image:
+    """Blue hummingbird + navy "SAVA" for white pages (the bird sits top-left of the letters)."""
+    alpha = np.asarray(white.getchannel("A"))
+    h, w = alpha.shape
+    ys, xs = np.mgrid[0:h, 0:w]
+    bird = (ys < round(h * 0.435)) | (xs < round(w * 0.29))
+    out = np.zeros((h, w, 4), dtype=np.uint8)
+    out[..., :3] = np.where(bird[..., None], SAVA_BLUE, SAVA_NAVY)
+    out[..., 3] = alpha
+    return Image.fromarray(out, "RGBA")
+
+
+def make_light_variants() -> None:
+    white = Image.open(ASSETS / "sava-logo-blanco.png").convert("RGBA")
+    make_color_wordmark(white).save(ASSETS / "sava-logo-color.png")
+    bird = Image.open(ASSETS / "sava-colibri.png").convert("RGBA")
+    tint(bird, SAVA_BLUE).save(ASSETS / "sava-colibri-azul.png")
+
+
 def main(src_dir: str) -> None:
     src = Path(src_dir)
     colibri = make_colibri(src)
     colibri.save(ASSETS / "sava-colibri.png")
     make_wordmark(src).save(ASSETS / "sava-logo-blanco.png")
     make_icon(colibri).save(ASSETS / "sava-icon.png")
+    make_light_variants()
 
 
 if __name__ == "__main__":
     if len(sys.argv) != 2:
         raise SystemExit(__doc__)
-    main(sys.argv[1])
+    if sys.argv[1] == "--from-assets":
+        make_light_variants()
+    else:
+        main(sys.argv[1])

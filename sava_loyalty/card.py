@@ -4,7 +4,17 @@ from __future__ import annotations
 
 from html import escape
 
-from .colors import ink_for, rgb_triplet, safe_color
+from .colors import ink_for, readable_accent, rgb_triplet
+
+SEAL_TITLE = "Tarjeta de fidelización de SAVA Software"
+
+
+def seal_html() -> str:
+    """Small "SAVA" mark that signs every card (text only, no image request)."""
+    return (
+        f'<span class="sava-seal" title="{SEAL_TITLE}" aria-label="{SEAL_TITLE}">'
+        '<span class="sava-seal-dot" aria-hidden="true"></span>SAVA</span>'
+    )
 
 
 def stamp_card_html(
@@ -18,19 +28,21 @@ def stamp_card_html(
 ) -> str:
     """A loyalty card: stamps (filled vs empty), progress meter and the reward label.
 
-    Animation is pure CSS (stamps pop in one after another, the next stamp pulses); every
-    dynamic piece of text is escaped. ``color`` is the business accent color.
+    Light card with a band in the business color. The color goes through
+    ``readable_accent`` so white text and filled stamps stay readable on a white page (a white
+    or pastel business color falls back to SAVA blue). Animation is pure CSS (stamps pop in
+    one after another, the next stamp pulses); every dynamic piece of text is escaped.
     """
     total = max(total, 1)
     filled = max(0, min(filled, total))
-    accent = safe_color(color)
+    accent = readable_accent(color)
     r, g, b = rgb_triplet(accent)
     first_empty = filled if filled < total else -1
     stamps = []
     for i in range(total):
         state = "filled" if i < filled else "empty"
         nxt = ' data-next="1"' if i == first_empty else ""
-        mark = "✓" if state == "filled" else ""
+        mark = "✓" if state == "filled" else str(i + 1)
         stamps.append(
             f'<div class="sava-stamp" data-state="{state}"{nxt} style="--i:{i}">{mark}</div>'
         )
@@ -41,16 +53,19 @@ def stamp_card_html(
     style = f"--accent:{accent};--accent-rgb:{r}, {g}, {b};--accent-ink:{ink_for(accent)};--sz:{size}px;"
     return (
         f'<div class="sava-card" style="{style}">'
+        '<div class="sava-card-band">'
         '<div class="sava-card-shine"></div>'
-        '<div class="sava-card-head">'
-        f'<span class="sava-card-title">{head_title}</span>'
+        f'<div class="sava-card-head"><span class="sava-card-title">{head_title}</span>'
+        f"{holder_html}</div>"
         f'<span class="sava-card-count">{filled}/{total}</span>'
         "</div>"
+        '<div class="sava-card-body">'
         f'<div class="sava-stamps">{"".join(stamps)}</div>'
         f'<div class="sava-meter" role="progressbar" aria-valuemin="0" aria-valuemax="{total}" '
         f'aria-valuenow="{filled}"><span style="--pct:{pct}%"></span></div>'
         '<div class="sava-card-foot">'
-        f'<span class="sava-reward">🎁 {escape(reward)}</span>{holder_html}'
+        f'<span class="sava-reward">🎁 {escape(reward)}</span>{seal_html()}'
+        "</div>"
         "</div>"
         "</div>"
     )

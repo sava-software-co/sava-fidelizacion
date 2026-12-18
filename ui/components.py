@@ -5,6 +5,7 @@ from __future__ import annotations
 import html
 
 import streamlit as st
+from streamlit.delta_generator import DeltaGenerator
 
 from sava_loyalty import html_blocks as blocks
 from sava_loyalty.card import stamp_card_html
@@ -31,10 +32,15 @@ def _reraise_unless_not_found(exc: LookupError) -> None:
         raise exc
 
 
-def render_progress(progress: Progress, business: Business) -> None:
-    """The customer's card, reward state and the one next thing they should do."""
+def render_progress(progress: Progress, business: Business) -> DeltaGenerator:
+    """The customer's card, reward state and the one next thing they should do.
+
+    Desktop: card on the left, progress and next step on the right. Phones: one column (the
+    columns stack). Returns the side column so the caller can add its actions there.
+    """
     reward = progress.rule.reward_description
-    st.markdown(
+    card_col, side = st.columns([1.15, 1], gap="large")
+    card_col.markdown(
         stamp_card_html(
             progress.filled,
             progress.stamps_required,
@@ -46,16 +52,17 @@ def render_progress(progress: Progress, business: Business) -> None:
         unsafe_allow_html=True,
     )
     if progress.reward_available:
-        st.markdown(blocks.reward_banner_html(reward), unsafe_allow_html=True)
-    else:
-        n = progress.remaining
-        st.markdown(
-            f'<div class="sava-panel"><div class="sava-h">Hola, '
-            f"{html.escape(progress.customer.first_name)} 👋</div>"
-            f"Llevas <b>{progress.valid_stamps} de {progress.stamps_required}</b> sellos. "
-            f"{'Te falta' if n == 1 else 'Te faltan'} <b>{n}</b> para tu premio.</div>",
-            unsafe_allow_html=True,
-        )
+        side.markdown(blocks.reward_banner_html(reward), unsafe_allow_html=True)
+    side.markdown(
+        blocks.progress_panel_html(
+            progress.customer.first_name,
+            progress.valid_stamps,
+            progress.stamps_required,
+            progress.remaining,
+            reward_ready=progress.reward_available,
+        ),
+        unsafe_allow_html=True,
+    )
     notes = []
     if progress.rule.rule_type == "purchase" and progress.rule.min_purchase_cop:
         notes.append(
@@ -64,15 +71,16 @@ def render_progress(progress: Progress, business: Business) -> None:
     if progress.next_expiry is not None:
         notes.append(f"Tu sello más antiguo vence el {format_bogota(progress.next_expiry)}")
     notes.append(RECEIPT_DISCLAIMER)
-    st.markdown(
+    side.markdown(
         "".join(f'<p class="sava-note">{html.escape(n)}</p>' for n in notes),
         unsafe_allow_html=True,
     )
+    return side
 
 
 def contact_links(business: Business) -> None:
     if business.whatsapp:
-        st.link_button(
+        st.container(key="narrow_contact").link_button(
             "Escríbenos por WhatsApp",
             f"https://wa.me/{business.whatsapp.lstrip('+')}",
             width="stretch",
@@ -93,23 +101,15 @@ def phone_lookup(
     state_key = f"phone_active_{key}"
     phone = st.session_state.get(state_key)
     if not phone:
-        st.markdown(blocks.steps_html(CUSTOMER_STEPS), unsafe_allow_html=True)
-        with st.form(f"phone_form_{key}"):
-            typed = st.text_input(
-                "Tu celular",
-                placeholder="300 123 4567",
-                key=f"phone_{key}",
-                max_chars=20,
-                help="El mismo número con el que te registraron.",
-            )
-            go = st.form_submit_button("Ver mi tarjeta", type="primary", width="stretch")
-        if not go:
-            return
-        try:
-            normalize_phone(typed)
-        except InvalidPhoneError as exc:
-            st.warning(str(exc))
-            return
+        with st.container(key=f"narrow_lookup_{key}"):
+            go, typed = _phone_form(key)
+            if not go:
+                return
+            try:
+                normalize_phone(typed)
+            except InvalidPhoneError as exc:
+                st.warning(str(exc))
+                return
         st.session_state[state_key] = typed
         st.rerun()
         return
@@ -118,16 +118,31 @@ def phone_lookup(
         progress = ctx.service.get_progress(phone)
     except LookupError as exc:
         _reraise_unless_not_found(exc)
-        _register_or_explain(ctx, business, key, state_key, phone, allow_register)
+        with st.container(key=f"narrow_register_{key}"):
+            _register_or_explain(ctx, business, key, state_key, phone, allow_register)
         return
     except ValueError as exc:
         st.session_state.pop(state_key, None)
         st.warning(str(exc))
         return
-    render_progress(progress, business)
-    if st.button("Consultar otro número", key=f"other_{key}", width="stretch"):
+    side = render_progress(progress, business)
+    if side.button("Consultar otro número", key=f"other_{key}", width="stretch"):
         st.session_state.pop(state_key, None)
         st.rerun()
+
+
+def _phone_form(key: str) -> tuple[bool, str]:
+    st.markdown(blocks.steps_html(CUSTOMER_STEPS), unsafe_allow_html=True)
+    with st.form(f"phone_form_{key}"):
+        typed = st.text_input(
+            "Tu celular",
+            placeholder="300 123 4567",
+            key=f"phone_{key}",
+            max_chars=20,
+            help="El mismo número con el que te registraron.",
+        )
+        go = st.form_submit_button("Ver mi tarjeta", type="primary", width="stretch")
+    return go, typed
 
 
 def _register_or_explain(

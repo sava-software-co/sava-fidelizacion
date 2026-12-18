@@ -47,6 +47,8 @@ def test_public_pages_render(page, secrets) -> None:
     at = run(page, secrets)
     assert not at.exception
     assert any("Hecho por SAVA Software" in m.value for m in at.markdown)
+    assert any('class="sava-topbar"' in m.value for m in at.markdown)
+    assert any('class="sava-page-customer"' in m.value for m in at.markdown)
 
 
 def test_customer_sees_progress_and_invalid_phone_warns(secrets) -> None:
@@ -58,6 +60,8 @@ def test_customer_sees_progress_and_invalid_phone_warns(secrets) -> None:
     at.button[0].click().run()
     assert not at.exception
     assert any("Tienes tu premio" in m.value for m in at.markdown)
+    assert any("Reclama tu premio" in m.value for m in at.markdown)
+    assert any('class="sava-seal"' in m.value for m in at.markdown)
     assert any('class="sava-stamp"' in m.value for m in at.markdown)
 
 
@@ -159,6 +163,7 @@ def test_counter_redeem_requires_reward_and_pin(secrets) -> None:
 def test_admin_has_six_tabs_checklist_and_qr(secrets) -> None:
     at = _login("pages/3_Admin.py", "2222", secrets)
     assert len(at.tabs) == 6
+    assert any('class="sava-page-admin"' in m.value for m in at.markdown)
     assert any('class="sava-checklist"' in m.value for m in at.markdown)
     base = next(t for t in at.text_input if t.label == "Dirección de tu app")
     base.set_value("https://mi-negocio.streamlit.app").run()

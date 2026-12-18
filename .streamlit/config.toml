@@ -1,9 +1,14 @@
 [theme]
-base = "dark"
+base = "light"
 primaryColor = "#2563EB"
-backgroundColor = "#050B18"
-secondaryBackgroundColor = "#0F1A2E"
-textColor = "#F8FAFC"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F4F7FB"
+textColor = "#0B1B3A"
+linkColor = "#1D4ED8"
+borderColor = "#E2E8F0"
+baseRadius = "12px"
+font = "Inter, 'Segoe UI', system-ui, -apple-system, Roboto, 'Helvetica Neue', Arial, sans-serif"
+headingFont = "Poppins, Inter, 'Segoe UI', system-ui, -apple-system, Roboto, Arial, sans-serif"
 
 [server]
 enableXsrfProtection = true

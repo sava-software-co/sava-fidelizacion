@@ -285,9 +285,11 @@ with tab_rep:
         freq = st.radio("Agrupar por", ["Día", "Semana"], horizontal=True)
         series = reports.stamps_per_period(stamps_df, "D" if freq == "Día" else "W")
         fig = px.bar(series, x="period", y="stamps", labels={"period": "", "stamps": "Sellos"})
-        fig.update_traces(marker_color=business.primary_color if business else theme.ACCENT)
+        fig.update_traces(
+            marker_color=theme.accent_for(business.primary_color if business else theme.ACCENT)
+        )
         fig.update_layout(
-            template="plotly_dark",
+            template=theme.PLOTLY_TEMPLATE,
             paper_bgcolor="rgba(0,0,0,0)",
             plot_bgcolor="rgba(0,0,0,0)",
             margin={"l": 0, "r": 0, "t": 10, "b": 0},

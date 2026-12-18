@@ -21,8 +21,9 @@ sava_loyalty/   lógica pura (sin Streamlit): models, rules, codes, services, re
                 card, html_blocks, colors, qr
 ui/             pegamento de Streamlit (contexto, PIN, componentes, marca SAVA)
 pages/, app.py  solo interfaz
-theme.py        sistema visual SAVA (azul marino, vidrio, animaciones CSS); el color del
-                negocio solo tiñe la tarjeta y los botones principales
+theme.py        sistema visual SAVA claro (fondo blanco, títulos azul marino, animaciones
+                CSS, vista de escritorio y de celular); el color del negocio tiñe la
+                tarjeta y los botones principales, siempre legible (colors.readable_accent)
 tests/          pytest (cobertura de sava_loyalty/ ≥ 90 %)
 ```
 

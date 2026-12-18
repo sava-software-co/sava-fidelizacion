@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.0 (2026-12-18)
+Tema claro con la identidad de SAVA y dos vistas: escritorio (completa) y celular (compacta).
+- **Fondo blanco** (adiós al modo oscuro): superficies gris muy claro, títulos azul marino, azul SAVA, etiqueta verde, sombras suaves y tarjetas redondeadas. Todo el texto y los botones cumplen contraste WCAG AA. Las animaciones siguen siendo solo CSS y se desactivan con `prefers-reduced-motion`.
+- **Escritorio**: página ancha con ancho máximo según la sección (cliente 1080 px, mostrador 880 px, admin 1240 px). En Cliente y NFC la tarjeta queda a la izquierda y a la derecha el progreso (sellos, faltan, meta), el próximo paso y el premio. Inicio muestra la acción principal al lado de "Cómo funciona". Admin muestra los indicadores en rejilla y la lista de pasos en dos columnas; los formularios conservan un ancho cómodo.
+- **Celular**: una sola columna compacta, botones y campos de al menos 48 px, la acción principal primero y más grande.
+- **Marca SAVA en todas partes**: barra superior con el logo de SAVA a color, "Programa de fidelización por SAVA Software" y etiqueta verde; pie con logo, lema, WhatsApp e Instagram; cada tarjeta lleva el sello "SAVA". Nuevos logos para fondo claro: `assets/sava-logo-color.png` y `assets/sava-colibri-azul.png` (`scripts/make_brand_assets.py --from-assets`).
+- **Tarjeta nueva**: tarjeta blanca con franja del color del negocio, número en cada casilla vacía y sello SAVA.
+- **Color del negocio siempre legible**: si el color elegido es muy claro (por ejemplo blanco o amarillo) los botones, pestañas y sellos usan el azul SAVA; si es medio, se oscurece un poco conservando el tono. Nuevas funciones puras con pruebas en `sava_loyalty.colors`: `contrast_ratio`, `mix` y `readable_accent`.
+- Reportes con gráfico claro (`plotly_white`).
+
 ## 0.3.2 (2026-12-18)
 - Corrige: un número no registrado mostraba un error en Cliente y NFC en vez del registro. Tras una actualización, Streamlit conservaba el servicio creado con el código anterior; ahora el servicio se recrea cuando cambia el código y el caso "cliente no encontrado" se reconoce aunque venga de una copia anterior del módulo.
 - Los errores ya no muestran detalles técnicos al cliente (los detalles quedan en los registros de Streamlit Cloud).

@@ -15,9 +15,11 @@ LEMA = "SAVA lleva la tecnología a tu negocio para hacerlo crecer"
 WHATSAPP_URL = "https://wa.me/573222074527"  # [DECISIÓN PENDIENTE DEL AUTOR: confirmar número]
 INSTAGRAM_URL = "https://www.instagram.com/savasoftware/"  # [DECISIÓN PENDIENTE DEL AUTOR]
 
-COLIBRI = ASSETS / "sava-colibri.png"
-WORDMARK = ASSETS / "sava-logo-blanco.png"
+# Light theme: colour artwork on white pages (the white cutouts stay for dark surfaces).
+COLIBRI = ASSETS / "sava-colibri-azul.png"
+WORDMARK = ASSETS / "sava-logo-color.png"
 ICON = ASSETS / "sava-icon.png"
+PROGRAM = "Programa de fidelización"
 
 
 def data_uri(path: str | Path) -> str | None:
@@ -32,14 +34,27 @@ def data_uri(path: str | Path) -> str | None:
     return f"data:{mime};base64,{base64.b64encode(file.read_bytes()).decode()}"
 
 
+def topbar_html(label: str = "Fidelización") -> str:
+    """SAVA seal on top of every page: colour wordmark, program name and the green chip."""
+    mark = data_uri(WORDMARK)
+    img = f'<img src="{mark}" alt="SAVA Software">' if mark else "<b>SAVA</b>"
+    return (
+        '<div class="sava-topbar">'
+        f'<div class="sava-topbar-brand">{img}'
+        f'<span class="sava-topbar-name">{PROGRAM}<small>por SAVA Software</small></span></div>'
+        f'<span class="sava-etiqueta">{html.escape(label)}</span>'
+        "</div>"
+    )
+
+
 def footer_html() -> str:
     """Footer: SAVA wordmark, lema and WhatsApp / Instagram buttons (single line, no blank lines)."""
     mark = data_uri(WORDMARK)
     img = f'<img class="sava-wordmark" src="{mark}" alt="SAVA Software">' if mark else ""
     return (
         '<div class="sava-footer">'
-        f"{img}"
-        '<div class="sava-footer-by">Hecho por SAVA Software</div>'
+        f'<div class="sava-footer-mark">{img}'
+        '<div class="sava-footer-by">Hecho por SAVA Software</div></div>'
         f'<div class="sava-footer-lema">{html.escape(LEMA)}</div>'
         '<div class="sava-footer-links">'
         f'<a class="sava-btn wa" href="{WHATSAPP_URL}" target="_blank" rel="noopener noreferrer">'

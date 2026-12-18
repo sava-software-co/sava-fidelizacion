@@ -114,3 +114,67 @@ def test_card_new_features() -> None:
     assert "--sz:32px" in stamp_card_html(0, 30, "#8B5CF6", "x")
     assert "#2563EB" in stamp_card_html(0, 5, "not-a-color", "x")
     assert "Tarjeta de fidelización" in stamp_card_html(0, 5, "#2563EB", "x")
+
+
+# ------------------------------------------------------------------ light theme (0.4.0)
+def test_contrast_ratio_and_mix() -> None:
+    from sava_loyalty.colors import contrast_ratio, mix
+
+    assert contrast_ratio("#000000", "#FFFFFF") == pytest.approx(21.0)
+    assert contrast_ratio("#FFFFFF", "#000000") == pytest.approx(21.0)
+    assert contrast_ratio("#2563EB", "#2563EB") == pytest.approx(1.0)
+    assert mix("#000000", "#FFFFFF", 0.5) == "#808080"
+    assert mix("#2563EB", "#000000", 0) == "#2563EB"
+    assert mix("#2563EB", "#000000", 2) == "#000000"  # weight is clamped
+    assert mix("#2563EB", "#000000", -1) == "#2563EB"
+
+
+@pytest.mark.parametrize(
+    "color", ["#2563EB", "#8B5CF6", "#F97316", "#10B981", "#EF4444", "#22C55E", "#000000"]
+)
+def test_readable_accent_always_reaches_aa_on_white(color) -> None:
+    from sava_loyalty.colors import contrast_ratio, readable_accent
+
+    accent = readable_accent(color)
+    assert contrast_ratio(accent, "#FFFFFF") >= 4.5
+    assert ink_for(accent) == "#FFFFFF"
+
+
+def test_readable_accent_keeps_good_colors_and_falls_back_on_light_ones() -> None:
+    from sava_loyalty.colors import readable_accent
+
+    assert readable_accent("#2563eb") == "#2563EB"  # already fine: unchanged
+    assert readable_accent("#8B5CF6") not in ("#8B5CF6", "#2563EB")  # deepened, same hue
+    assert readable_accent("#FFFFFF") == "#2563EB"  # white business color -> SAVA blue
+    assert readable_accent("#FBBF24") == "#2563EB"  # yellow -> SAVA blue
+    assert readable_accent("not a color") == "#2563EB"
+    assert readable_accent("#FFFFFF", fallback="#0B1B3A") == "#0B1B3A"
+    assert readable_accent("#8B5CF6", max_darken=0) == "#2563EB"  # no room to deepen
+
+
+def test_card_has_band_seal_and_readable_accent() -> None:
+    html = stamp_card_html(1, 4, "#FFFFFF", "Café", title="Café Uno", holder="Ana")
+    assert 'class="sava-card-band"' in html and 'class="sava-seal"' in html
+    assert "SAVA Software" in html
+    assert "--accent:#2563EB" in html and "#FFFFFF;" not in html.split("--accent-ink")[0]
+    assert ">2</div>" in html  # empty stamps show their number
+    assert html.count("✓") == 1
+
+
+def test_seal_html_is_static() -> None:
+    from sava_loyalty.card import seal_html
+
+    assert seal_html().count("SAVA") >= 2 and "✓" not in seal_html()
+
+
+def test_progress_panel_html() -> None:
+    html = b.progress_panel_html(XSS, 3, 5, 2, reward_ready=False)
+    _no_raw(html)
+    assert "<b>3</b>" in html and "<b>2</b>" in html and "<b>5</b>" in html
+    assert "Te faltan 2 sellos" in html
+    one = b.progress_panel_html("Ana", 4, 5, 1, reward_ready=False)
+    assert "Te falta 1 sello" in one
+    ready = b.progress_panel_html("Ana", 5, 5, 0, reward_ready=True)
+    assert "Reclama tu premio" in ready and "<b>0</b>" in ready
+    clamped = b.progress_panel_html("Ana", -1, 0, -3, reward_ready=False)
+    assert "<b>1</b><span>Meta" in clamped and "<b>0</b><span>Sellos" in clamped

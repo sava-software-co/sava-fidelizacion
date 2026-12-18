@@ -95,15 +95,21 @@ def page_setup(
     st.set_page_config(
         page_title=f"{business.name} · {title}" if business else f"SAVA · {title}",
         page_icon=str(brand.ICON) if brand.ICON.is_file() else "🎟️",
-        layout="centered",
+        layout="wide",  # theme.py caps the width per page kind and stacks columns on phones
         initial_sidebar_state="collapsed",
     )
+    kind = {ADMIN: theme.PAGE_ADMIN, STAFF: theme.PAGE_STAFF}.get(audience, theme.PAGE_CUSTOMER)
     st.markdown(
-        theme.css(business.primary_color if business else theme.ACCENT, hide_sidebar=True),
+        theme.css(business.primary_color if business else theme.ACCENT, hide_sidebar=True)
+        + theme.page_marker(kind),
         unsafe_allow_html=True,
     )
-    if audience == ADMIN:
-        st.markdown('<div class="sava-wide"></div>', unsafe_allow_html=True)
+    st.markdown(
+        brand.topbar_html(
+            {ADMIN: "Administración", STAFF: "Mostrador"}.get(audience, "Fidelización")
+        ),
+        unsafe_allow_html=True,
+    )
     ctx = load_context()
     business = ctx.service.get_business()
     if audience == CUSTOMER:

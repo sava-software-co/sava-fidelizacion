@@ -122,3 +122,28 @@ def qr_html(svg: str, url: str) -> str:
     if not svg.lstrip().startswith("<svg"):
         raise ValueError("Se esperaba un SVG.")
     return f'<div class="sava-qr">{svg}</div><div class="sava-link">{escape(url)}</div>'
+
+
+def progress_panel_html(
+    first_name: str, valid: int, required: int, remaining: int, *, reward_ready: bool
+) -> str:
+    """Greeting, three mini counters (sellos / faltan / meta) and the one next step."""
+    required = max(required, 1)
+    valid = max(0, valid)
+    remaining = 0 if reward_ready else max(0, remaining)
+    if reward_ready:
+        icon, step, hint = "🎁", "Reclama tu premio", "Muestra esta pantalla en el mostrador."
+    else:
+        word = "sello" if remaining == 1 else "sellos"
+        icon, step = "📍", f"Te {'falta' if remaining == 1 else 'faltan'} {remaining} {word}"
+        hint = "En tu próxima visita da tu celular en el mostrador y suma otro sello."
+    stats = ((valid, "Sellos"), (remaining, "Faltan"), (required, "Meta"))
+    mini = "".join(f"<div><b>{value}</b><span>{label}</span></div>" for value, label in stats)
+    return (
+        '<div class="sava-panel">'
+        f'<div class="sava-h">Hola, {escape(first_name)} 👋</div>'
+        f'<div class="sava-mini">{mini}</div>'
+        f'<div class="sava-next-step"><i aria-hidden="true">{icon}</i>'
+        f"<div><b>{escape(step)}</b>{escape(hint)}</div></div>"
+        "</div>"
+    )
