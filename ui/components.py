@@ -119,7 +119,8 @@ def code_entry(ctx: Context, progress: Progress) -> None:
         st.error("Demasiados intentos. Espera unos minutos y vuelve a intentarlo.")
         return
     clean = "".join(ch for ch in code if ch.isdigit())
-    result = ctx.service.register_stamp(phone, clean, staff_label="Cliente")
+    with st.spinner("Guardando…"):
+        result = ctx.service.register_stamp(phone, clean, staff_label="Cliente")
     if result.ok:
         for k in limit_keys:
             ctx.limiter.reset(k)
@@ -167,9 +168,10 @@ def code_generator(ctx: Context, business: Business, staff_label: str, *, key: s
         )
     if st.button("Generar código", type="primary", width="stretch", key=f"gen_{key}"):
         try:
-            plain, auth = ctx.service.generate_auth_code(
-                staff_label, int(amount) if amount is not None else None
-            )
+            with st.spinner("Guardando…"):
+                plain, auth = ctx.service.generate_auth_code(
+                    staff_label, int(amount) if amount is not None else None
+                )
         except ValueError as exc:
             st.session_state.pop(state, None)
             st.error(str(exc))
@@ -181,26 +183,27 @@ def code_generator(ctx: Context, business: Business, staff_label: str, *, key: s
                 "amount": auth.amount_cop,
             }
 
-    @st.fragment(run_every="1s")
-    def _countdown() -> None:
-        shown = st.session_state.get(state)
-        if not shown:
-            return
+    # No timer re-runs here: the bar drains by itself in the browser, so the page stays still
+    # and every tap answers at once. The service still rejects a code once it has expired.
+    shown = st.session_state.get(state)
+    if shown:
         left = int((shown["expires_at"] - ctx.clock()).total_seconds())
         if left <= 0:
             st.session_state.pop(state, None)
             st.warning("El código venció. Genera uno nuevo.")
-            return
-        st.markdown(blocks.code_html(shown["plain"], left, shown["total"]), unsafe_allow_html=True)
-        if shown.get("amount") is not None:
-            st.caption(f"Compra registrada en este código: {format_cop(int(shown['amount']))}")
-
-    _countdown()
+        else:
+            hour = format_bogota(shown["expires_at"]).split(" ", 1)[1]
+            st.markdown(
+                blocks.code_html(shown["plain"], left, shown["total"], hour),
+                unsafe_allow_html=True,
+            )
+            if shown.get("amount") is not None:
+                st.caption(f"Compra registrada en este código: {format_cop(int(shown['amount']))}")
 
 
 def _bird_icon() -> str:
     """The blue SAVA hummingbird (falls back to a ticket emoji if the asset is missing)."""
-    uri = brand.data_uri(brand.COLIBRI_AZUL)
+    uri = brand.image_src(brand.COLIBRI_AZUL)
     return f'<img src="{uri}" alt="SAVA">' if uri else "🎟️"
 
 
@@ -326,7 +329,8 @@ def _register_or_explain(
             accepted = consent_block(business)
             go = st.form_submit_button("Crear mi tarjeta", type="primary", width="stretch")
         if go:
-            result = ctx.service.register_customer(name, phone, accepted)
+            with st.spinner("Guardando…"):
+                result = ctx.service.register_customer(name, phone, accepted)
             if result.ok:
                 st.rerun()
             st.error(result.message)

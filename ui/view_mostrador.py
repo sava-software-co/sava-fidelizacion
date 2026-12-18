@@ -46,7 +46,8 @@ def render(ctx, business) -> None:
                 )
                 save = st.form_submit_button("Guardar cliente", type="primary", width="stretch")
             if save:
-                res = ctx.service.register_customer(name, new_phone, consent)
+                with st.spinner("Guardando…"):
+                    res = ctx.service.register_customer(name, new_phone, consent)
                 if res.ok:
                     st.success(
                         f"Cliente {res.customer.first_name} registrado. Genérale su código en Código."
@@ -69,7 +70,8 @@ def render(ctx, business) -> None:
                 if ctx.pins.is_blocked("staff", session_id()):
                     st.error("Demasiados intentos. Espera unos minutos.")
                 else:
-                    res = ctx.service.redeem_reward(r_phone, r_pin, staff_label)
+                    with st.spinner("Guardando…"):
+                        res = ctx.service.redeem_reward(r_phone, r_pin, staff_label)
                     if res.reason and res.reason.value == "PIN_INVALIDO":
                         ctx.pins.record_failure("staff", session_id())
                     if res.ok:

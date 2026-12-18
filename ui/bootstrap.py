@@ -363,7 +363,7 @@ def render_brand(
 ) -> None:
     """Hero for customers; one-line header for staff. Without logo: the SAVA hummingbird."""
     name = business.name if business else "SAVA Fidelización"
-    logo = brand.data_uri(business.logo_path) if business and business.logo_path else None
+    logo = brand.image_src(business.logo_path) if business and business.logo_path else None
     if compact:
         avatar = (
             f'<div class="sava-avatar"><img src="{html.escape(logo)}" alt="" '

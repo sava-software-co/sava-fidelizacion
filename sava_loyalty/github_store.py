@@ -32,6 +32,7 @@ from .tenants import StoreConflictError
 API = "https://api.github.com"
 _REPO_RE = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
 MAX_RETRIES = 5
+NOT_MODIFIED = object()  # sentinel: GitHub answered 304, the file did not change
 
 
 class GitHubError(RuntimeError):
@@ -70,18 +71,37 @@ class HttpGitHubClient:
         self._token = token
         self._loc = location
         self._timeout = timeout
+        # Last file seen + its ETag: an unchanged file then costs a tiny 304 answer
+        # instead of downloading the whole workbook again (and 304s don't spend rate limit).
+        self._etag: str | None = None
+        self._last: tuple[bytes, str] | None = None
 
-    def _request(self, method: str, url: str, body: dict[str, Any] | None = None) -> Any:
+    def _request(
+        self,
+        method: str,
+        url: str,
+        body: dict[str, Any] | None = None,
+        *,
+        etag: str | None = None,
+        meta: dict[str, str] | None = None,
+    ) -> Any:
         data = json.dumps(body).encode() if body is not None else None
         req = urllib.request.Request(url, data=data, method=method)  # noqa: S310 - fixed https host
         req.add_header("Authorization", f"Bearer {self._token}")
         req.add_header("Accept", "application/vnd.github+json")
         req.add_header("X-GitHub-Api-Version", "2022-11-28")
         req.add_header("User-Agent", "sava-fidelizacion")
+        if etag:
+            req.add_header("If-None-Match", etag)
         try:
             with urllib.request.urlopen(req, timeout=self._timeout) as resp:  # noqa: S310
+                if meta is not None:
+                    headers = getattr(resp, "headers", None)
+                    meta["etag"] = (headers.get("ETag") if headers else None) or ""
                 return json.loads(resp.read() or b"{}")
         except urllib.error.HTTPError as exc:
+            if exc.code == 304 and etag:
+                return NOT_MODIFIED
             if exc.code in (409, 422) and method == "PUT":
                 raise ConflictError("El archivo cambió mientras se guardaba.") from exc
             if exc.code == 404:
@@ -99,16 +119,27 @@ class HttpGitHubClient:
         return f"{API}/repos/{self._loc.repo}/contents/{self._loc.path}"
 
     def get_file(self) -> tuple[bytes, str] | None:
-        meta = self._request("GET", f"{self._contents_url()}?ref={self._loc.branch}")
+        headers: dict[str, str] = {}
+        etag = self._etag if self._last else None
+        meta = self._request(
+            "GET", f"{self._contents_url()}?ref={self._loc.branch}", etag=etag, meta=headers
+        )
+        if meta is NOT_MODIFIED and self._last:
+            return self._last
         if meta is None:
+            self._etag, self._last = None, None
             return None
         sha = meta["sha"]
         if meta.get("content"):
-            return base64.b64decode(meta["content"]), sha
-        blob = self._request("GET", f"{API}/repos/{self._loc.repo}/git/blobs/{sha}")
-        if blob is None:
-            raise GitHubError("No se pudo leer el archivo de datos.")
-        return base64.b64decode(blob["content"]), sha
+            content = base64.b64decode(meta["content"])
+        else:
+            blob = self._request("GET", f"{API}/repos/{self._loc.repo}/git/blobs/{sha}")
+            if blob is None:
+                raise GitHubError("No se pudo leer el archivo de datos.")
+            content = base64.b64decode(blob["content"])
+        self._etag = headers.get("etag") or None
+        self._last = (content, sha)
+        return self._last
 
     def put_file(self, content: bytes, sha: str | None, message: str) -> str:
         body: dict[str, Any] = {
@@ -131,11 +162,12 @@ class HttpGitHubClient:
 class GitHubRepository(_WholeFileRepository):
     """Repository backed by one .xlsx file in a private GitHub repo."""
 
-    def __init__(self, client: GitHubClient, *, read_cache_seconds: float = 3.0) -> None:
+    def __init__(self, client: GitHubClient, *, read_cache_seconds: float = 15.0) -> None:
         self._client = client
         self._lock = threading.RLock()
         self._cache_ttl = read_cache_seconds
         self._cache: tuple[float, dict[str, list[Row]]] | None = None
+        self._parsed: tuple[str, Data] | None = None  # workbook parsed once per file sha
         with self._lock:
             if self._client.get_file() is None:
                 self._client.put_file(
@@ -147,7 +179,9 @@ class GitHubRepository(_WholeFileRepository):
         if got is None:
             raise GitHubError("El archivo de datos desapareció del repositorio.")
         content, sha = got
-        data = workbook_to_data(io.BytesIO(content))
+        if self._parsed is None or self._parsed[0] != sha:
+            self._parsed = (sha, workbook_to_data(io.BytesIO(content)))
+        data = _copy(self._parsed[1])  # callers may change it; the parsed copy stays clean
         self._cache = (time.monotonic(), data)
         return data, sha
 
@@ -179,3 +213,7 @@ class GitHubRepository(_WholeFileRepository):
 
     def is_private(self) -> bool:
         return self._client.is_private()
+
+
+def _copy(data: Data) -> Data:
+    return {table: [dict(r) for r in rows] for table, rows in data.items()}

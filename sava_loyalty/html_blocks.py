@@ -78,18 +78,27 @@ def format_code(code: str) -> str:
     return " ".join(code[i : i + 3] for i in range(0, len(code), 3))
 
 
-def code_html(code: str, seconds_left: int, total_seconds: int) -> str:
-    """The one-time code, large, with a countdown bar that turns warm in the last minute."""
+def code_html(code: str, seconds_left: int, total_seconds: int, expires_label: str = "") -> str:
+    """The one-time code, large, with a bar that empties by itself (CSS, no page refresh).
+
+    The bar starts at the share of time left and drains in ``seconds_left`` seconds, so the
+    page does not have to re-run every second. ``expires_label`` is the local clock time.
+    """
     total = max(total_seconds, 1)
     seconds_left = max(0, min(seconds_left, total))
     pct = round(seconds_left * 100 / total)
     low = " low" if seconds_left <= 60 else ""
+    text = (
+        f"Vence a las {escape(expires_label)}"
+        if expires_label
+        else f"Vence en {seconds_left // 60}:{seconds_left % 60:02d}"
+    )
     return (
         '<div class="sava-code-wrap">'
         '<div class="sava-code-label">Código de un solo uso</div>'
         f'<div class="sava-code">{escape(format_code(code))}</div>'
-        f'<div class="sava-ttl{low}"><span style="--pct:{pct}%"></span></div>'
-        f'<div class="sava-ttl-text">Vence en {seconds_left // 60}:{seconds_left % 60:02d}</div>'
+        f'<div class="sava-ttl{low}"><span style="--pct:{pct}%;--left:{seconds_left}s"></span></div>'
+        f'<div class="sava-ttl-text">{text}</div>'
         "</div>"
     )
 

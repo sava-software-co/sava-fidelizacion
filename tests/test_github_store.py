@@ -244,3 +244,66 @@ def test_invalidate_drops_the_read_cache() -> None:
     assert repo.list_customers() == []  # still cached
     repo.invalidate()
     assert [c.id for c in repo.list_customers()] == ["c1"]
+
+
+class EtagResp(Resp):
+    def __init__(self, payload, etag: str) -> None:
+        super().__init__(payload)
+        self.headers = {"ETag": etag}
+
+
+def test_unchanged_file_costs_a_304_not_a_download(http) -> None:
+    client, queue, calls = http
+    body = {"sha": "s1", "content": base64.b64encode(b"hello").decode()}
+    import sava_loyalty.github_store as gs
+
+    real = gs.urllib.request.urlopen
+    sent: list[str | None] = []
+
+    def with_etag(req, timeout):
+        sent.append(req.get_header("If-none-match"))
+        if len(sent) == 1:
+            return EtagResp(body, '"v1"')
+        if len(sent) == 2:
+            raise urllib.error.HTTPError("u", 304, "m", {}, io.BytesIO(b""))  # type: ignore[arg-type]
+        return EtagResp({"sha": "s2", "content": base64.b64encode(b"new").decode()}, '"v2"')
+
+    gs.urllib.request.urlopen = with_etag
+    try:
+        assert client.get_file() == (b"hello", "s1")
+        assert client.get_file() == (b"hello", "s1")  # 304: same bytes, nothing downloaded
+        assert client.get_file() == (b"new", "s2")
+    finally:
+        gs.urllib.request.urlopen = real
+    assert sent == [None, '"v1"', '"v1"']
+    assert not calls
+
+
+def test_304_without_a_cached_file_is_an_error(http) -> None:
+    client, queue, _ = http
+    queue.append(http_error(304))
+    with pytest.raises(GitHubError):
+        client.get_file()
+
+
+def test_workbook_is_parsed_once_per_version(monkeypatch) -> None:
+    client = FakeClient()
+    repo = GitHubRepository(client, read_cache_seconds=0)
+    parses: list[int] = []
+    real = github_store.workbook_to_data
+
+    def counting(buf):
+        parses.append(1)
+        return real(buf)
+
+    monkeypatch.setattr(github_store, "workbook_to_data", counting)
+    repo.add_customer(customer())
+    before = len(parses)
+    for _ in range(5):
+        repo.list_customers()
+    assert len(parses) == before + 1  # the new version once, then reused
+    # a failed save must not leave half-made changes in the shared parsed copy
+    client.inject_conflicts = 99
+    with pytest.raises(ConflictError):
+        repo.add_customer(customer())
+    assert len(repo.list_customers()) == 1
