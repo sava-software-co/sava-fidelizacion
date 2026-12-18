@@ -138,11 +138,11 @@ def test_deep_links_open_the_right_business(env) -> None:
     assert "PIN incorrecto" in _texts(at)
 
 
-def test_negocios_page_shows_three_links_per_business(env) -> None:
+def test_negocios_page_shows_one_link_per_business(env) -> None:
     at = _submit(run("pages/6_Negocios.py", env), "2222")
     address = next(t for t in at.text_input if t.label == "Dirección de la app")
     address.set_value("https://sava-fidelizacion.streamlit.app").run()
     assert not at.exception
     codes = [c.value for c in at.code]
-    for path in ("/?n=tienda-dos", "/Mostrador?n=tienda-dos", "/Admin?n=tienda-dos"):
-        assert f"https://sava-fidelizacion.streamlit.app{path}" in codes
+    assert "https://sava-fidelizacion.streamlit.app/?n=tienda-dos" in codes
+    assert not any("/Mostrador" in c or "/Admin" in c or "/NFC" in c for c in codes)

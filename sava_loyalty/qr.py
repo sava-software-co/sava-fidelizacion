@@ -31,19 +31,13 @@ def page_link(base_url: str, path: str, tenant_slug: str = "") -> str:
     return f"{url}?{urlencode({'n': tenant_slug})}" if tenant_slug else url
 
 
-def business_links(
-    base_url: str, tenant_slug: str = "", *, nfc_enabled: bool = False
-) -> list[tuple[str, str]]:
-    """The three links of one business (customers, counter, admin), e.g. for its NFC tags.
+def business_link(base_url: str, tenant_slug: str = "") -> str:
+    """The one link of a business (QR and NFC tag): customers, counter and admin all start here.
 
-    Customers land on the NFC page when the business has NFC, else on the landing page.
+    The app opens on one screen with a selector at the top; counter and admin ask for their PIN.
+    Older addresses (``/NFC``, ``/Mostrador``, ``/Admin``, ``/Cliente``) still work.
     """
-    customer = NFC_PATH if nfc_enabled else CUSTOMER_PATH
-    return [
-        ("Clientes", page_link(base_url, customer, tenant_slug)),
-        ("Mostrador", page_link(base_url, MOSTRADOR_PATH, tenant_slug)),
-        ("Administración", page_link(base_url, ADMIN_PATH, tenant_slug)),
-    ]
+    return page_link(base_url, CUSTOMER_PATH, tenant_slug)
 
 
 def qr_svg(data: str, *, scale: int = 8, dark: str = "#0B1220") -> str:

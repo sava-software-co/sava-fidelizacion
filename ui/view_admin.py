@@ -12,7 +12,7 @@ from sava_loyalty.card import stamp_card_html
 from sava_loyalty.exports import all_data_zip
 from sava_loyalty.models import Business
 from sava_loyalty.money import format_cop
-from sava_loyalty.qr import CUSTOMER_PATH, NFC_PATH, app_base_url, page_link, qr_svg
+from sava_loyalty.qr import app_base_url, business_link, qr_svg
 from ui.bootstrap import (
     ROOT,
     go_to_view,
@@ -233,8 +233,11 @@ def render(ctx, business) -> None:
                     st.error(str(exc))
 
         # ------------------------------------------------------------------ Enlaces (same tab)
-        section("Enlace y QR para tus clientes")
-        st.caption("Imprime el QR y pégalo en el mostrador, o envía el enlace por WhatsApp.")
+        section("Tu enlace y QR")
+        st.caption(
+            "Un solo enlace para todos: tus clientes, tu mostrador y tú. Grábalo en el chip NFC, "
+            "imprime el QR o envíalo por WhatsApp."
+        )
         base = app_base_url(
             st.text_input(
                 "Dirección de tu app",
@@ -246,26 +249,18 @@ def render(ctx, business) -> None:
         if base is None:
             st.info("Escribe la dirección de tu app (empieza por https://) para generar el QR.")
         else:
-            targets = [("Tarjeta del cliente", CUSTOMER_PATH, "qr-cliente.svg")]
-            if ctx.config.nfc_enabled:
-                targets.append(("Acceso NFC", NFC_PATH, "qr-nfc.svg"))
-            for col, (title, path, filename) in zip(st.columns(len(targets)), targets, strict=True):
-                url = page_link(base, path, "" if ctx.tenant.is_default else ctx.tenant.slug)
-                svg = qr_svg(url)
-                col.markdown(f'<div class="sava-section">{title}</div>', unsafe_allow_html=True)
-                col.markdown(blocks.qr_html(svg, url), unsafe_allow_html=True)
-                col.download_button(
-                    "Descargar QR (SVG)",
-                    svg,
-                    filename,
-                    "image/svg+xml",
-                    key=f"dl_{path}",
-                    width="stretch",
-                )
-            if not ctx.config.nfc_enabled:
-                st.caption(
-                    "El acceso NFC está desactivado (`nfc_enabled = false` en los secretos)."
-                )
+            url = business_link(base, "" if ctx.tenant.is_default else ctx.tenant.slug)
+            svg = qr_svg(url)
+            st.code(url, language=None)
+            st.markdown(blocks.qr_html(svg, url), unsafe_allow_html=True)
+            st.download_button(
+                "Descargar QR (SVG)",
+                svg,
+                "qr-sava-fidelizacion.svg",
+                "image/svg+xml",
+                key="dl_qr",
+                width="stretch",
+            )
 
     # ------------------------------------------------------------------ Clientes
     with tab_clients:

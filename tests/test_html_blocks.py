@@ -156,14 +156,9 @@ def test_card_marks_only_the_new_filled_stamp() -> None:
     assert 'data-new="1"' not in empty
 
 
-def test_business_links_give_customer_counter_and_admin() -> None:
-    from sava_loyalty.qr import business_links
+def test_each_business_has_one_link_for_everybody() -> None:
+    from sava_loyalty.qr import business_link
 
     base = "https://sava-fidelizacion.streamlit.app"
-    assert business_links(base, "cafe-tres", nfc_enabled=True) == [
-        ("Clientes", f"{base}/NFC?n=cafe-tres"),
-        ("Mostrador", f"{base}/Mostrador?n=cafe-tres"),
-        ("Administración", f"{base}/Admin?n=cafe-tres"),
-    ]
-    assert business_links(base)[0] == ("Clientes", f"{base}/")
-    assert business_links(base, "cafe-tres")[0][1] == f"{base}/?n=cafe-tres"
+    assert business_link(base) == f"{base}/"
+    assert business_link(base, "cafe-tres") == f"{base}/?n=cafe-tres"

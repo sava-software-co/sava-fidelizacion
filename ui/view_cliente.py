@@ -2,15 +2,18 @@
 
 from __future__ import annotations
 
-from ui.bootstrap import safe_page_link, two_pane
+import streamlit as st
+
+from sava_loyalty.sanitize import is_http_url
+from ui.bootstrap import two_pane
 from ui.components import phone_lookup, program_panel
 
 
 def render(ctx, business) -> None:
     main, side = two_pane()
     with main:
+        if business.payment_url and is_http_url(business.payment_url):
+            st.link_button("💳 Pagar", business.payment_url, type="primary", width="stretch")
         phone_lookup(ctx, business, key="inicio")
-        if ctx.config.nfc_enabled:
-            safe_page_link("pages/4_NFC.py", "Acceso NFC", "📲")
     with side:
         program_panel(ctx, business)
