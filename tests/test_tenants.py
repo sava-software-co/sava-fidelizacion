@@ -1,0 +1,183 @@
+"""Tenant registry: slugs, hashed PINs, isolation rules and optimistic locking."""
+
+from __future__ import annotations
+
+import pytest
+
+from sava_loyalty.tenants import (
+    DEFAULT_SLUG,
+    LocalBlobStore,
+    MemoryBlobStore,
+    StoreConflictError,
+    Tenant,
+    TenantDirectory,
+    TenantError,
+    check_pin_hash,
+    created_label,
+    dump_registry,
+    generate_pin,
+    hash_pin,
+    is_valid_slug,
+    parse_registry,
+    suggest_slug,
+)
+
+DEFAULT = Tenant(slug=DEFAULT_SLUG, name="SAVA", data_path="data/loyalty.xlsx", is_default=True)
+
+
+@pytest.fixture
+def directory(clock) -> TenantDirectory:
+    return TenantDirectory(
+        MemoryBlobStore(), DEFAULT, clock, data_dir="data", default_pins=("1111", "2222")
+    )
+
+
+def test_slugs() -> None:
+    assert is_valid_slug("barberia-el-paisa")
+    for bad in ("", "a", "-x1", "x1-", "Con-Mayus", "con espacio", "a" * 33, "ñandu", "../x"):
+        assert not is_valid_slug(bad)
+    assert suggest_slug("  Barbería  El Paisa! ") == "barberia-el-paisa"
+
+
+def test_pin_hash_round_trip_and_rejects() -> None:
+    stored = hash_pin("482913", iterations=1000)
+    assert stored.startswith("pbkdf2_sha256$1000$")
+    assert "482913" not in stored
+    assert check_pin_hash("482913", stored)
+    assert not check_pin_hash("482914", stored)
+    assert not check_pin_hash("", stored)
+    assert not check_pin_hash("482913", "")
+    assert not check_pin_hash("482913", "md5$1$x$y")
+    assert not check_pin_hash("482913", "garbage")
+    assert hash_pin("482913") != hash_pin("482913")  # random salt
+    with pytest.raises(TenantError):
+        hash_pin("")
+
+
+def test_generated_pins_are_numeric_and_not_trivial() -> None:
+    for _ in range(200):
+        pin = generate_pin(6)
+        assert len(pin) == 6 and pin.isdigit()
+        assert len(set(pin)) > 1 and pin not in "0123456789" and pin not in "9876543210"
+
+
+def test_create_gives_own_file_and_hashed_pins(directory: TenantDirectory) -> None:
+    made = directory.create("Barbería El Paisa", "el-paisa", nfc_enabled=True)
+    t = made.tenant
+    assert t.data_path == "data/negocios/el-paisa.xlsx"
+    assert t.nfc_enabled and t.active and not t.is_default
+    assert len(made.staff_pin) == 6 and len(made.admin_pin) == 8
+    raw = directory._store.get_file()[0].decode()
+    assert made.staff_pin not in raw and made.admin_pin not in raw
+    assert directory.check_pin("el-paisa", "staff", made.staff_pin)
+    assert directory.check_pin("el-paisa", "admin", made.admin_pin)
+    assert not directory.check_pin("el-paisa", "admin", made.staff_pin)
+    # the main business's PINs never open another business, and vice versa
+    assert not directory.check_pin("el-paisa", "staff", "1111")
+    assert not directory.check_pin(DEFAULT_SLUG, "staff", made.staff_pin)
+    assert directory.check_pin(DEFAULT_SLUG, "staff", "1111")
+    assert directory.check_pin(DEFAULT_SLUG, "admin", "2222")
+    assert [x.slug for x in directory.all()] == [DEFAULT_SLUG, "el-paisa"]
+
+
+def test_create_rejects_bad_input(directory: TenantDirectory) -> None:
+    directory.create("Uno", "uno-1")
+    with pytest.raises(TenantError, match="Ya existe"):
+        directory.create("Otro", "uno-1")
+    with pytest.raises(TenantError, match="reservado"):
+        directory.create("SAVA", DEFAULT_SLUG)
+    with pytest.raises(TenantError, match="enlace"):
+        directory.create("Malo", "Malo Slug")
+    with pytest.raises(TenantError, match="nombre"):
+        directory.create(" ", "vacio")
+
+
+def test_resolve(directory: TenantDirectory) -> None:
+    directory.create("Uno", "uno-1")
+    assert directory.resolve(None).is_default
+    assert directory.resolve("  ").is_default
+    assert directory.resolve(DEFAULT_SLUG).is_default
+    assert directory.resolve("UNO-1").slug == "uno-1"
+    assert directory.resolve("no-existe") is None
+    assert directory.resolve("../../etc") is None
+
+
+def test_reset_pause_and_nfc(directory: TenantDirectory) -> None:
+    made = directory.create("Uno", "uno-1")
+    again = directory.reset_pins("uno-1")
+    assert not directory.check_pin("uno-1", "staff", made.staff_pin) or (
+        made.staff_pin == again.staff_pin
+    )
+    assert directory.check_pin("uno-1", "staff", again.staff_pin)
+    directory.set_active("uno-1", False)
+    assert not directory.get("uno-1").active
+    assert not directory.check_pin("uno-1", "staff", again.staff_pin)  # paused: nobody logs in
+    directory.set_active("uno-1", True)
+    assert directory.set_nfc("uno-1", True).nfc_enabled
+    with pytest.raises(TenantError):
+        directory.reset_pins(DEFAULT_SLUG)
+    with pytest.raises(TenantError):
+        directory.set_active("no-existe", False)
+
+
+def test_conflicting_write_is_retried(clock) -> None:
+    class Flaky(MemoryBlobStore):
+        fails = 1
+
+        def put_file(self, content, sha, message):
+            if self.fails:
+                self.fails -= 1
+                raise StoreConflictError(message)
+            return super().put_file(content, sha, message)
+
+    d = TenantDirectory(Flaky(), DEFAULT, clock, data_dir="data", default_pins=("1", "2"))
+    d.create("Uno", "uno-1")
+    assert d.get("uno-1") is not None
+
+
+def test_concurrent_creators_never_lose_a_business(clock) -> None:
+    store = MemoryBlobStore()
+    a = TenantDirectory(store, DEFAULT, clock, data_dir="data", default_pins=("1", "2"))
+    b = TenantDirectory(store, DEFAULT, clock, data_dir="data", default_pins=("1", "2"))
+    a.create("Uno", "uno-1")
+    b.create("Dos", "dos-2")  # b read fresh data on write: "uno-1" is kept
+    a.invalidate()
+    assert {t.slug for t in a.others()} == {"uno-1", "dos-2"}
+
+
+def test_registry_parsing() -> None:
+    assert parse_registry(None) == []
+    with pytest.raises(TenantError):
+        parse_registry(b"{not json")
+    with pytest.raises(TenantError):
+        parse_registry(b'{"tenants": [{"slug": "../x"}]}')
+    sneaky = dump_registry([Tenant(slug=DEFAULT_SLUG, name="x", data_path="otro.xlsx")])
+    assert parse_registry(sneaky) == []  # the main business can never be redefined in the file
+
+
+def test_without_store_only_default(clock) -> None:
+    d = TenantDirectory(None, DEFAULT, clock, data_dir="", default_pins=("1", "2"))
+    assert not d.supports_many
+    assert d.all() == [d.default]
+    assert d.data_path_for("x-1") == "negocios/x-1.xlsx"
+    with pytest.raises(TenantError):
+        d.create("Uno", "uno-1")
+
+
+def test_local_store(tmp_path, clock) -> None:
+    store = LocalBlobStore(tmp_path / "sub" / "negocios.json")
+    d = TenantDirectory(store, DEFAULT, clock, data_dir=str(tmp_path), default_pins=("1", "2"))
+    made = d.create("Uno", "uno-1")
+    assert made.tenant.data_path == f"{tmp_path}/negocios/uno-1.xlsx"
+    with pytest.raises(StoreConflictError):
+        store.put_file(b"x", "stale", "m")
+    assert created_label(made.tenant) == "01/12/2026"
+    assert created_label(Tenant(slug="ab1", name="x", data_path="y")) == ""
+
+
+def test_registry_cannot_point_a_business_at_another_file(clock) -> None:
+    store = MemoryBlobStore()
+    tampered = Tenant(slug="uno-1", name="Uno", data_path="data/loyalty.xlsx")
+    store.put_file(dump_registry([tampered]), None, "m")
+    d = TenantDirectory(store, DEFAULT, clock, data_dir="data", default_pins=("1", "2"))
+    assert d.get("uno-1").data_path == "data/negocios/uno-1.xlsx"
