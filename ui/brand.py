@@ -11,7 +11,7 @@ from sava_loyalty.sanitize import is_http_url
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / "assets"
 
-LEMA = "SAVA lleva la tecnología a tu negocio para hacerlo crecer"
+LEMA = "SAVA Lleva La Tecnología A Tu Negocio Para Hacerlo Crecer"
 WHATSAPP_URL = "https://wa.me/573222074527"  # same line as sava-web and the other SAVA apps
 INSTAGRAM_URL = "https://www.instagram.com/savasoftware/"
 

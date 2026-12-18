@@ -68,3 +68,7 @@ def test_ui_is_zoomed_out_but_readable():
     assert "zoom: .8;" in css
     assert "html { font-size: 17.5px; }" in css  # 17.5 x .8 = 14px on screen
     assert "font-size: 20px;" in css  # inputs stay >= 16px on screen (no iOS auto-zoom)
+
+
+def test_slogan_capitalizes_every_word():
+    assert all(word[0].isupper() for word in brand.LEMA.split())
