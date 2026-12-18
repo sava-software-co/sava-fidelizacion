@@ -1,8 +1,6 @@
-"""Counter page for staff: generate one-time codes, register stamps, redeem rewards."""
+"""Counter page for staff: stamps confirmed with the staff PIN, and reward redemption."""
 
 from __future__ import annotations
-
-from datetime import timedelta
 
 import streamlit as st
 
@@ -28,41 +26,9 @@ with main:
         key="staff_label",
         placeholder="Tu nombre (queda en el registro)",
     )
-    tab_code, tab_stamp, tab_redeem = st.tabs(["1 · Código", "2 · Sello", "3 · Premio"])
+    tab_stamp, tab_redeem = st.tabs(["1 · Sello", "2 · Premio"])
 
-    # ------------------------------------------------------------------ 1. generate code
-    @st.fragment(run_every="1s")
-    def code_panel() -> None:
-        shown = st.session_state.get("last_code")
-        if not shown:
-            return
-        remaining = shown["expires_at"] - ctx.clock()
-        if remaining <= timedelta(0):
-            st.session_state.pop("last_code")
-            st.warning("El código venció. Genera uno nuevo.")
-            return
-        st.markdown(
-            blocks.code_html(shown["plain"], int(remaining.total_seconds()), shown["total"]),
-            unsafe_allow_html=True,
-        )
-
-    with tab_code:
-        st.markdown(
-            '<div class="sava-panel"><div class="sava-h">Cuando el cliente ya pagó o ya lo atendiste</div>'
-            f"Genera el código y díselo: tiene {business.code_ttl_minutes} minutos para usarlo. "
-            "Sirve una sola vez.</div>",
-            unsafe_allow_html=True,
-        )
-        if st.button("Generar código nuevo", type="primary", width="stretch"):
-            plain, auth = ctx.service.generate_auth_code(staff_label)
-            st.session_state["last_code"] = {
-                "plain": plain,
-                "expires_at": auth.expires_at,
-                "total": business.code_ttl_minutes * 60,
-            }
-        code_panel()
-
-    # ------------------------------------------------------------------ 2. register stamp
+    # ------------------------------------------------------------------ 1. register stamp
     with tab_stamp:
         phone = st.text_input(
             "Celular del cliente",
@@ -72,8 +38,7 @@ with main:
             help="Escríbelo y pulsa Enter: verás quién es antes de sumar el sello.",
         )
         preview = customer_preview(ctx, phone)
-        with st.form("stamp_form", clear_on_submit=False):
-            code = st.text_input("Código de 6 dígitos", max_chars=6, placeholder="123456")
+        with st.form("stamp_form", clear_on_submit=True):
             amount = None
             if rule.rule_type == "purchase":
                 amount = st.number_input(
@@ -83,12 +48,20 @@ with main:
                     step=1000,
                     help=f"Mínimo {format_cop(rule.min_purchase_cop or 0)} para ganar un sello.",
                 )
+            s_pin = st.text_input("Confirma con tu PIN", type="password", key="stamp_pin")
             go = st.form_submit_button("Sumar sello", type="primary", width="stretch")
         if go:
-            result = ctx.service.register_stamp(
-                phone, code, int(amount) if amount is not None else None, staff_label
-            )
-            if result.ok:
+            result = None
+            if ctx.limiter.is_blocked("staff"):
+                st.error("Demasiados intentos. Espera unos minutos.")
+            else:
+                result = ctx.service.stamp_with_pin(
+                    phone, s_pin, int(amount) if amount is not None else None, staff_label
+                )
+                if result.reason and result.reason.value == "PIN_INVALIDO":
+                    ctx.limiter.record_failure("staff")
+            if result is not None and result.ok:
+                ctx.limiter.reset("staff")
                 done = result.progress
                 st.markdown(
                     blocks.result_html(
@@ -102,11 +75,11 @@ with main:
                     st.balloons()
                     st.markdown(
                         blocks.reward_banner_html(
-                            rule.reward_description, "Ya puede canjearlo en la pestaña 3 · Premio."
+                            rule.reward_description, "Ya puede canjearlo en la pestaña 2 · Premio."
                         ),
                         unsafe_allow_html=True,
                     )
-            else:
+            elif result is not None:
                 st.markdown(
                     blocks.result_html("No se pudo sumar", result.message, ok=False),
                     unsafe_allow_html=True,
@@ -128,7 +101,7 @@ with main:
                 else:
                     st.error(res.message)
 
-    # ------------------------------------------------------------------ 3. redeem
+    # ------------------------------------------------------------------ 2. redeem
     with tab_redeem:
         r_phone = st.text_input(
             "Celular del cliente", placeholder="300 123 4567", key="redeem_phone", max_chars=20
@@ -168,11 +141,10 @@ with side, desk_only("mostrador"):
         unsafe_allow_html=True,
     )
     st.markdown(
-        '<div class="sava-panel"><div class="sava-h">Cómo atender en 3 pasos</div>'
-        '<p class="sava-note"><b>1 · Código:</b> genéralo cuando el cliente ya pagó y díselo.</p>'
-        '<p class="sava-note"><b>2 · Sello:</b> escribe su celular y el código para sumar el sello.'
-        "</p>"
-        '<p class="sava-note"><b>3 · Premio:</b> cuando complete la tarjeta, entrégalo con tu PIN.'
+        '<div class="sava-panel"><div class="sava-h">Cómo atender en 2 pasos</div>'
+        '<p class="sava-note"><b>1 · Sello:</b> cuando el cliente ya pagó, escribe su celular, '
+        "confirma con tu PIN y suma el sello.</p>"
+        '<p class="sava-note"><b>2 · Premio:</b> cuando complete la tarjeta, entrégalo con tu PIN.'
         "</p></div>",
         unsafe_allow_html=True,
     )

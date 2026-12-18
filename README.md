@@ -9,7 +9,7 @@ Tarjeta de sellos digital (white-label) para barberías, perfumerías y comercio
 | Página | Quién | Para qué |
 |---|---|---|
 | `pages/1_Cliente.py` | Cliente | Escribe su celular y ve su tarjeta animada, sellos que faltan, premio listo, vencimiento. Si es nuevo, se registra con consentimiento. |
-| `pages/2_Mostrador.py` | Personal (PIN) | Genera código con cuenta regresiva, ve al cliente antes de sumar el sello, canjea premios. |
+| `pages/2_Mostrador.py` | Personal (PIN) | Suma el sello con celular + PIN del personal (ve al cliente antes), canjea premios. |
 | `pages/3_Admin.py` | Admin (PIN) | Lista de pasos, marca, regla con vista previa, enlaces y QR imprimible, reportes (Plotly), exportes CSV, datos demo. |
 | `pages/4_NFC.py` | Cliente (opcional) | Destino de la etiqueta NFC: "Ver mis sellos" y botón "Pagar" si hay enlace de pago. Activar con `nfc_enabled = true`. |
 
@@ -52,7 +52,8 @@ Ver `.streamlit/secrets.example.toml`. Obligatorios: `staff_pin`, `admin_pin` (d
 
 ## Reglas de negocio
 
-- **Sello**: lo suma el personal con un código de 6 dígitos de un solo uso (vence a los `code_ttl_minutes`, por defecto 10; se guarda solo un hash HMAC).
+- **Sello**: en el Mostrador lo suma el personal confirmando con su PIN (5 intentos fallidos bloquean unos minutos). El flujo con código de 6 dígitos de un solo uso sigue en el servicio como `register_stamp` (se guarda solo un hash HMAC).
+- **Borrar un cliente** (Ley 1581): Admin → Datos. Borra cliente, sellos y premios en un solo guardado, previa confirmación. No reescribe el historial del repositorio de datos.
 - **Antiabuso** (`min_hours_between_stamps`, por defecto 20 h = un sello por día) y **vencimiento** (`stamp_expiry_days`) son parámetros distintos. Un sello vence cuando su edad llega a `stamp_expiry_days` (el instante exacto ya cuenta como vencido). Un cliente que se corta cada 15 días completa 5 sellos en 60 días; cada 30 días, en 120; cada 45 días ya no con vencimiento de 120.
 - **Compra**: solo suma si el valor es ≥ `min_purchase_cop` ($49.999 no, $50.000 sí). Dinero siempre en `int` COP.
 - **Canje**: consume exactamente `stamps_required` sellos válidos, los más antiguos primero (FIFO).

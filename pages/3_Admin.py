@@ -25,6 +25,7 @@ from ui.bootstrap import (
     section,
     two_pane,
 )
+from ui.borrado import render_customer_deletion
 
 ctx, business = page_setup("Administración", require_business=False, audience=ADMIN)
 require_role(ctx, "admin", "Administración")
@@ -372,6 +373,8 @@ with tab_data:
     d2.download_button(
         "Sellos", stamps_csv(stamps_df, cust_df), "sellos.csv", "text/csv", width="stretch"
     )
+
+    render_customer_deletion(ctx)
 
     if business is not None:
         section("Historial de reglas")
