@@ -13,7 +13,7 @@ from sava_loyalty.models import Business
 from sava_loyalty.money import format_cop
 from sava_loyalty.phone import InvalidPhoneError, normalize_phone
 from sava_loyalty.sanitize import is_http_url
-from sava_loyalty.services import RECEIPT_DISCLAIMER, CustomerNotFoundError, Progress
+from sava_loyalty.services import RECEIPT_DISCLAIMER, Progress
 from ui.bootstrap import Context
 
 CONSENT_TEXT = (
@@ -22,6 +22,13 @@ CONSENT_TEXT = (
     "o pedir la eliminación de mis datos cuando quiera."
 )
 CUSTOMER_STEPS = ("Escribe tu celular", "Mira tus sellos", "Gana tu premio")
+
+
+def _reraise_unless_not_found(exc: LookupError) -> None:
+    """Match CustomerNotFoundError by name, not identity: after a redeploy Streamlit may hold
+    a service built from an older copy of the module, whose class is a different object."""
+    if type(exc).__name__ != "CustomerNotFoundError":
+        raise exc
 
 
 def render_progress(progress: Progress, business: Business) -> None:
@@ -109,7 +116,8 @@ def phone_lookup(
 
     try:
         progress = ctx.service.get_progress(phone)
-    except CustomerNotFoundError:
+    except LookupError as exc:
+        _reraise_unless_not_found(exc)
         _register_or_explain(ctx, business, key, state_key, phone, allow_register)
         return
     except ValueError as exc:
@@ -158,7 +166,8 @@ def customer_preview(ctx: Context, phone: str) -> Progress | None:
         return None
     try:
         progress = ctx.service.get_progress(phone)
-    except CustomerNotFoundError:
+    except LookupError as exc:
+        _reraise_unless_not_found(exc)
         st.info("Ese número no está registrado. Usa **Registrar cliente nuevo** más abajo.")
         return None
     except ValueError as exc:

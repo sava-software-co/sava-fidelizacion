@@ -14,3 +14,4 @@ gatherUsageStats = false
 
 [client]
 toolbarMode = "minimal"
+showErrorDetails = "none"   # never show tracebacks to customers; details stay in the Cloud logs
