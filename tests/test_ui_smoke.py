@@ -274,9 +274,6 @@ def _open_card(secrets: dict, phone: str) -> AppTest:
 def _type_code(at: AppTest, code: str) -> AppTest:
     box = next(t for t in at.text_input if t.label == "Código de 6 dígitos")
     box.set_value(code)
-    amount = [n for n in at.number_input if n.label.startswith("¿Cuánto pagaste?")]
-    if amount:
-        amount[0].set_value(100_000)
     next(b for b in at.button if b.label == "Sumar mi sello").click().run()
     assert not at.exception
     return at
@@ -307,3 +304,47 @@ def test_refresh_button_reruns_without_errors(secrets) -> None:
     at = run("app.py", secrets)
     next(b for b in at.button if b.key == "refresh_btn").click().run()
     assert not at.exception
+
+
+@pytest.fixture
+def purchase_secrets(tmp_path):
+    path = tmp_path / "ui-purchase.xlsx"
+    repo = ExcelRepository(path)
+    seed_demo(
+        repo,
+        LoyaltyService(repo, system_clock, staff_pin="x", code_pepper="y"),
+        "perfumeria",
+        system_clock(),
+    )
+    st.cache_resource.clear()
+    return {**SECRETS, "excel_path": str(path)}
+
+
+def test_customer_never_types_the_purchase_amount(purchase_secrets) -> None:
+    service = LoyaltyService(
+        ExcelRepository(Path(purchase_secrets["excel_path"])),
+        system_clock,
+        staff_pin="1111",
+        code_pepper="pepper",
+    )
+    assert service.register_customer("Cliente Prueba", "3001112233", data_consent=True).ok
+    at = _open_card(purchase_secrets, "3001112233")
+    assert any(t.label == "Código de 6 dígitos" for t in at.text_input)
+    assert not at.number_input  # no amount field on the customer side
+    plain, _ = service.generate_auth_code("Caja", 80_000)
+    _type_code(at, plain)
+    assert any('class="sava-win"' in m.value for m in at.markdown)
+
+
+def test_counter_types_the_amount_before_generating_the_code(purchase_secrets) -> None:
+    at = _login("pages/2_Mostrador.py", "1111", purchase_secrets)
+    amount = next(n for n in at.number_input if n.key == "amount_mostrador")
+    next(b for b in at.button if b.key == "gen_mostrador").click().run()
+    assert any("50.000" in e.value for e in at.error)  # no amount yet: no code
+    amount.set_value(49_000).run()
+    next(b for b in at.button if b.key == "gen_mostrador").click().run()
+    assert any("50.000" in e.value for e in at.error)
+    next(n for n in at.number_input if n.key == "amount_mostrador").set_value(75_000).run()
+    next(b for b in at.button if b.key == "gen_mostrador").click().run()
+    assert not at.exception and not at.error
+    assert any("75.000" in c.value for c in at.caption)

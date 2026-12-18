@@ -26,7 +26,7 @@ if rule is None:
     render_footer()
     st.stop()
 
-main, side = two_pane((3, 2))
+main, side = two_pane()
 with main:
     staff_label = st.text_input(
         "¿Quién atiende?",

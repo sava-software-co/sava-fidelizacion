@@ -132,7 +132,7 @@ with tab_code:
     if business is None or rule is None:
         st.info("Primero guarda el negocio y la regla: después podrás generar códigos.")
     else:
-        code_left, code_right = two_pane((3, 2))
+        code_left, code_right = two_pane()
         with code_left:
             code_generator(ctx, business, "Admin", key="admin")
         with code_right:
@@ -326,7 +326,7 @@ with tab_rep:
     if stamps_df.empty:
         st.info("Todavía no hay sellos para graficar.")
     else:
-        chart_col, top_col = two_pane((3, 2))
+        chart_col, top_col = two_pane()
         chart_col.markdown(
             '<div class="sava-section">Sellos en el tiempo</div>', unsafe_allow_html=True
         )

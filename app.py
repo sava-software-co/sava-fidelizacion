@@ -9,7 +9,7 @@ from ui.components import phone_lookup, program_panel
 
 ctx, business = page_setup("Inicio", require_business=True)
 
-main, side = two_pane((3, 2))
+main, side = two_pane()
 with main:
     phone_lookup(ctx, business, key="inicio")
     if ctx.config.nfc_enabled:

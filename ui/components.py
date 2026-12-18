@@ -22,6 +22,7 @@ CONSENT_TEXT = (
     "mi tarjeta de fidelización, conforme a la Ley 1581 de 2012. Puedo consultar, corregir "
     "o pedir la eliminación de mis datos cuando quiera."
 )
+MAX_AMOUNT_COP = 100_000_000  # sanity cap for a single purchase typed by staff
 CUSTOMER_STEPS = ("Escribe tu celular", "Ingresa tu código", "Gana tu premio")
 ACTIVE_PHONE = "customer_phone"  # shared by Inicio, Cliente and NFC: the card stays open
 JUST_STAMPED = "customer_just_stamped"
@@ -95,7 +96,6 @@ def code_entry(ctx: Context, progress: Progress) -> None:
     Failed attempts are throttled per phone and per browser session (``AttemptLimiter``) so the
     6-digit codes cannot be guessed by brute force.
     """
-    rule = progress.rule
     phone = progress.customer.phone_e164
     limit_keys = (f"code:{phone}", f"code-session:{_session_key()}")
     with st.container(key="codebox"):
@@ -112,15 +112,6 @@ def code_entry(ctx: Context, progress: Progress) -> None:
                 placeholder="000000",
                 label_visibility="collapsed",
             )
-            amount = None
-            if rule.rule_type == "purchase":
-                amount = st.number_input(
-                    "¿Cuánto pagaste? (COP)",
-                    min_value=0,
-                    value=None,
-                    step=1000,
-                    placeholder=f"Desde {format_cop(rule.min_purchase_cop or 0)}",
-                )
             go = st.form_submit_button("Sumar mi sello", type="primary", width="stretch")
     if not go:
         return
@@ -128,9 +119,7 @@ def code_entry(ctx: Context, progress: Progress) -> None:
         st.error("Demasiados intentos. Espera unos minutos y vuelve a intentarlo.")
         return
     clean = "".join(ch for ch in code if ch.isdigit())
-    result = ctx.service.register_stamp(
-        phone, clean, int(amount) if amount is not None else None, "Cliente"
-    )
+    result = ctx.service.register_stamp(phone, clean, staff_label="Cliente")
     if result.ok:
         for k in limit_keys:
             ctx.limiter.reset(k)
@@ -153,8 +142,9 @@ def code_generator(ctx: Context, business: Business, staff_label: str, *, key: s
     minimum = ""
     if rule is not None and rule.rule_type == "purchase":
         minimum = (
-            f" Dalo solo si la compra es de <b>{html.escape(format_cop(rule.min_purchase_cop or 0))}"
-            "</b> o más."
+            " Escribe aquí el valor de la compra: el código solo sale si es de "
+            f"<b>{html.escape(format_cop(rule.min_purchase_cop or 0))}</b> o más, y el cliente "
+            "no tiene que digitar ningún valor."
         )
     st.markdown(
         '<div class="sava-panel"><div class="sava-h">El cliente suma su sello desde su celular</div>'
@@ -163,13 +153,33 @@ def code_generator(ctx: Context, business: Business, staff_label: str, *, key: s
         f"{minimum}</div>",
         unsafe_allow_html=True,
     )
+    amount = None
+    if rule is not None and rule.rule_type == "purchase":
+        amount = st.number_input(
+            "Valor de la compra (COP)",
+            min_value=0,
+            max_value=MAX_AMOUNT_COP,
+            value=None,
+            step=1000,
+            placeholder=f"Desde {format_cop(rule.min_purchase_cop or 0)}",
+            key=f"amount_{key}",
+            help="Lo escribe solo el personal. El cliente nunca digita el valor.",
+        )
     if st.button("Generar código", type="primary", width="stretch", key=f"gen_{key}"):
-        plain, auth = ctx.service.generate_auth_code(staff_label)
-        st.session_state[state] = {
-            "plain": plain,
-            "expires_at": auth.expires_at,
-            "total": int(business.code_ttl_minutes) * 60,
-        }
+        try:
+            plain, auth = ctx.service.generate_auth_code(
+                staff_label, int(amount) if amount is not None else None
+            )
+        except ValueError as exc:
+            st.session_state.pop(state, None)
+            st.error(str(exc))
+        else:
+            st.session_state[state] = {
+                "plain": plain,
+                "expires_at": auth.expires_at,
+                "total": int(business.code_ttl_minutes) * 60,
+                "amount": auth.amount_cop,
+            }
 
     @st.fragment(run_every="1s")
     def _countdown() -> None:
@@ -182,6 +192,8 @@ def code_generator(ctx: Context, business: Business, staff_label: str, *, key: s
             st.warning("El código venció. Genera uno nuevo.")
             return
         st.markdown(blocks.code_html(shown["plain"], left, shown["total"]), unsafe_allow_html=True)
+        if shown.get("amount") is not None:
+            st.caption(f"Compra registrada en este código: {format_cop(int(shown['amount']))}")
 
     _countdown()
 

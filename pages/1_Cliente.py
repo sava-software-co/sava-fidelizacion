@@ -6,7 +6,7 @@ from ui.bootstrap import page_setup, render_footer, two_pane
 from ui.components import phone_lookup, program_panel
 
 ctx, business = page_setup("Mis sellos")
-main, side = two_pane((3, 2))
+main, side = two_pane()
 with main:
     phone_lookup(ctx, business, "cliente")
 with side:

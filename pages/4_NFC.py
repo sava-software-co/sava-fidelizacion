@@ -14,7 +14,7 @@ if not ctx.config.nfc_enabled:
     render_footer()
     st.stop()
 
-main, side = two_pane((3, 2))
+main, side = two_pane()
 with main:
     if business.payment_url and is_http_url(business.payment_url):
         st.link_button("💳 Pagar", business.payment_url, type="primary", width="stretch")
