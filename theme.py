@@ -133,7 +133,7 @@ a { color: var(--sava); }
 [data-testid="stNumberInput"] [data-baseweb="input"]:focus-within {
   border-color: rgb(var(--accent-rgb)); box-shadow: 0 0 0 3px rgba(var(--accent-rgb),.18); background: #fff; }
 [data-testid="stTextInput"] label p, [data-testid="stNumberInput"] label p { font-weight: 600; color: var(--navy); }
-[data-testid^="stBaseButton"] { border-radius: 12px; min-height: 2.9rem; font-weight: 700;
+[data-testid^="stBaseButton"] { border-radius: 12px; min-height: 3rem; font-weight: 700;
   transition: transform .18s var(--ease), box-shadow .18s var(--ease), filter .18s; }
 [data-testid^="stBaseButton"]:hover { transform: translateY(-1px); }
 [data-testid^="stBaseButton"]:active { transform: translateY(1px) scale(.99); }
@@ -144,7 +144,7 @@ a { color: var(--sava); }
 [data-testid^="stBaseButton-primary"]:hover { box-shadow: 0 12px 30px rgba(var(--accent-rgb),.38); color: var(--accent-ink); }
 [data-testid^="stBaseButton-secondary"] { background: #fff; border: 1px solid var(--line-strong); color: var(--navy); }
 [data-testid^="stBaseButton-secondary"]:hover { border-color: rgb(var(--accent-rgb)); color: rgb(var(--accent-rgb)); }
-[data-testid="stLinkButton"] a { border-radius: 12px; min-height: 2.9rem; font-weight: 700; }
+[data-testid="stLinkButton"] a { border-radius: 12px; min-height: 3rem; font-weight: 700; }
 a.sava-btn { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 2.9rem;
   padding: 0 18px; border-radius: 12px; font-weight: 700; text-decoration: none; color: #fff;
   transition: transform .18s var(--ease), filter .18s; }
@@ -218,6 +218,18 @@ a.sava-btn.ghost { background: #fff; border: 1px solid var(--line-strong); color
 .sava-card-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px;
   margin-top: 14px; font-size: .92rem; }
 .sava-reward { font-weight: 700; color: #fff; }
+.sava-card-sign { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.sava-seal { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px;
+  background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.35); color: #fff;
+  font: 800 .72rem/1.4 'Poppins', sans-serif; letter-spacing: .12em; }
+.sava-seal-dot { width: 8px; height: 8px; border-radius: 50%; background: #22C55E;
+  box-shadow: 0 0 0 3px rgba(34,197,94,.25); }
+.sava-stamp[data-state="empty"] { color: rgba(255,255,255,.55); font-size: .85rem; font-weight: 700; }
+/* comfortable tap targets on any screen */
+[data-testid="stCheckbox"] label, [data-testid="stRadio"] label { min-height: 44px; align-items: center; }
+[data-testid="stExpander"] summary { min-height: 48px; }
+[data-testid="stPageLink"] a { min-height: 44px; }
+[data-testid="stTab"] { min-height: 44px; }
 .sava-card-holder { color: #DBE6FF; font-size: .82rem; }
 
 /* ---------- reward banner + confetti ---------- */

@@ -136,3 +136,12 @@ def test_white_business_color_falls_back_to_sava_blue() -> None:
     assert theme.chrome_accent("#B91C1C") == "#B91C1C"
     assert theme.chrome_accent("not-a-color") == theme.ACCENT
     assert "--accent: #2563EB" in theme.css("#FFFFFF")
+
+
+def test_card_carries_sava_seal_and_numbers_empty_stamps() -> None:
+    from sava_loyalty.card import stamp_card_html
+
+    out = stamp_card_html(2, 5, "#2563EB", "Premio", holder="Ana")
+    assert 'class="sava-seal"' in out and "SAVA Software" in out
+    assert '<div class="sava-stamp" data-state="empty" data-next="1" style="--i:2">3</div>' in out
+    assert "Ana" in out

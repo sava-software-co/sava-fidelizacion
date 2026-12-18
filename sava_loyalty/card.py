@@ -6,6 +6,16 @@ from html import escape
 
 from .colors import ink_for, rgb_triplet, safe_color
 
+SEAL_TITLE = "Tarjeta de fidelización de SAVA Software"
+
+
+def seal_html() -> str:
+    """Small "SAVA" mark that signs every card (text only, no image request)."""
+    return (
+        f'<span class="sava-seal" title="{SEAL_TITLE}" aria-label="{SEAL_TITLE}">'
+        '<span class="sava-seal-dot" aria-hidden="true"></span>SAVA</span>'
+    )
+
 
 def stamp_card_html(
     filled: int,
@@ -30,7 +40,7 @@ def stamp_card_html(
     for i in range(total):
         state = "filled" if i < filled else "empty"
         nxt = ' data-next="1"' if i == first_empty else ""
-        mark = "✓" if state == "filled" else ""
+        mark = "✓" if state == "filled" else str(i + 1)
         stamps.append(
             f'<div class="sava-stamp" data-state="{state}"{nxt} style="--i:{i}">{mark}</div>'
         )
@@ -50,7 +60,8 @@ def stamp_card_html(
         f'<div class="sava-meter" role="progressbar" aria-valuemin="0" aria-valuemax="{total}" '
         f'aria-valuenow="{filled}"><span style="--pct:{pct}%"></span></div>'
         '<div class="sava-card-foot">'
-        f'<span class="sava-reward">🎁 {escape(reward)}</span>{holder_html}'
+        f'<span class="sava-reward">🎁 {escape(reward)}</span>'
+        f'<span class="sava-card-sign">{holder_html}{seal_html()}</span>'
         "</div>"
         "</div>"
     )
