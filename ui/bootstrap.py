@@ -11,7 +11,7 @@ import streamlit as st
 from streamlit.errors import StreamlitAPIException
 
 import theme
-from sava_loyalty.auth import AttemptLimiter, session_is_valid, verify_pin
+from sava_loyalty.auth import AttemptLimiter, SessionLimiter, session_is_valid, verify_pin
 from sava_loyalty.clock import Clock, system_clock
 from sava_loyalty.config import AppConfig, ConfigError
 from sava_loyalty.fingerprint import source_fingerprint
@@ -35,6 +35,8 @@ class Context:
     service: LoyaltyService
     clock: Clock
     limiter: AttemptLimiter
+    pins: SessionLimiter
+    lookups: SessionLimiter
 
 
 def _build_repo(cfg: AppConfig) -> Repository:
@@ -55,7 +57,26 @@ def _context_for(code_version: str) -> Context:
     service = LoyaltyService(
         repo, system_clock, staff_pin=cfg.staff_pin, code_pepper=cfg.code_pepper
     )
-    return Context(cfg, repo, service, system_clock, AttemptLimiter(system_clock))
+    return Context(
+        cfg,
+        repo,
+        service,
+        system_clock,
+        limiter=AttemptLimiter(system_clock),
+        pins=SessionLimiter(system_clock),
+        lookups=SessionLimiter(
+            system_clock, per_session=6, session_window=600, in_total=150, total_window=3600
+        ),
+    )
+
+
+def session_id() -> str:
+    """A random id per browser session (never shown, only used to throttle attempts)."""
+    if "_sava_sid" not in st.session_state:
+        import secrets
+
+        st.session_state["_sava_sid"] = secrets.token_hex(8)
+    return st.session_state["_sava_sid"]
 
 
 def _context() -> Context:
@@ -251,14 +272,15 @@ def require_role(ctx: Context, role: str, label: str) -> None:
         pin = st.text_input("PIN", type="password", placeholder="••••")
         submitted = st.form_submit_button("Entrar", type="primary", width="stretch")
     if submitted:
-        if ctx.limiter.is_blocked(role):
+        sid = session_id()
+        if ctx.pins.is_blocked(role, sid):
             st.error("Demasiados intentos. Espera unos minutos e inténtalo de nuevo.")
         elif verify_pin(pin, expected):
-            ctx.limiter.reset(role)
+            ctx.pins.reset(role, sid)
             st.session_state[key] = now
             st.rerun()
         else:
-            ctx.limiter.record_failure(role)
+            ctx.pins.record_failure(role, sid)
             st.error("PIN incorrecto.")
     render_footer()
     st.stop()

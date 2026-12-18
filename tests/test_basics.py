@@ -203,3 +203,44 @@ def test_stamp_card_html_counts_and_escapes() -> None:
     assert html.count("✓") == 3
     assert "<b>Corte</b>" not in html
     assert stamp_card_html(99, 5, "#fff", "x").count("✓") == 5
+
+
+def test_session_limiter_blocks_one_session_not_the_others() -> None:
+    from datetime import UTC, datetime, timedelta
+
+    from sava_loyalty.auth import SessionLimiter
+
+    now = [datetime(2026, 12, 18, tzinfo=UTC)]
+    guard = SessionLimiter(lambda: now[0], per_session=3, session_window=60, in_total=5)
+    for _ in range(3):
+        guard.record_failure("staff", "stranger")
+    assert guard.is_blocked("staff", "stranger")
+    assert not guard.is_blocked("staff", "counter")  # staff can still log in
+    guard.record_failure("staff", "other")
+    guard.record_failure("staff", "another")
+    assert guard.is_blocked("staff", "counter")  # total cap still stops many-session guessing
+    guard.reset("staff", "counter")
+    assert guard.is_blocked("staff", "counter")  # a success never refunds others' guesses
+    now[0] += timedelta(hours=1, seconds=1)
+    assert not guard.is_blocked("staff", "stranger") and not guard.is_blocked("staff", "counter")
+    with pytest.raises(ValueError):
+        SessionLimiter(lambda: now[0], per_session=5, in_total=4)
+
+
+def test_attempt_limiter_forgets_expired_keys() -> None:
+    from datetime import UTC, datetime, timedelta
+
+    now = [datetime(2026, 12, 18, tzinfo=UTC)]
+    limiter = AttemptLimiter(lambda: now[0], max_attempts=2, window_seconds=60)
+    limiter.record_failure("k")
+    now[0] += timedelta(seconds=61)
+    assert not limiter.is_blocked("k")
+    assert limiter._failures == {}
+
+
+def test_mask_name_hides_name_and_length() -> None:
+    from sava_loyalty.sanitize import mask_name
+
+    assert mask_name("ana maría") == "A•••"
+    assert mask_name("Bo") == "B•••"
+    assert mask_name("  ") == "•••"

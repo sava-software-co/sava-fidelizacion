@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hmac
+import threading
 from collections import defaultdict, deque
 from datetime import datetime, timedelta
 
@@ -28,19 +29,69 @@ class AttemptLimiter:
         self._max = max_attempts
         self._window = timedelta(seconds=window_seconds)
         self._failures: dict[str, deque[datetime]] = defaultdict(deque)
+        self._lock = threading.Lock()  # Streamlit runs each browser session in its own thread
 
-    def _prune(self, key: str) -> deque[datetime]:
-        q = self._failures[key]
+    def _prune(self, key: str) -> int:
+        """Drop expired failures and return how many remain (empty keys are forgotten)."""
+        q = self._failures.get(key)
+        if q is None:
+            return 0
         cutoff = self._clock() - self._window
         while q and q[0] <= cutoff:
             q.popleft()
-        return q
+        if not q:
+            del self._failures[key]
+            return 0
+        return len(q)
 
     def is_blocked(self, key: str) -> bool:
-        return len(self._prune(key)) >= self._max
+        with self._lock:
+            return self._prune(key) >= self._max
 
     def record_failure(self, key: str) -> None:
-        self._prune(key).append(self._clock())
+        with self._lock:
+            self._prune(key)
+            self._failures[key].append(self._clock())
 
     def reset(self, key: str) -> None:
-        self._failures.pop(key, None)
+        with self._lock:
+            self._failures.pop(key, None)
+
+
+class SessionLimiter:
+    """Throttles one scope (``"staff"``, ``"lookup"``...) per browser session and in total.
+
+    A session is blocked after ``per_session`` attempts within ``session_window`` seconds, so a
+    stranger who keeps guessing only locks out their own browser, not the staff. The scope as a
+    whole is blocked after ``in_total`` attempts within ``total_window`` seconds across every
+    session, which caps guesses made from many sessions at once (60 per hour by default, the
+    same ceiling as a single shared 5-per-5-minutes limit). ``reset`` clears one session only,
+    so a successful login never refunds guesses spent by others.
+    """
+
+    def __init__(
+        self,
+        clock: Clock,
+        per_session: int = 5,
+        session_window: int = 300,
+        in_total: int = 60,
+        total_window: int = 3600,
+    ) -> None:
+        if in_total < per_session:
+            raise ValueError("in_total debe ser mayor o igual a per_session.")
+        self._session = AttemptLimiter(clock, per_session, session_window)
+        self._total = AttemptLimiter(clock, in_total, total_window)
+
+    @staticmethod
+    def _key(scope: str, session: str) -> str:
+        return f"{scope}:{session}"
+
+    def is_blocked(self, scope: str, session: str) -> bool:
+        return self._session.is_blocked(self._key(scope, session)) or self._total.is_blocked(scope)
+
+    def record_failure(self, scope: str, session: str) -> None:
+        self._session.record_failure(self._key(scope, session))
+        self._total.record_failure(scope)
+
+    def reset(self, scope: str, session: str) -> None:
+        self._session.reset(self._key(scope, session))

@@ -12,10 +12,10 @@ from sava_loyalty.clock import format_bogota
 from sava_loyalty.models import Business
 from sava_loyalty.money import format_cop
 from sava_loyalty.phone import InvalidPhoneError, normalize_phone
-from sava_loyalty.sanitize import is_http_url
+from sava_loyalty.sanitize import is_http_url, mask_name
 from sava_loyalty.services import RECEIPT_DISCLAIMER, Progress
 from ui import brand
-from ui.bootstrap import Context
+from ui.bootstrap import Context, session_id
 
 CONSENT_TEXT = (
     "Autorizo a **{negocio}** a tratar mi nombre y mi número de celular para administrar "
@@ -52,7 +52,7 @@ def render_progress(
             business.primary_color,
             reward,
             title=business.name,
-            holder=progress.customer.first_name,
+            holder=mask_name(progress.customer.first_name),
             new_index=new_index,
         ),
         unsafe_allow_html=True,
@@ -63,7 +63,7 @@ def render_progress(
         n = progress.remaining
         st.markdown(
             f'<div class="sava-panel"><div class="sava-h">Hola, '
-            f"{html.escape(progress.customer.first_name)} 👋</div>"
+            f"{html.escape(mask_name(progress.customer.first_name))} 👋</div>"
             f"Llevas <b>{progress.valid_stamps} de {progress.stamps_required}</b> sellos. "
             f"{'Te falta' if n == 1 else 'Te faltan'} <b>{n}</b> para tu premio.</div>",
             unsafe_allow_html=True,
@@ -193,12 +193,7 @@ def _bird_icon() -> str:
 
 
 def _session_key() -> str:
-    """A random id per browser session (never shown, only used to throttle attempts)."""
-    if "_sava_sid" not in st.session_state:
-        import secrets
-
-        st.session_state["_sava_sid"] = secrets.token_hex(8)
-    return st.session_state["_sava_sid"]
+    return session_id()
 
 
 def rule_facts(rule) -> list[tuple[str, str]]:
@@ -268,11 +263,16 @@ def phone_lookup(
             go = st.form_submit_button("Ver mi tarjeta", type="primary", width="stretch")
         if not go:
             return
+        sid = session_id()
+        if ctx.lookups.is_blocked("lookup", sid):
+            st.error("Demasiadas consultas seguidas. Espera unos minutos y vuelve a intentarlo.")
+            return
         try:
             normalize_phone(typed)
         except InvalidPhoneError as exc:
             st.warning(str(exc))
             return
+        ctx.lookups.record_failure("lookup", sid)  # every lookup counts, found or not
         st.session_state[state_key] = typed
         st.rerun()
         return

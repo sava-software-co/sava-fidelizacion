@@ -52,7 +52,7 @@ Ver `.streamlit/secrets.example.toml`. Obligatorios: `staff_pin`, `admin_pin` (d
 
 ## Reglas de negocio
 
-- **Sello**: en el Mostrador lo suma el personal confirmando con su PIN (5 intentos fallidos bloquean unos minutos). El flujo con código de 6 dígitos de un solo uso sigue en el servicio como `register_stamp` (se guarda solo un hash HMAC).
+- **Sello**: en el Mostrador lo suma el personal confirmando con su PIN (5 intentos fallidos bloquean ese navegador unos minutos). El flujo con código de 6 dígitos de un solo uso sigue en el servicio como `register_stamp` (se guarda solo un hash HMAC).
 - **Borrar un cliente** (Ley 1581): Admin → Datos. Borra cliente, sellos y premios en un solo guardado, previa confirmación. No reescribe el historial del repositorio de datos.
 - **Antiabuso** (`min_hours_between_stamps`, por defecto 20 h = un sello por día) y **vencimiento** (`stamp_expiry_days`) son parámetros distintos. Un sello vence cuando su edad llega a `stamp_expiry_days` (el instante exacto ya cuenta como vencido). Un cliente que se corta cada 15 días completa 5 sellos en 60 días; cada 30 días, en 120; cada 45 días ya no con vencimiento de 120.
 - **Compra**: solo suma si el valor es ≥ `min_purchase_cop` ($49.999 no, $50.000 sí). Dinero siempre en `int` COP.
@@ -109,7 +109,7 @@ El registro de celulares es tratamiento de datos personales (Ley 1581 de 2012): 
 
 ## Seguridad
 
-PIN por rol comparado en tiempo constante, sesión de 8 h (`session_hours`) y bloqueo tras 5 fallos en 5 minutos (por rol y por proceso: un atacante podría bloquear temporalmente el PIN, a cambio de impedir fuerza bruta). Texto libre saneado; CSV protegidos contra fórmulas; URLs solo `http(s)`.
+PIN por rol comparado en tiempo constante, sesión de 8 h (`session_hours`) y límite de intentos en el servidor (`SessionLimiter`): 5 fallos en 5 minutos bloquean solo ese navegador y hay un tope de 60 fallos por hora entre todos, así un extraño no deja sin acceso al personal y la fuerza bruta sigue limitada. La consulta pública por celular tiene su propio límite y muestra el nombre enmascarado. Ver `SECURITY.md`. Texto libre saneado; CSV protegidos contra fórmulas; URLs solo `http(s)`.
 
 ## Fuera de alcance (puntos de extensión)
 
