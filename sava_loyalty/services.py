@@ -323,6 +323,14 @@ class LoyaltyService:
             return StampResult.fail(Reason.PIN_INVALIDO)
         return self._stamp(phone, amount_cop, staff_label, code=None)
 
+    def code_is_open(self, code_id: str) -> bool:
+        """True while a generated code can still be used (not used yet, not expired)."""
+        now = self._clock()
+        for code in self._repo.list_auth_codes():
+            if code.id == code_id:
+                return code.used_at is None and not is_code_expired(code, now)
+        return False
+
     def register_stamp(self, phone: str, code: str, *, staff_label: str = "") -> StampResult:
         """Customer flow: the customer types the one-time code the counter generated. The purchase
         amount comes from the code (typed by staff), never from the customer."""
@@ -370,9 +378,11 @@ class LoyaltyService:
                     Reason.MONTO_INSUFICIENTE, f"La compra debe ser de {minimum} o más."
                 )
 
-            stamps = self._repo.list_stamps(customer.id)
+            # A fresh one-time code means staff saw a new purchase: it always earns its stamp,
+            # even minutes after the last one. The waiting time only guards the PIN shortcut.
+            stamps = self._repo.list_stamps(customer.id) if auth is None else []
             last = max((s.created_at for s in stamps), default=None)
-            if is_too_soon(last, rule, now):
+            if auth is None and is_too_soon(last, rule, now):
                 allowed = next_allowed_at(last, rule)
                 when = format_bogota(allowed) if allowed else ""
                 return StampResult.fail(

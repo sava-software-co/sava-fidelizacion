@@ -130,13 +130,21 @@ def test_revoked_consent_blocks_stamps(barber, repo) -> None:
     assert dataclasses.replace(c, data_consent=False).data_consent is False
 
 
-def test_two_stamps_19h_apart_with_20h_rule(barber, clock) -> None:
+def test_a_new_code_always_earns_its_stamp_even_minutes_later(barber, clock) -> None:
     join(barber)
     assert stamp(barber).ok
-    clock.advance(hours=19)
-    res = stamp(barber)
-    assert not res.ok and res.reason is Reason.MUY_PRONTO
-    assert "desde" in res.message
+    clock.advance(minutes=3)
+    assert stamp(barber).ok  # second purchase, second code: second stamp
+
+
+def test_code_closes_once_used(barber) -> None:
+    join(barber)
+    plain, auth = barber.generate_auth_code("Caja", None)
+    assert barber.code_is_open(auth.id)
+    assert barber.register_stamp(PHONE, plain).ok
+    assert not barber.code_is_open(auth.id)
+    assert barber.register_stamp(PHONE, plain).reason is Reason.CODIGO_USADO
+    assert not barber.code_is_open("missing")
 
 
 def test_stamp_allowed_at_exactly_20h(barber, clock) -> None:
