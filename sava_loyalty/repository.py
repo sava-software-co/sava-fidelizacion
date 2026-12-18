@@ -61,6 +61,7 @@ TABLES: dict[str, list[str]] = {
         "staff_label",
         "used_at",
         "used_by_customer_id",
+        "amount_cop",
     ],
     "redemptions": [
         "id",

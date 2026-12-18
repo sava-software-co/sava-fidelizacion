@@ -114,7 +114,7 @@ with tab_rem:
                         f'<p class="sava-note">“{html.escape(r.message)}”</p>',
                         unsafe_allow_html=True,
                     )
-                    left, right = st.columns([3, 2], vertical_alignment="center")
+                    left, right = st.columns([1, 1], vertical_alignment="center")
                     left.link_button(
                         "Abrir en WhatsApp", r.whatsapp_url, type="primary", width="stretch"
                     )

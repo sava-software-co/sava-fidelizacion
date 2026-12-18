@@ -270,9 +270,24 @@ class LoyaltyService:
         )
 
     # ---------------------------------------------------------------- codes & stamps
-    def generate_auth_code(self, staff_label: str = "") -> tuple[str, AuthCode]:
+    def generate_auth_code(
+        self, staff_label: str = "", amount_cop: int | None = None
+    ) -> tuple[str, AuthCode]:
+        """Staff creates a one-time code. For purchase rules the staff types the amount here, so
+        the code carries it and the customer only types the six digits.
+
+        Raises ``ValueError`` (Spanish message) when the amount does not meet the rule minimum.
+        """
+        _check_amount_type(amount_cop)
         business = self._require_business()
         label = clean_text(staff_label, max_len=40)
+        rule = self.get_active_rule()
+        if rule is not None and rule.rule_type == "purchase":
+            if not meets_minimum_purchase(rule, amount_cop):
+                minimum = format_cop(rule.min_purchase_cop or 0)
+                raise ValueError(f"La compra debe ser de {minimum} o más.")
+        else:
+            amount_cop = None
         with self._lock:
             now = self._clock()
             existing = self._repo.list_auth_codes()
@@ -282,7 +297,7 @@ class LoyaltyService:
                 plain = generate_plain_code()
                 if hash_code(plain, self._pepper) not in taken:
                     code = build_auth_code(
-                        plain, self._pepper, now, business.code_ttl_minutes, label
+                        plain, self._pepper, now, business.code_ttl_minutes, label, amount_cop
                     )
                     self._repo.add_auth_code(code, prune_ids=stale)
                     return plain, code
@@ -301,16 +316,10 @@ class LoyaltyService:
             return StampResult.fail(Reason.PIN_INVALIDO)
         return self._stamp(phone, amount_cop, staff_label, code=None)
 
-    def register_stamp(
-        self,
-        phone: str,
-        code: str,
-        amount_cop: int | None = None,
-        staff_label: str = "",
-    ) -> StampResult:
-        """Legacy flow: a one-time code generated at the counter authorizes the stamp."""
-        _check_amount_type(amount_cop)
-        return self._stamp(phone, amount_cop, staff_label, code=code)
+    def register_stamp(self, phone: str, code: str, *, staff_label: str = "") -> StampResult:
+        """Customer flow: the customer types the one-time code the counter generated. The purchase
+        amount comes from the code (typed by staff), never from the customer."""
+        return self._stamp(phone, None, staff_label, code=code)
 
     def _stamp(
         self,
@@ -346,6 +355,7 @@ class LoyaltyService:
                     return StampResult.fail(Reason.CODIGO_USADO)
                 if is_code_expired(auth, now):
                     return StampResult.fail(Reason.CODIGO_VENCIDO)
+                amount_cop = auth.amount_cop
 
             if not meets_minimum_purchase(rule, amount_cop):
                 minimum = format_cop(rule.min_purchase_cop or 0)

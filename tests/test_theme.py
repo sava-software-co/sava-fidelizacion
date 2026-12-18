@@ -22,3 +22,18 @@ def test_brand_uses_colour_logos_on_white() -> None:
     foot = brand.footer_html()
     assert "SAVA Software" in foot and brand.LEMA in foot
     assert "Software + IA" not in foot + top
+
+
+def test_palette_and_type_follow_the_sava_website() -> None:
+    css = theme.css()
+    assert theme.NAVY == "#0D1117" and theme.ACCENT == "#2563EB"
+    assert "family=Inter" in css and "Poppins" not in css
+    assert "#0D1117" in css and "#1E232B" in css and "#0B1F44" not in css
+    assert "html { font-size: 17px; }" in css
+
+
+def test_layout_is_symmetric_and_centered() -> None:
+    css = theme.css()
+    assert "symmetry: everything centered" in css
+    assert '[data-testid="stTabs"] [role="tablist"] { justify-content: center; }' in css
+    assert "text-align: left; padding: 26px" not in css  # hero is centered on computers too

@@ -194,8 +194,8 @@ def _initials(name: str) -> str:
     return html.escape(letters.upper())
 
 
-def two_pane(ratio: tuple[float, float] = (3, 2)):
-    """Main column + side column on computers; on phones Streamlit stacks them (main first)."""
+def two_pane(ratio: tuple[float, float] = (1, 1)):
+    """Two equal, symmetric columns on computers; on phones Streamlit stacks them (main first)."""
     return st.columns(ratio, gap="large")
 
 
@@ -250,7 +250,7 @@ def require_role(ctx: Context, role: str, label: str) -> None:
     now = ctx.clock()
     if session_is_valid(st.session_state.get(key), now, ctx.config.session_hours):
         with st.container(key="sessionbar"):
-            left, right = st.columns([3, 1], vertical_alignment="center")
+            left, right = st.columns([1, 1], vertical_alignment="center")
         left.markdown(
             f'<span class="sava-chip">🔓 Sesión: {html.escape(label)}</span>',
             unsafe_allow_html=True,

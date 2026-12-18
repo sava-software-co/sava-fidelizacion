@@ -193,6 +193,8 @@ class AuthCode(RowMixin):
     staff_label: str = ""
     used_at: datetime | None = None
     used_by_customer_id: str = ""
+    # Purchase amount typed by staff when the code was generated (customers never type it).
+    amount_cop: int | None = None
 
 
 @dataclass(frozen=True)

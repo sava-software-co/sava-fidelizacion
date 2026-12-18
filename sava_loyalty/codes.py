@@ -28,7 +28,12 @@ def hash_code(code: str, pepper: str) -> str:
 
 
 def build_auth_code(
-    plain: str, pepper: str, now: datetime, ttl_minutes: int, staff_label: str
+    plain: str,
+    pepper: str,
+    now: datetime,
+    ttl_minutes: int,
+    staff_label: str,
+    amount_cop: int | None = None,
 ) -> AuthCode:
     return AuthCode(
         id=new_id("code"),
@@ -36,6 +41,7 @@ def build_auth_code(
         created_at=now,
         expires_at=now + timedelta(minutes=ttl_minutes),
         staff_label=staff_label,
+        amount_cop=amount_cop,
     )
 
 

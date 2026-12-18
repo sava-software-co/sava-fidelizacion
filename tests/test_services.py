@@ -24,8 +24,8 @@ def join(svc: LoyaltyService, phone: str = PHONE, name: str = "Ana Pérez"):
 
 
 def stamp(svc: LoyaltyService, phone: str = PHONE, amount: int | None = None):
-    code, _ = svc.generate_auth_code("Carlos")
-    return svc.register_stamp(phone, code, amount, staff_label="Carlos")
+    code, _ = svc.generate_auth_code("Carlos", amount)
+    return svc.register_stamp(phone, code, staff_label="Carlos")
 
 
 # ------------------------------------------------------------------ customers
@@ -76,11 +76,35 @@ def test_invalid_codes(barber) -> None:
     assert barber.register_stamp(PHONE, "").reason is Reason.CODIGO_INVALIDO
 
 
-def test_failed_attempt_does_not_burn_the_code(perfume, clock) -> None:
+def test_amount_is_typed_by_staff_when_generating_the_code(perfume) -> None:
     join(perfume)
-    code, _ = perfume.generate_auth_code()
-    assert perfume.register_stamp(PHONE, code, 49_999).reason is Reason.MONTO_INSUFICIENTE
-    assert perfume.register_stamp(PHONE, code, 50_000).ok
+    with pytest.raises(ValueError, match="50.000"):
+        perfume.generate_auth_code("Caja", 49_999)
+    with pytest.raises(ValueError):
+        perfume.generate_auth_code("Caja")  # purchase rule: staff must type the amount
+    code, auth = perfume.generate_auth_code("Caja", 50_000)
+    assert auth.amount_cop == 50_000
+    result = perfume.register_stamp(PHONE, code)  # the customer types only the code
+    assert result.ok and result.stamp.amount_cop == 50_000
+
+
+def test_customer_cannot_pass_an_amount(perfume) -> None:
+    join(perfume)
+    code, _ = perfume.generate_auth_code("Caja", 60_000)
+    with pytest.raises(TypeError):
+        perfume.register_stamp(PHONE, code, 999_999)  # type: ignore[misc]
+
+
+def test_visit_rule_codes_carry_no_amount(barber) -> None:
+    _, auth = barber.generate_auth_code("Caja", 80_000)
+    assert auth.amount_cop is None
+
+
+def test_failed_attempt_does_not_burn_the_code(perfume, clock) -> None:
+    code, _ = perfume.generate_auth_code("Caja", 50_000)
+    assert perfume.register_stamp(PHONE, code).reason is Reason.CLIENTE_NO_REGISTRADO
+    join(perfume)
+    assert perfume.register_stamp(PHONE, code).ok
 
 
 def test_generated_codes_are_unique(barber) -> None:
@@ -125,17 +149,18 @@ def test_stamp_allowed_at_exactly_20h(barber, clock) -> None:
 @pytest.mark.parametrize(("amount", "ok"), [(49_999, False), (50_000, True), (120_000, True)])
 def test_purchase_minimum_boundary(perfume, amount, ok) -> None:
     join(perfume)
-    res = stamp(perfume, amount=amount)
-    assert res.ok is ok
     if not ok:
-        assert res.reason is Reason.MONTO_INSUFICIENTE and "$50.000" in res.message
+        with pytest.raises(ValueError, match=r"\$50\.000"):
+            stamp(perfume, amount=amount)
     else:
-        assert res.stamp.amount_cop == amount
+        res = stamp(perfume, amount=amount)
+        assert res.ok and res.stamp.amount_cop == amount
 
 
 def test_purchase_requires_amount_and_int(perfume) -> None:
     join(perfume)
-    assert stamp(perfume, amount=None).reason is Reason.MONTO_INSUFICIENTE
+    with pytest.raises(ValueError):
+        stamp(perfume, amount=None)
     with pytest.raises(TypeError):
         stamp(perfume, amount=50_000.0)  # type: ignore[arg-type]
 
