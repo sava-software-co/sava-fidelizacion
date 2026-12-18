@@ -7,6 +7,7 @@ textColor = "#0F172A"
 font = "sans serif"
 
 [server]
+enableStaticServing = true  # brand images under static/ are downloaded once and cached
 enableXsrfProtection = true
 headless = true
 

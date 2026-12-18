@@ -17,7 +17,7 @@ def test_brand_uses_colour_logos_on_white() -> None:
     assert brand.WORDMARK.name == "sava-logo-color.png" and brand.WORDMARK.is_file()
     assert brand.COLIBRI.is_file() and brand.COLIBRI_AZUL.is_file() and brand.ICON.is_file()
     top = brand.topbar_html("Mostrador <b>")
-    assert 'class="sava-topbar"' in top and "data:image/png;base64," in top
+    assert 'class="sava-topbar"' in top and "app/static/sava-logo-color.png" in top
     assert "Mostrador &lt;b&gt;" in top
     foot = brand.footer_html()
     assert "SAVA Software" in foot and brand.LEMA in foot
@@ -72,3 +72,26 @@ def test_ui_is_zoomed_out_but_readable():
 
 def test_slogan_capitalizes_every_word():
     assert all(word[0].isupper() for word in brand.LEMA.split())
+
+
+def test_image_src_serves_brand_files_statically_and_guards_paths(tmp_path) -> None:
+    from ui import brand
+
+    assert brand.image_src(brand.ICON) == "app/static/sava-icon.png"
+    assert brand.image_src("assets/sava-icon.png") == "app/static/sava-icon.png"  # old data rows
+    assert brand.image_src("https://example.com/logo.png") == "https://example.com/logo.png"
+    assert brand.image_src("../../etc/passwd") is None
+    assert brand.image_src(tmp_path / "x.png") is None
+    upload = brand.ASSETS / "uploads" / "zz-test-logo.png"
+    upload.parent.mkdir(parents=True, exist_ok=True)
+    upload.write_bytes(brand.ICON.read_bytes())
+    try:
+        assert brand.image_src(upload).startswith("data:image/png;base64,")
+    finally:
+        upload.unlink()
+
+
+def test_business_color_reaches_buttons_and_page() -> None:
+    page = theme.css("#16A34A")
+    assert "--accent: #16A34A" in page and "22, 163, 74" in page
+    assert "sava-press" in page and "segmented_controlActive" in page

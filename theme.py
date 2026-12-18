@@ -300,7 +300,9 @@ a.sava-btn.ghost { background: #fff; border: 1px solid var(--line-strong); color
   color: var(--navy); }
 .sava-ttl { height: 8px; border-radius: 99px; background: #E2E8F0; overflow: hidden; }
 .sava-ttl span { display: block; height: 100%; width: var(--pct); border-radius: inherit;
-  background: linear-gradient(90deg, #16A34A, #4ADE80); transition: width 1s linear; }
+  background: linear-gradient(90deg, #16A34A, #4ADE80);
+  animation: sava-drain var(--left, 0s) linear forwards; }
+@keyframes sava-drain { from { width: var(--pct); } to { width: 0; } }
 .sava-ttl.low span { background: linear-gradient(90deg, #F59E0B, #EF4444); }
 .sava-ttl-text { margin-top: 8px; color: var(--muted); font-size: .9rem; font-variant-numeric: tabular-nums; }
 
@@ -377,6 +379,90 @@ a.sava-btn.ghost { background: #fff; border: 1px solid var(--line-strong); color
 .st-key-refreshbar [data-testid^="stBaseButton"] { min-height: 34px; padding: 2px 14px; border-radius: 999px;
   font-size: .9rem; font-weight: 600; background: #fff; border: 1px solid var(--line-strong); color: var(--navy); }
 .st-key-refreshbar [data-testid^="stBaseButton"] p { font-size: .9rem; }
+/* ---------- color layer: the business color everywhere, not a plain white page ---------- */
+[data-testid="stApp"] {
+  background:
+    radial-gradient(900px 420px at 100% -80px, rgba(var(--accent-rgb),.22), transparent 65%),
+    radial-gradient(700px 380px at -10% 40%, rgba(var(--accent-rgb),.12), transparent 70%),
+    radial-gradient(800px 420px at 110% 105%, rgba(var(--accent-rgb),.14), transparent 70%),
+    linear-gradient(180deg, color-mix(in srgb, rgb(var(--accent-rgb)) 9%, #fff) 0%,
+      color-mix(in srgb, rgb(var(--accent-rgb)) 4%, #fff) 100%);
+}
+.sava-topbar { border-bottom: 0; border-radius: 18px; padding: 10px 16px 12px; margin: 4px 0 10px;
+  background: rgba(255,255,255,.72); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 6px 20px rgba(var(--accent-rgb),.12); border: 1px solid rgba(var(--accent-rgb),.16); }
+.sava-hero { background:
+    radial-gradient(620px 300px at 88% -20%, rgba(var(--accent-rgb),.60), transparent 62%),
+    radial-gradient(380px 220px at 0% 120%, rgba(var(--accent-rgb),.32), transparent 70%),
+    linear-gradient(160deg, #0D1117 0%, color-mix(in srgb, rgb(var(--accent-rgb)) 28%, #1E232B) 100%); }
+.sava-hero .sava-eyebrow { background: rgba(var(--accent-rgb),.25); }
+.sava-eyebrow, .sava-chip { background: rgba(var(--accent-rgb),.10); border-color: rgba(var(--accent-rgb),.28);
+  color: color-mix(in srgb, rgb(var(--accent-rgb)) 80%, #0D1117); }
+.sava-section::before, .sava-section::after { width: 40px;
+  background: linear-gradient(90deg, transparent, rgb(var(--accent-rgb))); }
+.sava-section::after { background: linear-gradient(90deg, rgb(var(--accent-rgb)), transparent); }
+/* cards: white glass with a colored top edge, they lift when touched */
+.sava-panel, [data-testid="stForm"], [data-testid="stExpander"], [data-testid="stMetric"], .sava-step {
+  position: relative; border-color: rgba(var(--accent-rgb),.16);
+  box-shadow: 0 1px 2px rgba(15,23,42,.04), 0 10px 28px rgba(var(--accent-rgb),.10);
+  transition: transform .25s var(--ease), box-shadow .25s var(--ease); }
+.sava-panel::before, [data-testid="stForm"]::before { content: ""; position: absolute; left: 18px; right: 18px;
+  top: 0; height: 4px; border-radius: 0 0 6px 6px;
+  background: linear-gradient(90deg, rgb(var(--accent-rgb)), color-mix(in srgb, rgb(var(--accent-rgb)) 45%, #fff)); }
+.sava-panel:hover, .sava-step:hover, [data-testid="stMetric"]:hover { transform: translateY(-3px);
+  box-shadow: 0 2px 4px rgba(15,23,42,.05), 0 16px 34px rgba(var(--accent-rgb),.18); }
+.sava-panel.soft { background: rgba(var(--accent-rgb),.07); border-color: rgba(var(--accent-rgb),.22); }
+.sava-step b { background: linear-gradient(135deg, rgb(var(--accent-rgb)),
+    color-mix(in srgb, rgb(var(--accent-rgb)) 60%, #0D1117)); color: var(--accent-ink);
+  box-shadow: 0 6px 14px rgba(var(--accent-rgb),.35); }
+.sava-fact { background: rgba(var(--accent-rgb),.06); }
+/* buttons: colored, with depth, a shine on hover and a press bounce */
+[data-testid^="stBaseButton"] { border-radius: 14px; position: relative; overflow: hidden; }
+[data-testid^="stBaseButton-primary"] {
+  background: linear-gradient(135deg, color-mix(in srgb, rgb(var(--accent-rgb)) 88%, #fff) 0%,
+    rgb(var(--accent-rgb)) 45%, color-mix(in srgb, rgb(var(--accent-rgb)) 72%, #0D1117) 100%);
+  box-shadow: 0 10px 24px rgba(var(--accent-rgb),.34), inset 0 1px 0 rgba(255,255,255,.25); }
+[data-testid^="stBaseButton-primary"]::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(115deg, transparent 30%, rgba(255,255,255,.35) 50%, transparent 70%);
+  transform: translateX(-130%); transition: transform .7s var(--ease); }
+[data-testid^="stBaseButton-primary"]:hover::after { transform: translateX(130%); }
+[data-testid^="stBaseButton-primary"]:hover { background: linear-gradient(135deg, rgb(var(--accent-rgb)) 0%,
+    color-mix(in srgb, rgb(var(--accent-rgb)) 66%, #0D1117) 100%); }
+[data-testid^="stBaseButton-secondary"] { background: rgba(255,255,255,.85);
+  border: 1.5px solid rgba(var(--accent-rgb),.35); color: color-mix(in srgb, rgb(var(--accent-rgb)) 75%, #0D1117);
+  box-shadow: 0 4px 12px rgba(var(--accent-rgb),.10); }
+[data-testid^="stBaseButton-secondary"] p { color: inherit; }
+[data-testid^="stBaseButton-secondary"]:hover { background: rgba(var(--accent-rgb),.10);
+  border-color: rgb(var(--accent-rgb)); box-shadow: 0 8px 18px rgba(var(--accent-rgb),.18); }
+[data-testid^="stBaseButton"]:active { animation: sava-press .28s var(--ease); }
+[data-testid="stFormSubmitButton"] [data-testid^="stBaseButton-primary"] { animation: sava-breathe 2.8s ease-in-out 1.2s 3; }
+/* Cliente · Mostrador · Administración: a colored pill bar */
+.st-key-viewswitch [data-testid="stButtonGroup"] > div { gap: 6px; padding: 6px; border-radius: 18px;
+  background: rgba(255,255,255,.75); border: 1px solid rgba(var(--accent-rgb),.2);
+  box-shadow: 0 8px 24px rgba(var(--accent-rgb),.14); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.st-key-viewswitch button { border: 0; background: transparent; color: var(--muted);
+  transition: background .25s var(--ease), color .25s, transform .2s var(--ease), box-shadow .25s; }
+.st-key-viewswitch button:hover { background: rgba(var(--accent-rgb),.10); color: rgb(var(--accent-rgb)); }
+.st-key-viewswitch button[kind="segmented_controlActive"] { color: var(--accent-ink);
+  background: linear-gradient(135deg, rgb(var(--accent-rgb)), color-mix(in srgb, rgb(var(--accent-rgb)) 70%, #0D1117));
+  box-shadow: 0 8px 18px rgba(var(--accent-rgb),.38); animation: sava-pop .35s var(--ease) both; }
+.st-key-viewswitch button[kind="segmented_controlActive"] p { color: var(--accent-ink); }
+/* tabs and inputs in the business color */
+[data-testid="stTabs"] [role="tablist"] { background: rgba(var(--accent-rgb),.08); border-color: rgba(var(--accent-rgb),.18); }
+[data-testid="stTab"][aria-selected="true"] { color: rgb(var(--accent-rgb));
+  box-shadow: 0 6px 16px rgba(var(--accent-rgb),.18); }
+[data-testid="stTab"][aria-selected="true"] p { color: color-mix(in srgb, rgb(var(--accent-rgb)) 80%, #0D1117); }
+[data-testid="stTabs"] [role="tabpanel"] { animation: sava-up .35s var(--ease) both; }
+[data-testid="stTextInput"] [data-baseweb="input"], [data-testid="stNumberInput"] [data-baseweb="input"] {
+  background: #fff; border-color: rgba(var(--accent-rgb),.28); }
+.st-key-codebox { border-color: rgba(var(--accent-rgb),.55);
+  background: linear-gradient(160deg, rgba(var(--accent-rgb),.14), rgba(255,255,255,.9)); }
+.sava-codehead i { background: rgba(var(--accent-rgb),.16); }
+.st-key-refreshbar [data-testid^="stBaseButton"] { background: rgba(255,255,255,.85);
+  border-color: rgba(var(--accent-rgb),.3); color: rgb(var(--accent-rgb)); }
+.st-key-refreshbar [data-testid^="stBaseButton"]:hover svg, .st-key-refreshbar [data-testid^="stBaseButton"]:hover span {
+  transition: transform .5s var(--ease); transform: rotate(180deg); }
+.sava-brandcard { background: rgba(255,255,255,.7); border-color: rgba(var(--accent-rgb),.16); }
 /* ---------- keyframes ---------- */
 @keyframes sava-land { 0% { opacity: 0; transform: translateY(-60px) scale(1.8) rotate(-25deg); }
   60% { opacity: 1; transform: translateY(4px) scale(.92) rotate(6deg); }
@@ -385,6 +471,9 @@ a.sava-btn.ghost { background: #fff; border: 1px solid var(--line-strong); color
   50% { box-shadow: 0 0 0 12px rgba(253,230,138,0); } }
 @keyframes sava-float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
 @keyframes sava-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes sava-press { 0% { transform: scale(1); } 40% { transform: scale(.95); } 100% { transform: scale(1); } }
+@keyframes sava-breathe { 0%,100% { box-shadow: 0 10px 24px rgba(var(--accent-rgb),.34); }
+  50% { box-shadow: 0 10px 24px rgba(var(--accent-rgb),.34), 0 0 0 8px rgba(var(--accent-rgb),.14); } }
 @keyframes sava-up { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 @keyframes sava-pop { 0% { opacity: 0; transform: scale(.6); } 70% { transform: scale(1.06); }
   100% { opacity: 1; transform: scale(1); } }

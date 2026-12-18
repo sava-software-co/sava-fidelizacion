@@ -2,7 +2,7 @@
 
 Usage: python scripts/make_brand_assets.py /path/to/LOGO-SAVA
 
-Reads the official artwork ("LOGO COLIBRI.png" and "LOGO.jpg") and writes, into ``assets/``:
+Reads the official artwork ("LOGO COLIBRI.png" and "LOGO.jpg") and writes, into ``static/``:
 - ``sava-colibri.png``: white hummingbird on transparent background.
 - ``sava-logo-blanco.png``: white hummingbird + SAVA wordmark on transparent background.
 - ``sava-icon.png``: hummingbird on a rounded blue square (favicon / app icon).
@@ -16,7 +16,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw
 
-ASSETS = Path(__file__).resolve().parent.parent / "assets"
+ASSETS = Path(__file__).resolve().parent.parent / "static"
 
 
 def _white_cutout(img: Image.Image, low: float, high: float) -> Image.Image:
