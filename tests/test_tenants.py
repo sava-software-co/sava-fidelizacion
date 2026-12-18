@@ -173,3 +173,11 @@ def test_local_store(tmp_path, clock) -> None:
         store.put_file(b"x", "stale", "m")
     assert created_label(made.tenant) == "01/12/2026"
     assert created_label(Tenant(slug="ab1", name="x", data_path="y")) == ""
+
+
+def test_registry_cannot_point_a_business_at_another_file(clock) -> None:
+    store = MemoryBlobStore()
+    tampered = Tenant(slug="uno-1", name="Uno", data_path="data/loyalty.xlsx")
+    store.put_file(dump_registry([tampered]), None, "m")
+    d = TenantDirectory(store, DEFAULT, clock, data_dir="data", default_pins=("1", "2"))
+    assert d.get("uno-1").data_path == "data/negocios/uno-1.xlsx"

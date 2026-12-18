@@ -230,7 +230,11 @@ class TenantDirectory:
         if got is None:
             return [], None
         content, sha = got
-        return parse_registry(content), sha
+        # The file never decides where data lives: the path always follows the slug.
+        tenants = [
+            replace(t, data_path=self.data_path_for(t.slug)) for t in parse_registry(content)
+        ]
+        return tenants, sha
 
     def others(self) -> list[Tenant]:
         """Registered tenants (cached a few seconds so pages do not hit storage every run)."""
