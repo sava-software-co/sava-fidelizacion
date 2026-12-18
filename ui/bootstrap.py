@@ -272,6 +272,36 @@ def page_setup(
     ``audience`` picks the chrome: customers get the branded hero, staff get a compact header
     with the navigation row.
     """
+    ctx, business = _start(title)
+    pill = {CUSTOMER: "Programa de fidelización", STAFF: "Mostrador", ADMIN: "Administración"}
+    st.markdown(brand.topbar_html("Fidelización", pill.get(audience, "")), unsafe_allow_html=True)
+    refresh_button(ctx)
+    if audience != CUSTOMER:
+        render_staff_nav()
+    _chrome(ctx, business, audience, require_business, tagline, eyebrow)
+    return ctx, business
+
+
+AUDIENCE_OF_VIEW = {"cliente": CUSTOMER, "mostrador": STAFF, "admin": ADMIN}
+
+
+def one_screen_setup(default_view: str) -> tuple[Context, Business | None, str]:
+    """Start of the one-screen app: Cliente, Mostrador and Administración share one page.
+
+    Returns the context, the business and the view picked in the selector at the top.
+    """
+    ctx, business = _start("Fidelización")
+    topbar = st.empty()
+    refresh_button(ctx)
+    view = view_switcher(default_view)
+    audience = AUDIENCE_OF_VIEW[view]
+    pill = {CUSTOMER: "Programa de fidelización", STAFF: "Mostrador", ADMIN: "Administración"}
+    topbar.markdown(brand.topbar_html("Fidelización", pill[audience]), unsafe_allow_html=True)
+    _chrome(ctx, business, audience, view != "admin", "", "")
+    return ctx, business, view
+
+
+def _start(title: str) -> tuple[Context, Business | None]:
     business = None
     with contextlib.suppress(Exception):  # config problems are reported by load_context() below
         business = _context().service.get_business()
@@ -286,10 +316,17 @@ def page_setup(
         unsafe_allow_html=True,
     )
     ctx = load_context()
-    business = ctx.service.get_business()
-    pill = {CUSTOMER: "Programa de fidelización", STAFF: "Mostrador", ADMIN: "Administración"}
-    st.markdown(brand.topbar_html("Fidelización", pill.get(audience, "")), unsafe_allow_html=True)
-    refresh_button(ctx)
+    return ctx, ctx.service.get_business()
+
+
+def _chrome(
+    ctx: Context,
+    business: Business | None,
+    audience: str,
+    require_business: bool,
+    tagline: str,
+    eyebrow: str,
+) -> None:
     if audience == CUSTOMER:
         if business is not None:
             render_brand(
@@ -297,21 +334,16 @@ def page_setup(
             )
         elif require_business:
             render_brand(None, tagline="Tu tarjeta de sellos digital", eyebrow="Próximamente")
+    elif business is not None:
+        render_brand(business, compact=True)
     else:
-        render_staff_nav()
-        if business is not None:
-            render_brand(business, compact=True)
-        else:
-            render_brand(
-                None, tagline="Configura tu programa de fidelización", eyebrow="Primer paso"
-            )
+        render_brand(None, tagline="Configura tu programa de fidelización", eyebrow="Primer paso")
     if business is None and require_business:
-        st.info("El negocio aún no está configurado. Entra a **Admin** para empezar.")
-        if st.button("Ir a Admin", type="primary", width="stretch"):
-            st.switch_page("pages/3_Admin.py", query_params=current_query())
+        st.info("El negocio aún no está configurado. Entra a **Administración** para empezar.")
+        if st.button("Ir a Administración", type="primary", width="stretch"):
+            go_to_view("admin")
         render_footer()
         st.stop()
-    return ctx, business
 
 
 def _rule_tagline(ctx: Context) -> str:
@@ -389,6 +421,48 @@ def render_staff_nav() -> None:
     with st.container(key="staffnav"):
         for col, (page, label, icon) in zip(st.columns(3), links, strict=True):
             safe_page_link(page, label, icon, container=col)
+
+
+VIEW_PARAM = "vista"
+VIEWS = {"cliente": "👤 Cliente", "mostrador": "🧾 Mostrador", "admin": "⚙️ Administración"}
+_NEXT_VIEW = "_next_view"
+
+
+def go_to_view(view: str) -> None:
+    """Switch the one-screen selector to another view (Cliente, Mostrador, Administración)."""
+    if view in VIEWS:
+        st.session_state[_NEXT_VIEW] = view
+        st.rerun()
+
+
+def view_switcher(default: str) -> str:
+    """Segmented control at the top: the three views live on one screen, no page changes.
+
+    The first view comes from ``?vista=`` (or the route that was opened) and the choice is
+    written back to the address so a reload keeps it.
+    """
+    key = f"view_switch_{default}"
+    pending = st.session_state.pop(_NEXT_VIEW, None)
+    if pending in VIEWS:
+        st.session_state[key] = pending
+    elif key not in st.session_state:
+        asked = str(st.query_params.get(VIEW_PARAM, "")).strip().lower()
+        st.session_state[key] = asked if asked in VIEWS else default
+    with st.container(key="viewswitch"):
+        chosen = st.segmented_control(
+            "Vista",
+            list(VIEWS),
+            format_func=VIEWS.get,
+            key=key,
+            label_visibility="collapsed",
+            width="stretch",
+        )
+    if chosen not in VIEWS:  # clicking the selected option again unselects it: keep the view
+        chosen = st.session_state.get(f"{key}_last", default)
+    st.session_state[f"{key}_last"] = chosen
+    if st.query_params.get(VIEW_PARAM) != chosen:
+        st.query_params[VIEW_PARAM] = chosen
+    return chosen
 
 
 def render_footer() -> None:

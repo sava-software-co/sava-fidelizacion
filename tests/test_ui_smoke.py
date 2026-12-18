@@ -229,7 +229,7 @@ def test_unconfigured_business_offers_a_way_into_admin(tmp_path) -> None:
     empty = {**SECRETS, "excel_path": str(tmp_path / "empty.xlsx")}
     at = run("app.py", empty)
     assert not at.exception
-    assert any(b.label == "Ir a Admin" for b in at.button)
+    assert any(b.label == "Ir a Administración" for b in at.button)
 
 
 def _raise_stale_not_found(self, phone):  # noqa: ARG001 - signature mirrors get_progress
@@ -366,3 +366,40 @@ def test_counter_types_the_amount_before_generating_the_code(purchase_secrets) -
     next(b for b in at.button if b.key == "gen_mostrador").click().run()
     assert not at.exception and not at.error
     assert any("75.000" in c.value for c in at.caption)
+
+
+def test_one_screen_has_the_three_views_on_top(secrets) -> None:
+    at = run("app.py", secrets)
+    switch = at.button_group(key="view_switch_cliente")
+    assert len(switch.options) == 3
+    assert switch.value == "cliente"
+    # Choosing Administración stays on the same page and asks for the admin PIN
+    switch.set_value("admin").run()
+    assert not at.exception
+    assert any(t.label == "PIN" for t in at.text_input)
+    assert "admin" in str(at.query_params.get("vista"))
+
+
+@pytest.mark.parametrize(
+    ("page", "view"), [("pages/2_Mostrador.py", "mostrador"), ("pages/3_Admin.py", "admin")]
+)
+def test_old_routes_open_the_one_screen_on_their_view(page, view, secrets) -> None:
+    at = run(page, secrets)
+    assert not at.exception
+    assert at.button_group(key=f"view_switch_{view}").value == view
+
+
+def test_vista_param_picks_the_first_view(secrets) -> None:
+    at = AppTest.from_file(str(ROOT / "app.py"), default_timeout=15)
+    at.secrets.update(secrets)
+    at.query_params["vista"] = "mostrador"
+    at.run()
+    assert at.button_group(key="view_switch_cliente").value == "mostrador"
+
+
+def test_staff_login_in_one_view_does_not_unlock_admin(secrets) -> None:
+    at = _login("pages/2_Mostrador.py", "1111", secrets)
+    assert not any(t.label == "PIN" for t in at.text_input)  # inside the counter now
+    at.button_group(key="view_switch_mostrador").set_value("admin").run()
+    assert not at.exception
+    assert any(t.label == "PIN" for t in at.text_input)  # admin still asks for its own PIN

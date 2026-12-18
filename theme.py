@@ -61,9 +61,9 @@ header[data-testid="stHeader"], [data-testid="stToolbar"], [data-testid="stToolb
 [data-testid="stMainMenu"], #MainMenu, [data-testid="stAppDeployButton"],
 [data-testid="stStatusWidget"], [data-testid="stDecoration"], [class*="viewerBadge"],
 footer { display: none !important; visibility: hidden !important; }
-/* Zoomed out ~20% so nothing feels cramped; 17.5px x .8 = 14px body text on screen */
+/* Zoomed out ~15% so nothing feels cramped; 17.5px x .85 = 14.9px body text on screen */
 [data-testid="stMainBlockContainer"] {
-  zoom: .8; max-width: 1400px; padding: 1rem 2rem 3rem; animation: sava-fade .45s var(--ease) both; }
+  zoom: .85; max-width: 1320px; padding: 1rem 2rem 3rem; animation: sava-fade .45s var(--ease) both; }
 [data-testid="stSidebarNav"] { display: none; }
 a { color: var(--sava); }
 
@@ -142,7 +142,7 @@ a { color: var(--sava); }
 
 /* ---------- inputs / buttons ---------- */
 [data-testid="stTextInput"] input, [data-testid="stNumberInput"] input, textarea {
-  font-size: 20px; min-height: 2.9rem; color: var(--text); } /* 20px x .8 = 16px: no iOS auto-zoom */
+  font-size: 19px; min-height: 2.9rem; color: var(--text); } /* 19px x .85 = 16.2px: no iOS auto-zoom */
 [data-testid="stTextInput"] [data-baseweb="input"], [data-testid="stNumberInput"] [data-baseweb="input"] {
   border-radius: 12px; background: #F8FAFC; border-color: #D6DEEA; }
 [data-testid="stTextInput"] [data-baseweb="input"]:focus-within,
@@ -186,6 +186,13 @@ a.sava-btn.ghost { background: #fff; border: 1px solid var(--line-strong); color
 [data-testid="stTabs"] [role="tabpanel"] { padding-top: 14px; }
 
 /* ---------- rows that must stay on one line on phones (container key => .st-key-*) ---------- */
+/* One-screen selector: Cliente · Mostrador · Administración */
+.st-key-viewswitch { max-width: 680px; margin: 2px auto 14px; }
+.st-key-viewswitch [data-testid="stButtonGroup"] { width: 100%; }
+.st-key-viewswitch button { flex: 1 1 0; min-height: 2.8rem; font-weight: 700; border-radius: 12px; }
+.st-key-viewswitch button[kind="segmented_controlActive"] {
+  background: var(--accent); border-color: var(--accent); color: #fff; }
+.st-key-viewswitch button[kind="segmented_controlActive"] p { color: #fff; }
 .st-key-staffnav [data-testid="stHorizontalBlock"], .st-key-sessionbar [data-testid="stHorizontalBlock"] {
   flex-wrap: nowrap; gap: 8px; }
 .st-key-staffnav [data-testid="stColumn"], .st-key-sessionbar [data-testid="stColumn"] { min-width: 0; }
