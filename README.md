@@ -48,7 +48,7 @@ Ver `.streamlit/secrets.example.toml`. Obligatorios: `staff_pin`, `admin_pin` (d
 
 1. **Admin → Negocio**: nombre, logo, color, WhatsApp, enlace de pago (`https://…`), URL de la política de datos, vigencia del código.
 2. **Admin → Regla**: tipo (visita/compra), sellos requeridos, premio, compra mínima en COP, horas mínimas entre sellos, vigencia de sellos y si los sellos de versiones anteriores siguen contando.
-3. (Opcional) **Admin → Datos → Cargar datos demo** para probar con "Barbería Demo" o "Perfumería Demo" (clientes ficticios `+573000000001`…). También existe `scripts/seed_demo.py` para desarrolladores.
+3. (Opcional) Para una demo, en la página **Negocios** (PIN maestro) crea el negocio eligiendo **Datos de ejemplo**: Barbería, Perfumería o Celulares y tecnología. Carga la regla, el premio y 6 clientes ficticios (`+573000000001`…). También puedes escribir los PIN del mostrador y de administración (solo números, 6 a 12 dígitos); si los dejas vacíos se generan solos. `scripts/seed_demo.py` hace lo mismo desde la terminal para desarrolladores.
 
 ## Reglas de negocio
 

@@ -80,6 +80,56 @@ def test_create_gives_own_file_and_hashed_pins(directory: TenantDirectory) -> No
     assert [x.slug for x in directory.all()] == [DEFAULT_SLUG, "el-paisa"]
 
 
+def test_create_with_chosen_pins(directory: TenantDirectory) -> None:
+    made = directory.create("Uno", "uno-1", staff_pin="482913", admin_pin="71940362")
+    assert (made.staff_pin, made.admin_pin) == ("482913", "71940362")
+    assert directory.check_pin("uno-1", "staff", "482913")
+    assert directory.check_pin("uno-1", "admin", "71940362")
+    assert not directory.check_pin("uno-1", "admin", "482913")
+    raw = directory._store.get_file()[0].decode()
+    assert "482913" not in raw and "71940362" not in raw  # only salted hashes are stored
+
+
+def test_one_chosen_pin_and_one_generated(directory: TenantDirectory) -> None:
+    only_staff = directory.create("Uno", "uno-1", staff_pin="482913")
+    assert only_staff.staff_pin == "482913"
+    assert len(only_staff.admin_pin) == 8 and only_staff.admin_pin.isdigit()
+    only_admin = directory.create("Dos", "dos-2", admin_pin="71940362")
+    assert only_admin.admin_pin == "71940362"
+    assert len(only_admin.staff_pin) == 6
+
+
+def test_chosen_pins_are_validated(directory: TenantDirectory) -> None:
+    for bad in ("12345", "1" * 13, "abc123", "48 2913", "٣٤٥٦٧٨", "111111", "123456", "654321"):
+        with pytest.raises(TenantError, match="mostrador"):
+            directory.create("Uno", "uno-1", staff_pin=bad)
+    with pytest.raises(TenantError, match="administración"):
+        directory.create("Uno", "uno-1", admin_pin="1234")
+    with pytest.raises(TenantError, match="distintos"):
+        directory.create("Uno", "uno-1", staff_pin="482913", admin_pin="482913")
+    assert directory.others() == []  # nothing was created by the failed attempts
+
+
+def test_generated_pin_never_equals_the_chosen_one(directory: TenantDirectory, monkeypatch) -> None:
+    from sava_loyalty import tenants
+
+    # the first generated admin PIN collides with the chosen staff PIN: it must be drawn again
+    values = iter(["48291370", "71940362"])
+    monkeypatch.setattr(tenants, "generate_pin", lambda digits: next(values))
+    assert tenants.choose_pins(staff_pin="48291370") == ("48291370", "71940362")
+
+
+def test_reset_with_chosen_pins(directory: TenantDirectory) -> None:
+    directory.create("Uno", "uno-1")
+    made = directory.reset_pins("uno-1", staff_pin="593018", admin_pin="40817259")
+    assert directory.check_pin("uno-1", "staff", "593018")
+    assert directory.check_pin("uno-1", "admin", "40817259")
+    assert (made.staff_pin, made.admin_pin) == ("593018", "40817259")
+    with pytest.raises(TenantError):
+        directory.reset_pins("uno-1", staff_pin="111111")
+    assert directory.check_pin("uno-1", "staff", "593018")  # a rejected reset changes nothing
+
+
 def test_create_rejects_bad_input(directory: TenantDirectory) -> None:
     directory.create("Uno", "uno-1")
     with pytest.raises(TenantError, match="Ya existe"):

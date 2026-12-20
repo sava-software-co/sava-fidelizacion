@@ -7,6 +7,7 @@ import html
 import streamlit as st
 
 from sava_loyalty import html_blocks as blocks
+from sava_loyalty.demo import DEMO_KINDS, DEMO_LABELS, DEMO_PRESETS, seed_demo
 from sava_loyalty.models import Business, new_id
 from sava_loyalty.qr import app_base_url, business_link, qr_svg
 from sava_loyalty.tenants import Tenant, TenantError, created_label, suggest_slug
@@ -88,8 +89,74 @@ if shown:
     render_footer()
     st.stop()
 
+
 # ------------------------------------------------------------------ create
+def create_business(
+    name: str, slug: str, demo_kind: str | None, staff_pin: str, admin_pin: str
+) -> None:
+    """Create the business (with demo data if asked), show its PINs once and redraw."""
+    try:
+        made = directory.create(
+            name,
+            slug.strip() or suggest_slug(name),
+            nfc_enabled=True,
+            staff_pin=staff_pin.strip() or None,
+            admin_pin=admin_pin.strip() or None,
+        )
+    except TenantError as exc:
+        st.error(str(exc))
+        return
+    try:  # the business card, so the client's admin only has to set the rule
+        ctx = context_for(made.tenant.slug)
+        if demo_kind:
+            seed_demo(ctx.repo, ctx.service, demo_kind, sh.clock(), business_name=made.tenant.name)
+        else:
+            ctx.service.save_business(Business(id=new_id("biz"), name=made.tenant.name))
+    except Exception:  # noqa: BLE001 - the owner can still name it in Admin
+        st.warning("El negocio quedó creado; termina sus datos en su página de Admin.")
+    st.session_state[NEW_PINS] = {
+        "slug": made.tenant.slug,
+        "name": made.tenant.name,
+        "staff": made.staff_pin,
+        "admin": made.admin_pin,
+    }
+    st.rerun()
+
+
+section("Demos listos")
+st.caption(
+    "Un clic crea el negocio con su enlace, sus datos de ejemplo y sus PIN. Cuando el cliente "
+    "mande logo y colores, se personaliza en su página de Administración."
+)
+taken = {t.slug for t in directory.all()}
+for demo_kind, (demo_name, demo_slug) in DEMO_PRESETS.items():
+    with st.container(border=True):
+        if demo_slug in taken:
+            st.markdown(f"**{html.escape(demo_name)}** · ya creado · `?n={demo_slug}`")
+            continue
+        st.markdown(f"**{html.escape(demo_name)}** · {DEMO_LABELS[demo_kind]} · `?n={demo_slug}`")
+        with st.form(f"preset_{demo_kind}", clear_on_submit=False, border=False):
+            preset_a, preset_b = st.columns(2)
+            preset_staff = preset_a.text_input(
+                "PIN del mostrador (opcional)",
+                key=f"preset_staff_{demo_kind}",
+                max_chars=12,
+                placeholder="Vacío = automático",
+                help="Solo números, de 6 a 12 dígitos.",
+            )
+            preset_admin = preset_b.text_input(
+                "PIN de administración (opcional)",
+                key=f"preset_admin_{demo_kind}",
+                max_chars=12,
+                placeholder="Vacío = automático",
+                help="Solo números, de 6 a 12 dígitos. Distinto al del mostrador.",
+            )
+            if st.form_submit_button(f"Crear {demo_name}", type="primary", width="stretch"):
+                create_business(demo_name, demo_slug, demo_kind, preset_staff, preset_admin)
+
 section("Nuevo negocio")
+NO_DEMO = "Sin datos de ejemplo (negocio vacío)"
+DEMO_CHOICES = [NO_DEMO, *(DEMO_LABELS[k] for k in DEMO_KINDS)]
 with st.form("new_business", clear_on_submit=False):
     name = st.text_input("Nombre del negocio", max_chars=60, placeholder="Barbería El Paisa")
     slug = st.text_input(
@@ -98,25 +165,28 @@ with st.form("new_business", clear_on_submit=False):
         placeholder="barberia-el-paisa",
         help="Va al final del enlace: ?n=barberia-el-paisa. Si lo dejas vacío, sale del nombre.",
     )
+    demo_label = st.selectbox(
+        "Datos de ejemplo",
+        DEMO_CHOICES,
+        help="Para una demo: carga la regla, el premio y 6 clientes ficticios ya listos.",
+    )
+    pin_a, pin_b = st.columns(2)
+    staff_pin = pin_a.text_input(
+        "PIN del mostrador (opcional)",
+        max_chars=12,
+        placeholder="Vacío = automático",
+        help="Solo números, de 6 a 12 dígitos.",
+    )
+    admin_pin = pin_b.text_input(
+        "PIN de administración (opcional)",
+        max_chars=12,
+        placeholder="Vacío = automático",
+        help="Solo números, de 6 a 12 dígitos. Distinto al del mostrador.",
+    )
     create = st.form_submit_button("Crear negocio", type="primary", width="stretch")
 if create:
-    try:
-        made = directory.create(name, slug.strip() or suggest_slug(name), nfc_enabled=True)
-    except TenantError as exc:
-        st.error(str(exc))
-    else:
-        try:  # the business card, so the client's admin only has to set the rule
-            ctx = context_for(made.tenant.slug)
-            ctx.service.save_business(Business(id=new_id("biz"), name=made.tenant.name))
-        except Exception:  # noqa: BLE001 - the owner can still name it in Admin
-            st.warning("El negocio quedó creado; termina sus datos en su página de Admin.")
-        st.session_state[NEW_PINS] = {
-            "slug": made.tenant.slug,
-            "name": made.tenant.name,
-            "staff": made.staff_pin,
-            "admin": made.admin_pin,
-        }
-        st.rerun()
+    chosen_kind = next((k for k in DEMO_KINDS if DEMO_LABELS[k] == demo_label), None)
+    create_business(name, slug, chosen_kind, staff_pin, admin_pin)
 
 # ------------------------------------------------------------------ list
 section("Negocios")
@@ -138,17 +208,32 @@ for tenant in directory.all():
         if c1.button("Nuevos PIN", key=f"pins_{tenant.slug}", width="stretch"):
             st.session_state[f"confirm_pins_{tenant.slug}"] = True
         if st.session_state.get(f"confirm_pins_{tenant.slug}"):
-            st.info("Los PIN actuales dejarán de funcionar.")
+            st.info("Los PIN actuales dejarán de funcionar. Deja vacío lo que quieras automático.")
+            new_a, new_b = st.columns(2)
+            new_staff = new_a.text_input(
+                "Nuevo PIN del mostrador", key=f"new_staff_{tenant.slug}", max_chars=12
+            )
+            new_admin = new_b.text_input(
+                "Nuevo PIN de administración", key=f"new_admin_{tenant.slug}", max_chars=12
+            )
             if st.button("Sí, crear nuevos PIN", key=f"pins_ok_{tenant.slug}", type="primary"):
-                made = directory.reset_pins(tenant.slug)
-                st.session_state.pop(f"confirm_pins_{tenant.slug}", None)
-                st.session_state[NEW_PINS] = {
-                    "slug": tenant.slug,
-                    "name": tenant.name,
-                    "staff": made.staff_pin,
-                    "admin": made.admin_pin,
-                }
-                st.rerun()
+                try:
+                    made = directory.reset_pins(
+                        tenant.slug,
+                        staff_pin=new_staff.strip() or None,
+                        admin_pin=new_admin.strip() or None,
+                    )
+                except TenantError as exc:
+                    st.error(str(exc))
+                else:
+                    st.session_state.pop(f"confirm_pins_{tenant.slug}", None)
+                    st.session_state[NEW_PINS] = {
+                        "slug": tenant.slug,
+                        "name": tenant.name,
+                        "staff": made.staff_pin,
+                        "admin": made.admin_pin,
+                    }
+                    st.rerun()
         label = "Pausar" if tenant.active else "Activar"
         if c2.button(label, key=f"active_{tenant.slug}", width="stretch"):
             directory.set_active(tenant.slug, not tenant.active)

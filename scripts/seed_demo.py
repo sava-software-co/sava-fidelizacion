@@ -1,8 +1,8 @@
 """Seed demo data into an Excel file (developer convenience).
 
-The same operation is available from the web app: Admin -> Datos -> "Cargar datos demo".
+The same operation is available from the web app: Negocios -> Nuevo negocio -> "Datos de ejemplo".
 
-Usage: python scripts/seed_demo.py --kind barberia|perfumeria [--path data/demo.xlsx]
+Usage: python scripts/seed_demo.py --kind barberia|perfumeria|celulares [--path data/demo.xlsx]
 """
 
 from __future__ import annotations
