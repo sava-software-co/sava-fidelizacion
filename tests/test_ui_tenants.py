@@ -130,6 +130,53 @@ def test_negocios_page_is_for_sava_only_and_creates_a_business(env) -> None:
     assert not any(c.value == shown[0] for c in at.code)  # PINs are shown only once
 
 
+def _fill(at: AppTest, **fields: str) -> None:
+    by_label = {t.label: t for t in at.text_input}
+    for label, value in fields.items():
+        by_label[label].set_value(value)
+
+
+def test_negocios_creates_a_demo_with_chosen_pins(env) -> None:
+    at = _submit(run("pages/6_Negocios.py", env), "2222")
+    _fill(
+        at,
+        **{
+            "Nombre del negocio": "Aroma Viva",
+            "PIN del mostrador (opcional)": "482913",
+            "PIN de administración (opcional)": "71940362",
+        },
+    )
+    next(s for s in at.selectbox if s.label == "Datos de ejemplo").select("Perfumería")
+    next(b for b in at.button if b.label == "Crear negocio").click().run()
+    assert not at.exception
+    assert [c.value for c in at.code][:2] == ["482913", "71940362"]
+    data = ExcelRepository(env["dir"] / "negocios" / "aroma-viva.xlsx")
+    assert data.get_business().name == "Aroma Viva"
+    assert len(data.list_customers()) == 6
+    # the chosen PINs open that business and nothing else
+    at = _submit(run("pages/2_Mostrador.py", env, "aroma-viva"), "482913")
+    assert not at.exception and "Sesión" in _texts(at)
+    at = _submit(run("pages/3_Admin.py", env, "aroma-viva"), "71940362")
+    assert not at.exception and "Aroma Viva" in _texts(at)
+    at = _submit(run("pages/3_Admin.py", env, "aroma-viva"), "2222")
+    assert "PIN incorrecto" in _texts(at)
+
+
+def test_negocios_creates_celulares_demo_and_rejects_weak_pins(env) -> None:
+    at = _submit(run("pages/6_Negocios.py", env), "2222")
+    _fill(at, **{"Nombre del negocio": "Tecno Plus", "PIN del mostrador (opcional)": "123456"})
+    next(b for b in at.button if b.label == "Crear negocio").click().run()
+    assert any("fácil de adivinar" in e.value for e in at.error)
+    assert not (env["dir"] / "negocios" / "tecno-plus.xlsx").exists()
+    _fill(at, **{"PIN del mostrador (opcional)": ""})
+    next(s for s in at.selectbox if s.label == "Datos de ejemplo").select("Celulares y tecnología")
+    next(b for b in at.button if b.label == "Crear negocio").click().run()
+    assert not at.exception
+    data = ExcelRepository(env["dir"] / "negocios" / "tecno-plus.xlsx")
+    assert data.get_business().name == "Tecno Plus"
+    assert len(data.list_customers()) == 6
+
+
 def test_deep_links_open_the_right_business(env) -> None:
     made = env["made"]
     at = _submit(run("pages/3_Admin.py", env, "tienda-dos"), made.admin_pin)

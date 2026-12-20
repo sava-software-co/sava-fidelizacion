@@ -31,7 +31,7 @@ Pestaña **Clientes**:
 
 ## Nuevo cliente de SAVA (solo SAVA)
 1. Abre `https://sava-fidelizacion.streamlit.app/Negocios` y escribe el PIN de administración de SAVA.
-2. En **Nuevo negocio** escribe el nombre. El enlace corto es opcional (sale del nombre, por ejemplo `barberia-el-paisa`). Pulsa **Crear negocio**.
+2. En **Nuevo negocio** escribe el nombre. El enlace corto es opcional (sale del nombre, por ejemplo `barberia-el-paisa`). Para una **demo**, elige en **Datos de ejemplo** Barbería, Perfumería o Celulares y tecnología: queda con su regla, su premio y 6 clientes ficticios. Si quieres escoger tú los PIN, escríbelos en **PIN del mostrador** y **PIN de administración** (solo números, 6 a 12 dígitos, distintos entre sí); si los dejas vacíos se generan solos. Pulsa **Crear negocio**.
 3. Anota los dos PIN que salen en pantalla (mostrador y administración) y entrégaselos al dueño. Solo se muestran esa vez.
 4. En la misma pantalla sale su **enlace único** con su QR: `https://sava-fidelizacion.streamlit.app/?n=<enlace>`. Sirve para todos: el cliente lo abre y ve su tarjeta; el personal toca **🧾 Mostrador** y el dueño **⚙️ Administración**, y cada uno escribe su PIN.
 5. Programa el chip NFC con ese enlace: copia el enlace, abre una app para escribir etiquetas NFC en el celular (por ejemplo NFC Tools), elige "Escribir" → "URL" y acerca el chip.
@@ -40,7 +40,7 @@ Pestaña **Clientes**:
 
 Los chips y QR que ya estaban programados con los enlaces antiguos (`/NFC`, `/Mostrador`, `/Admin` o `/Cliente`) siguen funcionando: abren esta misma pantalla. No hace falta volver a grabarlos.
 
-Después, en **Negocios** → **Enlace y QR para el chip NFC** vuelves a ver el enlace de cada negocio. **Nuevos PIN** cambia sus PIN (los anteriores dejan de servir) y **Pausar** cierra su acceso sin borrar sus datos. Cada negocio tiene su propio archivo de datos: ninguno ve los clientes de otro.
+Después, en **Negocios** → **Enlace y QR para el chip NFC** vuelves a ver el enlace de cada negocio. **Nuevos PIN** cambia sus PIN (los anteriores dejan de servir; puedes escribirlos tú o dejarlos automáticos) y **Pausar** cierra su acceso sin borrar sus datos. Cada negocio tiene su propio archivo de datos: ninguno ve los clientes de otro.
 
 ## Importante
 - Los comprobantes de esta app **no son factura**; la factura electrónica sigue en el sistema del negocio.

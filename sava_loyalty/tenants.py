@@ -55,6 +55,8 @@ ADMIN = "admin"
 PBKDF2_ITERATIONS = 200_000
 STAFF_PIN_DIGITS = 6
 ADMIN_PIN_DIGITS = 8
+CUSTOM_PIN_MIN = 6
+CUSTOM_PIN_MAX = 12
 REGISTRY_VERSION = 1
 MAX_RETRIES = 5
 
@@ -125,6 +127,31 @@ def generate_pin(digits: int) -> str:
         pin = "".join(str(secrets.randbelow(10)) for _ in range(digits))
         if not _too_easy(pin):
             return pin
+
+
+def validate_pin(pin: str, label: str) -> str:
+    """A PIN chosen by SAVA: digits only, 6 to 12 of them, not an obvious pattern."""
+    pin = str(pin).strip()
+    if not (pin.isascii() and pin.isdigit() and CUSTOM_PIN_MIN <= len(pin) <= CUSTOM_PIN_MAX):
+        raise TenantError(
+            f"El PIN {label} debe tener solo números, de {CUSTOM_PIN_MIN} a {CUSTOM_PIN_MAX} dígitos."
+        )
+    if _too_easy(pin):
+        raise TenantError(f"El PIN {label} es muy fácil de adivinar (evita 111111 o 123456).")
+    return pin
+
+
+def choose_pins(staff_pin: str | None = None, admin_pin: str | None = None) -> tuple[str, str]:
+    """The (staff, admin) pair: the ones given (validated), random for the rest; never equal."""
+    staff = validate_pin(staff_pin, "del mostrador") if staff_pin else None
+    admin = validate_pin(admin_pin, "de administración") if admin_pin else None
+    if staff and admin and staff == admin:
+        raise TenantError("El PIN del mostrador y el de administración deben ser distintos.")
+    while True:
+        staff_final = staff or generate_pin(STAFF_PIN_DIGITS)
+        admin_final = admin or generate_pin(ADMIN_PIN_DIGITS)
+        if staff_final != admin_final:
+            return staff_final, admin_final
 
 
 # ------------------------------------------------------------------ tenant model
@@ -294,7 +321,16 @@ class TenantDirectory:
                 return updated
         raise RuntimeError("unreachable")  # pragma: no cover
 
-    def create(self, name: str, slug: str, *, nfc_enabled: bool = False) -> NewPins:
+    def create(
+        self,
+        name: str,
+        slug: str,
+        *,
+        nfc_enabled: bool = False,
+        staff_pin: str | None = None,
+        admin_pin: str | None = None,
+    ) -> NewPins:
+        """Add a business. PINs not given are generated; given ones are validated first."""
         name = " ".join(str(name).split())
         slug = str(slug).strip().lower()
         if len(name) < 2 or len(name) > 60:
@@ -306,7 +342,7 @@ class TenantDirectory:
             )
         if slug in RESERVED_SLUGS:
             raise TenantError("Ese enlace está reservado. Elige otro.")
-        staff, admin = generate_pin(STAFF_PIN_DIGITS), generate_pin(ADMIN_PIN_DIGITS)
+        staff, admin = choose_pins(staff_pin, admin_pin)
         tenant = Tenant(
             slug=slug,
             name=name,
@@ -344,8 +380,11 @@ class TenantDirectory:
         self._change(edit, message)
         return result[-1]
 
-    def reset_pins(self, slug: str) -> NewPins:
-        staff, admin = generate_pin(STAFF_PIN_DIGITS), generate_pin(ADMIN_PIN_DIGITS)
+    def reset_pins(
+        self, slug: str, *, staff_pin: str | None = None, admin_pin: str | None = None
+    ) -> NewPins:
+        """Replace both PINs; the ones not given are generated."""
+        staff, admin = choose_pins(staff_pin, admin_pin)
         tenant = self._update(
             slug,
             lambda t: replace(t, staff_pin_hash=hash_pin(staff), admin_pin_hash=hash_pin(admin)),
