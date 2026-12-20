@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from sava_loyalty.demo import DEMO_KINDS, DEMO_LABELS, seed_demo
+from sava_loyalty.demo import DEMO_KINDS, DEMO_LABELS, DEMO_PRESETS, seed_demo
 from tests.conftest import STAFF_PIN
 
 
@@ -41,6 +41,18 @@ def test_seed_uses_the_given_business_name(service, repo, clock) -> None:
     seed_demo(repo, service, "perfumeria", clock(), business_name="  Aroma Viva  ")
     assert service.get_business().name == "Aroma Viva"
     assert service.get_business().primary_color == "#8B5CF6"  # the look still comes from the demo
+
+
+def test_presets_are_valid_links_for_known_demos() -> None:
+    from sava_loyalty.tenants import RESERVED_SLUGS, is_valid_slug
+
+    assert {n: s for n, (_, s) in DEMO_PRESETS.items()} == {
+        "perfumeria": "perfumes-demo",
+        "celulares": "celulares-demo",
+    }
+    for kind, (name, slug) in DEMO_PRESETS.items():
+        assert kind in DEMO_KINDS and name.endswith("Demo")
+        assert is_valid_slug(slug) and slug not in RESERVED_SLUGS
 
 
 def test_every_demo_kind_has_a_unique_label() -> None:

@@ -7,7 +7,7 @@ import html
 import streamlit as st
 
 from sava_loyalty import html_blocks as blocks
-from sava_loyalty.demo import DEMO_KINDS, DEMO_LABELS, seed_demo
+from sava_loyalty.demo import DEMO_KINDS, DEMO_LABELS, DEMO_PRESETS, seed_demo
 from sava_loyalty.models import Business, new_id
 from sava_loyalty.qr import app_base_url, business_link, qr_svg
 from sava_loyalty.tenants import Tenant, TenantError, created_label, suggest_slug
@@ -89,7 +89,71 @@ if shown:
     render_footer()
     st.stop()
 
+
 # ------------------------------------------------------------------ create
+def create_business(
+    name: str, slug: str, demo_kind: str | None, staff_pin: str, admin_pin: str
+) -> None:
+    """Create the business (with demo data if asked), show its PINs once and redraw."""
+    try:
+        made = directory.create(
+            name,
+            slug.strip() or suggest_slug(name),
+            nfc_enabled=True,
+            staff_pin=staff_pin.strip() or None,
+            admin_pin=admin_pin.strip() or None,
+        )
+    except TenantError as exc:
+        st.error(str(exc))
+        return
+    try:  # the business card, so the client's admin only has to set the rule
+        ctx = context_for(made.tenant.slug)
+        if demo_kind:
+            seed_demo(ctx.repo, ctx.service, demo_kind, sh.clock(), business_name=made.tenant.name)
+        else:
+            ctx.service.save_business(Business(id=new_id("biz"), name=made.tenant.name))
+    except Exception:  # noqa: BLE001 - the owner can still name it in Admin
+        st.warning("El negocio quedó creado; termina sus datos en su página de Admin.")
+    st.session_state[NEW_PINS] = {
+        "slug": made.tenant.slug,
+        "name": made.tenant.name,
+        "staff": made.staff_pin,
+        "admin": made.admin_pin,
+    }
+    st.rerun()
+
+
+section("Demos listos")
+st.caption(
+    "Un clic crea el negocio con su enlace, sus datos de ejemplo y sus PIN. Cuando el cliente "
+    "mande logo y colores, se personaliza en su página de Administración."
+)
+taken = {t.slug for t in directory.all()}
+for demo_kind, (demo_name, demo_slug) in DEMO_PRESETS.items():
+    with st.container(border=True):
+        if demo_slug in taken:
+            st.markdown(f"**{html.escape(demo_name)}** · ya creado · `?n={demo_slug}`")
+            continue
+        st.markdown(f"**{html.escape(demo_name)}** · {DEMO_LABELS[demo_kind]} · `?n={demo_slug}`")
+        with st.form(f"preset_{demo_kind}", clear_on_submit=False, border=False):
+            preset_a, preset_b = st.columns(2)
+            preset_staff = preset_a.text_input(
+                "PIN del mostrador (opcional)",
+                key=f"preset_staff_{demo_kind}",
+                max_chars=12,
+                placeholder="Vacío = automático",
+                help="Solo números, de 6 a 12 dígitos.",
+            )
+            preset_admin = preset_b.text_input(
+                "PIN de administración (opcional)",
+                key=f"preset_admin_{demo_kind}",
+                max_chars=12,
+                placeholder="Vacío = automático",
+                help="Solo números, de 6 a 12 dígitos. Distinto al del mostrador.",
+            )
+            if st.form_submit_button(f"Crear {demo_name}", type="primary", width="stretch"):
+                create_business(demo_name, demo_slug, demo_kind, preset_staff, preset_admin)
+
 section("Nuevo negocio")
 NO_DEMO = "Sin datos de ejemplo (negocio vacío)"
 DEMO_CHOICES = [NO_DEMO, *(DEMO_LABELS[k] for k in DEMO_KINDS)]
@@ -121,35 +185,8 @@ with st.form("new_business", clear_on_submit=False):
     )
     create = st.form_submit_button("Crear negocio", type="primary", width="stretch")
 if create:
-    try:
-        made = directory.create(
-            name,
-            slug.strip() or suggest_slug(name),
-            nfc_enabled=True,
-            staff_pin=staff_pin.strip() or None,
-            admin_pin=admin_pin.strip() or None,
-        )
-    except TenantError as exc:
-        st.error(str(exc))
-    else:
-        try:  # the business card, so the client's admin only has to set the rule
-            ctx = context_for(made.tenant.slug)
-            demo_kind = next((k for k in DEMO_KINDS if DEMO_LABELS[k] == demo_label), None)
-            if demo_kind:
-                seed_demo(
-                    ctx.repo, ctx.service, demo_kind, sh.clock(), business_name=made.tenant.name
-                )
-            else:
-                ctx.service.save_business(Business(id=new_id("biz"), name=made.tenant.name))
-        except Exception:  # noqa: BLE001 - the owner can still name it in Admin
-            st.warning("El negocio quedó creado; termina sus datos en su página de Admin.")
-        st.session_state[NEW_PINS] = {
-            "slug": made.tenant.slug,
-            "name": made.tenant.name,
-            "staff": made.staff_pin,
-            "admin": made.admin_pin,
-        }
-        st.rerun()
+    chosen_kind = next((k for k in DEMO_KINDS if DEMO_LABELS[k] == demo_label), None)
+    create_business(name, slug, chosen_kind, staff_pin, admin_pin)
 
 # ------------------------------------------------------------------ list
 section("Negocios")

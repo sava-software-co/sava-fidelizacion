@@ -4,6 +4,7 @@
 - **Demo de Celulares y tecnología** (sellos por compra desde $30.000, premio: vidrio templado e instalación gratis), junto a los de Barbería y Perfumería.
 - **Negocios**: al crear un negocio se puede elegir **Datos de ejemplo** (regla, premio y 6 clientes ficticios listos) y **escribir los PIN** del mostrador y de administración. Se validan (solo números, 6 a 12 dígitos, nada obvio como 111111 o 123456, y distintos entre sí) y se guardan solo como hash. Lo que se deja vacío se genera solo. **Nuevos PIN** también permite elegirlos.
 - El demo usa el nombre que se le dio al negocio, no "… Demo".
+- **Demos listos** en Negocios: un botón crea **Perfumes Demo** (`?n=perfumes-demo`) y otro **Celulares Demo** (`?n=celulares-demo`), con sus datos de ejemplo y PIN opcionales. Una vez creados, el botón desaparece y no se pueden duplicar.
 
 ## 0.6.0 (2026-12-18)
 - **PIN del personal**: el límite de intentos ahora es por navegador (5 errores en 5 minutos bloquean solo ese navegador) más un tope total de 60 errores por hora entre todos. Así un extraño que prueba PIN ya no deja al personal sin entrar, y adivinar el PIN sigue igual de limitado.

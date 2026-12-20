@@ -17,6 +17,13 @@ DEMO_LABELS = {
     "celulares": "Celulares y tecnología",
 }
 
+# Ready-made demo businesses for sales visits: (business name, link slug). The link is
+# ``?n=<slug>``. The name and look are changed later in Admin once the client sends its logo.
+DEMO_PRESETS = {
+    "perfumeria": ("Perfumes Demo", "perfumes-demo"),
+    "celulares": ("Celulares Demo", "celulares-demo"),
+}
+
 _DEMOS: dict[str, dict[str, object]] = {
     "barberia": {
         "id": "demo-barberia",

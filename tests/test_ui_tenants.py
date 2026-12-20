@@ -162,6 +162,52 @@ def test_negocios_creates_a_demo_with_chosen_pins(env) -> None:
     assert "PIN incorrecto" in _texts(at)
 
 
+def _preset_button(at: AppTest, label: str):
+    return next(b for b in at.button if b.label == label)
+
+
+def test_preset_buttons_create_the_two_named_demos(env) -> None:
+    at = _submit(run("pages/6_Negocios.py", env), "2222")
+    assert {b.label for b in at.button} >= {"Crear Perfumes Demo", "Crear Celulares Demo"}
+    by_key = {t.key: t for t in at.text_input if t.key}
+    by_key["preset_staff_perfumeria"].set_value("482913")
+    by_key["preset_admin_perfumeria"].set_value("71940362")
+    _preset_button(at, "Crear Perfumes Demo").click().run()
+    assert not at.exception
+    assert [c.value for c in at.code][:2] == ["482913", "71940362"]
+    perfumes = ExcelRepository(env["dir"] / "negocios" / "perfumes-demo.xlsx")
+    assert perfumes.get_business().name == "Perfumes Demo"
+    assert len(perfumes.list_customers()) == 6
+    next(b for b in at.button if b.label == "Ya los anoté").click().run()
+    # the second demo, with generated PINs
+    _preset_button(at, "Crear Celulares Demo").click().run()
+    assert not at.exception
+    staff, admin = [c.value for c in at.code][:2]
+    assert len(staff) == 6 and len(admin) == 8
+    cel = ExcelRepository(env["dir"] / "negocios" / "celulares-demo.xlsx")
+    assert cel.get_business().name == "Celulares Demo"
+    assert (
+        "vidrio templado"
+        in ExcelRepository(env["dir"] / "negocios" / "celulares-demo.xlsx")
+        .list_rules()[0]
+        .reward_description.lower()
+    )
+    # each demo opens with its own PINs and nobody else's
+    at = _submit(run("pages/2_Mostrador.py", env, "celulares-demo"), staff)
+    assert not at.exception and "Sesión" in _texts(at)
+    at = _submit(run("pages/2_Mostrador.py", env, "perfumes-demo"), staff)
+    assert "PIN incorrecto" in _texts(at)
+
+
+def test_preset_cannot_be_created_twice(env) -> None:
+    at = _submit(run("pages/6_Negocios.py", env), "2222")
+    _preset_button(at, "Crear Perfumes Demo").click().run()
+    next(b for b in at.button if b.label == "Ya los anoté").click().run()
+    assert "Crear Perfumes Demo" not in {b.label for b in at.button}
+    assert "ya creado" in _texts(at)
+    assert "Crear Celulares Demo" in {b.label for b in at.button}
+
+
 def test_negocios_creates_celulares_demo_and_rejects_weak_pins(env) -> None:
     at = _submit(run("pages/6_Negocios.py", env), "2222")
     _fill(at, **{"Nombre del negocio": "Tecno Plus", "PIN del mostrador (opcional)": "123456"})
