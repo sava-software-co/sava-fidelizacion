@@ -29,6 +29,9 @@ class AppConfig:
     github_path: str = "data/loyalty.xlsx"
     github_branch: str = "main"
     master_pin: str = ""  # SAVA's own PIN for the "Negocios" page; defaults to admin_pin
+    # Opt-in: businesses created with "Negocios" keep their data in monthly files (negocios/<slug>/) instead of
+    # one workbook. The main business is never split. See docs/ARQUITECTURA_MULTINEGOCIO.md.
+    github_partitioned: bool = False
 
     @property
     def data_dir(self) -> str:
@@ -88,4 +91,5 @@ class AppConfig:
             github_path=str(secrets.get("github_path", "data/loyalty.xlsx")),
             github_branch=str(secrets.get("github_branch", "main")),
             master_pin=master_pin,
+            github_partitioned=bool(secrets.get("github_partitioned", False)),
         )

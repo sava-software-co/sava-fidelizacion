@@ -239,3 +239,54 @@ def test_negocios_page_shows_one_link_per_business(env) -> None:
     codes = [c.value for c in at.code]
     assert "https://sava-fidelizacion.streamlit.app/?n=tienda-dos" in codes
     assert not any("/Mostrador" in c or "/Admin" in c or "/NFC" in c for c in codes)
+
+
+def test_negocios_shows_github_capacity_and_warns_near_the_limit(env) -> None:
+    at = _submit(run("pages/6_Negocios.py", env), "2222")
+    assert any("Sin escrituras" in c.value for c in at.caption)
+    from sava_loyalty.write_meter import WARN_AT
+    from ui import bootstrap
+
+    for _ in range(WARN_AT):
+        bootstrap.shared().meter.record("org/datos", "negocios/tienda-dos.xlsx")
+    at = run("pages/6_Negocios.py", env, at=at)
+    assert not at.exception
+    assert any("más de" in w.value and "guardados por hora" in w.value for w in at.warning)
+    assert any("negocios/tienda-dos.xlsx" in c.value for c in at.caption)
+
+
+def _github_cfg(**extra):
+    from sava_loyalty.config import AppConfig
+
+    return AppConfig.from_mapping(
+        {
+            "staff_pin": "1111",
+            "admin_pin": "2222",
+            "code_pepper": "p",
+            "storage_backend": "github",
+            "github_repo": "org/datos",
+            "github_token": "tok",
+            "github_path": "data/loyalty.xlsx",
+            **extra,
+        }
+    )
+
+
+def test_partition_is_off_by_default_and_never_applies_to_the_main_business(monkeypatch) -> None:
+    from sava_loyalty.github_store import HttpGitHubClient
+    from sava_loyalty.partitioned_store import PartitionedClient
+    from ui import bootstrap
+
+    monkeypatch.setattr(bootstrap, "GitHubRepository", lambda client: client)
+    assert _github_cfg().github_partitioned is False
+    assert isinstance(
+        bootstrap._build_repo(_github_cfg(), "data/negocios/a.xlsx"), HttpGitHubClient
+    )
+
+    on = _github_cfg(github_partitioned=True)
+    assert on.github_partitioned is True
+    assert isinstance(
+        bootstrap._build_repo(on, None), HttpGitHubClient
+    )  # main business: one file, as always
+    client = bootstrap._build_repo(on, "data/negocios/a.xlsx")
+    assert isinstance(client, PartitionedClient) and client.folder == "data/negocios/a"
