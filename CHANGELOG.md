@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.0 (2026-12-21)
+- **Medidor de capacidad** en «Negocios»: cuenta los guardados a GitHub de la última hora por repositorio y por archivo, y avisa desde 300 (tope recomendado 400; GitHub frena cerca de 500). Cuenta solo lo que guarda esta app.
+- **Partición por mes (opcional, apagada por defecto)**: con `github_partitioned = true` los negocios creados en «Negocios» guardan `negocios/<enlace>/catalogo.xlsx` y un archivo por mes; cada sello reescribe solo el mes en curso. En una simulación de 40 sellos al día en 6 meses, 2.073 MB escritos pasan a 657 MB. El negocio principal no cambia.
+- `scripts/measure_storage.py` (medir) y `scripts/export_business.py` (exportar un negocio a un solo libro: copia de seguridad o entrega).
+- Guía `docs/ARQUITECTURA_MULTINEGOCIO.md` y reglas nuevas en `CLAUDE.md`.
+
 ## 0.7.0 (2026-12-19)
 - **Demo de Celulares y tecnología** (sellos por compra desde $30.000, premio: vidrio templado e instalación gratis), junto a los de Barbería y Perfumería.
 - **Negocios**: al crear un negocio se puede elegir **Datos de ejemplo** (regla, premio y 6 clientes ficticios listos) y **escribir los PIN** del mostrador y de administración. Se validan (solo números, 6 a 12 dígitos, nada obvio como 111111 o 123456, y distintos entre sí) y se guardan solo como hash. Lo que se deja vacío se genera solo. **Nuevos PIN** también permite elegirlos.

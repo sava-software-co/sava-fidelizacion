@@ -25,6 +25,7 @@ from sava_loyalty.config import AppConfig, ConfigError
 from sava_loyalty.fingerprint import source_fingerprint
 from sava_loyalty.github_store import GitHubLocation, GitHubRepository, HttpGitHubClient
 from sava_loyalty.models import Business
+from sava_loyalty.partitioned_store import HttpFileStore, PartitionedClient
 from sava_loyalty.repository import ExcelRepository, GoogleSheetsRepository, Repository
 from sava_loyalty.services import LoyaltyService
 from sava_loyalty.tenants import (
@@ -35,6 +36,7 @@ from sava_loyalty.tenants import (
     TenantDirectory,
     TenantError,
 )
+from sava_loyalty.write_meter import WriteMeter
 from ui import brand
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -60,6 +62,7 @@ class Shared:
     limiter: AttemptLimiter
     pins: SessionLimiter
     lookups: SessionLimiter
+    meter: WriteMeter
 
 
 @dataclass(frozen=True)
@@ -85,24 +88,32 @@ def _resolve_path(path: str) -> Path:
     return p if p.is_absolute() else ROOT / p
 
 
-def _build_repo(cfg: AppConfig, data_path: str | None = None) -> Repository:
+def _build_repo(
+    cfg: AppConfig, data_path: str | None = None, meter: WriteMeter | None = None
+) -> Repository:
     """The data of one business. ``data_path`` is None for the main business."""
     if cfg.storage_backend == "gsheets":
         if data_path is not None:
             raise TenantError("Varios negocios requieren almacenamiento en GitHub o Excel.")
         return GoogleSheetsRepository.from_service_account(cfg.gcp_service_account, cfg.sheet_id)
     if cfg.storage_backend == "github":
+        if data_path is not None and cfg.github_partitioned:
+            # Opt-in: this business keeps catalogo.xlsx + one file per month in negocios/<slug>/.
+            folder = data_path.removesuffix(".xlsx")
+            GitHubLocation(cfg.github_repo, folder, cfg.github_branch)  # validates the path early
+            files = HttpFileStore(cfg.github_token, cfg.github_repo, cfg.github_branch, meter)
+            return GitHubRepository(PartitionedClient(files, folder, legacy_path=data_path))
         location = GitHubLocation(cfg.github_repo, data_path or cfg.github_path, cfg.github_branch)
-        return GitHubRepository(HttpGitHubClient(cfg.github_token, location))
+        return GitHubRepository(HttpGitHubClient(cfg.github_token, location, meter=meter))
     return ExcelRepository(_resolve_path(data_path or cfg.excel_path))
 
 
-def _registry_store(cfg: AppConfig) -> BlobStore | None:
+def _registry_store(cfg: AppConfig, meter: WriteMeter | None = None) -> BlobStore | None:
     """Where the list of businesses lives (next to the data). None: only the main business."""
     name = f"{cfg.data_dir}/negocios.json" if cfg.data_dir else "negocios.json"
     if cfg.storage_backend == "github":
         location = GitHubLocation(cfg.github_repo, name, cfg.github_branch)
-        return HttpGitHubClient(cfg.github_token, location)
+        return HttpGitHubClient(cfg.github_token, location, meter=meter)
     if cfg.storage_backend == "excel":
         return LocalBlobStore(_resolve_path(name))
     return None
@@ -119,8 +130,9 @@ def _shared_for(code_version: str) -> Shared:
         nfc_enabled=cfg.nfc_enabled,
         is_default=True,
     )
+    meter = WriteMeter(system_clock)
     directory = TenantDirectory(
-        _registry_store(cfg),
+        _registry_store(cfg, meter),
         default,
         system_clock,
         data_dir=cfg.data_dir,
@@ -135,6 +147,7 @@ def _shared_for(code_version: str) -> Shared:
         lookups=SessionLimiter(
             system_clock, per_session=6, session_window=600, in_total=150, total_window=3600
         ),
+        meter=meter,
     )
 
 
@@ -145,7 +158,7 @@ def _business_for(
     """Repository + service of one business, built only for a slug the registry knows."""
     shared = _shared_for(code_version)
     tenant_path = None if slug == shared.directory.default.slug else data_path
-    repo = _build_repo(shared.config, tenant_path)
+    repo = _build_repo(shared.config, tenant_path, shared.meter)
     directory = shared.directory
     service = LoyaltyService(
         repo,

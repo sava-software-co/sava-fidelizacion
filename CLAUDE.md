@@ -9,3 +9,22 @@
 - SAVA no emite factura DIAN: todo comprobante dice "Comprobante de fidelización, no es factura."
 - No mostrar precios de SAVA ni el eslogan "Software + IA para pymes".
 - Antes de entregar: `ruff check .`, `ruff format --check .`, `pytest` (cobertura ≥ 90 % en `sava_loyalty/`).
+
+## Varios negocios, un solo repositorio de código
+
+- Un cliente nuevo es una fila en el registro (pantalla «Negocios»), nunca un repositorio de código ni un token nuevo.
+  Máximo 3 negocios por repositorio de datos; más negocios = otro repositorio de datos y otra app con el mismo código.
+- Cada negocio escribe solo en su archivo (`<data_dir>/negocios/<enlace>.xlsx`) o carpeta (`.../<enlace>/`).
+- Todo cliente de GitHub nuevo se crea con el `WriteMeter` de `ui/bootstrap.py`; si no cuenta sus escrituras, el medidor
+  de «Negocios» miente.
+- La partición por mes (`github_partitioned`) es opcional, nunca toca al negocio principal y no se apaga una vez activada.
+- Pasos exactos y cifras medidas: `docs/ARQUITECTURA_MULTINEGOCIO.md`.
+
+| Cuando Joseph diga… | Qué hacer |
+|---|---|
+| «Crea el negocio X» | Pantalla «Negocios». No editar código. Entregar enlace y PIN una sola vez. |
+| «¿Cuánto llevamos?» | Medidor de «Negocios» + `python scripts/measure_storage.py` (receta 5). |
+| «Ya son más de 3 negocios» / «este negocio es muy ocupado» | Receta 6: otro repositorio de datos y otra app, mismo código. |
+| «Ahorra espacio» | Receta 7 (`github_partitioned`). |
+| «Entrega al cliente (mes 6)» | Receta 8. |
+

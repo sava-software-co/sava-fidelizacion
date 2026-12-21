@@ -28,6 +28,7 @@ from .repository import (
     workbook_to_data,
 )
 from .tenants import StoreConflictError
+from .write_meter import WriteMeter
 
 API = "https://api.github.com"
 _REPO_RE = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
@@ -65,16 +66,25 @@ class GitHubLocation:
 class HttpGitHubClient:
     """Minimal Contents-API client on urllib (no extra dependency)."""
 
-    def __init__(self, token: str, location: GitHubLocation, timeout: float = 20) -> None:
+    def __init__(
+        self,
+        token: str,
+        location: GitHubLocation,
+        timeout: float = 20,
+        meter: WriteMeter | None = None,
+    ) -> None:
         if not token:
             raise ValueError("Falta el token de GitHub.")
         self._token = token
         self._loc = location
         self._timeout = timeout
+        self._meter = meter  # counts every write attempt (see write_meter.py)
         # Last file seen + its ETag: an unchanged file then costs a tiny 304 answer
         # instead of downloading the whole workbook again (and 304s don't spend rate limit).
         self._etag: str | None = None
         self._last: tuple[bytes, str] | None = None
+        self._list_etag: str | None = None  # same idea for a folder listing
+        self._list_last: dict[str, str] | None = None
 
     def _request(
         self,
@@ -102,7 +112,7 @@ class HttpGitHubClient:
         except urllib.error.HTTPError as exc:
             if exc.code == 304 and etag:
                 return NOT_MODIFIED
-            if exc.code in (409, 422) and method == "PUT":
+            if exc.code in (409, 422) and method in ("PUT", "DELETE"):
                 raise ConflictError("El archivo cambió mientras se guardaba.") from exc
             if exc.code == 404:
                 return None
@@ -149,8 +159,38 @@ class HttpGitHubClient:
         }
         if sha:
             body["sha"] = sha
+        if self._meter is not None:
+            self._meter.record(self._loc.repo, self._loc.path)
         result = self._request("PUT", self._contents_url(), body)
         return str(result["content"]["sha"])
+
+    def list_folder(self) -> dict[str, str]:
+        """Files directly inside this location's path (a folder) as ``{path: sha}``; a missing folder is empty."""
+        headers: dict[str, str] = {}
+        etag = self._list_etag if self._list_last is not None else None
+        meta = self._request(
+            "GET", f"{self._contents_url()}?ref={self._loc.branch}", etag=etag, meta=headers
+        )
+        if meta is NOT_MODIFIED and self._list_last is not None:
+            return dict(self._list_last)
+        if not isinstance(meta, list):
+            self._list_etag, self._list_last = None, {}
+            return {}
+        found = {
+            e["path"]: e["sha"] for e in meta if isinstance(e, dict) and e.get("type") == "file"
+        }
+        self._list_etag, self._list_last = headers.get("etag") or None, found
+        return dict(found)
+
+    def delete_file(self, sha: str, message: str) -> None:
+        """Delete this location's file (counts as a write)."""
+        if self._meter is not None:
+            self._meter.record(self._loc.repo, self._loc.path)
+        self._request(
+            "DELETE",
+            self._contents_url(),
+            {"message": message, "sha": sha, "branch": self._loc.branch},
+        )
 
     def is_private(self) -> bool:
         info = self._request("GET", f"{API}/repos/{self._loc.repo}")

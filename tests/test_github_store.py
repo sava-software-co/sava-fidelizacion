@@ -307,3 +307,54 @@ def test_workbook_is_parsed_once_per_version(monkeypatch) -> None:
     with pytest.raises(ConflictError):
         repo.add_customer(customer())
     assert len(repo.list_customers()) == 1
+
+
+def test_list_folder_returns_files_only_and_a_missing_folder_is_empty(http) -> None:
+    client, queue, calls = http
+    queue += [
+        [
+            {"type": "file", "path": "negocios/a/catalogo.xlsx", "sha": "s1"},
+            {"type": "dir", "path": "negocios/a/operacion", "sha": "d"},
+        ],
+        http_error(404),
+        {"message": "es un archivo, no una carpeta"},
+    ]
+    assert client.list_folder() == {"negocios/a/catalogo.xlsx": "s1"}
+    assert client.list_folder() == {}  # 404: the folder does not exist yet
+    assert client.list_folder() == {}  # a file where a folder was expected
+    assert all(c[0] == "GET" for c in calls)
+
+
+def test_unchanged_folder_costs_a_304(http, monkeypatch: pytest.MonkeyPatch) -> None:
+    client, _, _ = http
+    sent: list[str | None] = []
+
+    def fake(req, timeout):
+        sent.append(req.get_header("If-none-match"))
+        if len(sent) == 1:
+            return EtagResp([{"type": "file", "path": "f/a.xlsx", "sha": "s1"}], '"v1"')  # type: ignore[arg-type]
+        raise urllib.error.HTTPError("u", 304, "m", {}, io.BytesIO(b""))  # type: ignore[arg-type]
+
+    monkeypatch.setattr(github_store.urllib.request, "urlopen", fake)
+    assert client.list_folder() == {"f/a.xlsx": "s1"}
+    assert client.list_folder() == {"f/a.xlsx": "s1"}  # 304: the same listing, nothing downloaded
+    assert sent == [None, '"v1"']
+
+
+def test_delete_file_sends_the_sha_counts_as_a_write_and_reports_conflicts(http) -> None:
+    from sava_loyalty.write_meter import WriteMeter
+    from tests.conftest import FrozenClock
+
+    _, queue, calls = http
+    meter = WriteMeter(FrozenClock())
+    client = HttpGitHubClient(
+        "SECRET-TOKEN", GitHubLocation("org/db", "negocios/a/operacion/2026-11.xlsx"), meter=meter
+    )
+    queue += [{"commit": {}}, http_error(409)]
+    client.delete_file("s1", "limpia mes vacío")
+    assert (
+        calls[0][0] == "DELETE" and calls[0][2]["sha"] == "s1" and calls[0][2]["branch"] == "main"
+    )
+    with pytest.raises(ConflictError):
+        client.delete_file("s1", "otra vez")
+    assert meter.last_hour("org/db") == 2

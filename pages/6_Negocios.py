@@ -11,6 +11,7 @@ from sava_loyalty.demo import DEMO_KINDS, DEMO_LABELS, DEMO_PRESETS, seed_demo
 from sava_loyalty.models import Business, new_id
 from sava_loyalty.qr import app_base_url, business_link, qr_svg
 from sava_loyalty.tenants import Tenant, TenantError, created_label, suggest_slug
+from sava_loyalty.write_meter import LIMIT_AT, WARN_AT
 from ui.bootstrap import context_for, master_setup, render_footer, require_master, section
 
 NEW_PINS = "_sava_new_pins"
@@ -187,6 +188,35 @@ with st.form("new_business", clear_on_submit=False):
 if create:
     chosen_kind = next((k for k in DEMO_KINDS if DEMO_LABELS[k] == demo_label), None)
     create_business(name, slug, chosen_kind, staff_pin, admin_pin)
+
+# ------------------------------------------------------------------ capacity
+section("Capacidad de GitHub (última hora)")
+usage = sh.meter.stats()
+if not usage:
+    st.caption(
+        "Sin escrituras en la última hora. El contador empieza de cero cada vez que la app se reinicia."
+    )
+for stat in usage:
+    with st.container(border=True):
+        st.metric(stat.repo, f"{stat.total} guardados", border=False)
+        st.caption(
+            "Por archivo: "
+            + ", ".join(f"{path} · {n}" for path, n in list(stat.by_path.items())[:6])
+        )
+        if stat.level == "limit":
+            st.error(
+                f"Pasó de {LIMIT_AT} guardados por hora en este repositorio. Mueve un negocio a su "
+                "propio repositorio de datos o sube el tiempo mínimo entre guardados."
+            )
+        elif stat.level == "warn":
+            st.warning(
+                f"Ya van más de {WARN_AT} guardados por hora. GitHub frena cerca de 500: "
+                "conviene repartir los negocios antes de llegar."
+            )
+st.caption(
+    f"Aviso desde {WARN_AT} y tope recomendado de {LIMIT_AT} por repositorio y por hora. "
+    "Solo cuenta lo que guarda esta app."
+)
 
 # ------------------------------------------------------------------ list
 section("Negocios")
