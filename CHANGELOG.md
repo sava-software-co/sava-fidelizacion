@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.8.2 (2026-12-22)
+- **El logo ya no se pierde**: se guarda en el repositorio privado de datos, junto a la base del negocio (`<enlace>-logo.png`). Antes quedaba en el disco del servidor y desaparecía cada vez que la app se reiniciaba.
+
 ## Colores y tarjeta de SAVA · 2026-12-22
 - Colores de SAVA: grafito y un solo azul oscuro (#1D4ED8). Los negocios guardados con el azul anterior toman el nuevo; los demás conservan su color.
 - Tarjeta de SAVA nueva: logo oficial en blanco, nombre, lema y botones de WhatsApp e Instagram, con una franja del color del negocio.

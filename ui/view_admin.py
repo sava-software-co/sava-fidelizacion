@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import streamlit as st
-from PIL import Image, UnidentifiedImageError
 
 import theme
 from sava_loyalty import html_blocks as blocks
@@ -14,9 +13,9 @@ from sava_loyalty.models import Business
 from sava_loyalty.money import format_cop
 from sava_loyalty.qr import app_base_url, business_link, qr_svg
 from ui.bootstrap import (
-    ROOT,
     go_to_view,
     safe_page_link,
+    save_logo,
     section,
     two_pane,
 )
@@ -35,24 +34,6 @@ def render(ctx, business) -> None:
     tab_home, tab_code, tab_biz, tab_clients = st.tabs(
         ["Resumen", "🎟️ Código", "Negocio", "Clientes"]
     )
-
-    def save_logo(upload) -> str:
-        """Validate and re-encode the upload (strips metadata, caps size). Returns the stored path."""
-        if upload.size > 2_000_000:
-            raise ValueError("El logo pesa más de 2 MB.")
-        try:
-            img = Image.open(upload)
-            img.verify()
-            upload.seek(0)
-            img = Image.open(upload).convert("RGBA")
-        except (UnidentifiedImageError, OSError) as exc:
-            raise ValueError("El archivo no es una imagen válida.") from exc
-        img.thumbnail((512, 512))
-        folder = "assets/uploads" if ctx.tenant.is_default else f"assets/uploads/{ctx.tenant.slug}"
-        target = ROOT / folder
-        target.mkdir(parents=True, exist_ok=True)
-        img.save(target / "logo.png", format="PNG")
-        return f"{folder}/logo.png"
 
     def detected_base_url() -> str:
         """Public address of this app as the browser sees it (empty when it cannot be known)."""
@@ -126,7 +107,7 @@ def render(ctx, business) -> None:
             saved = st.form_submit_button("Guardar negocio", type="primary", width="stretch")
         if saved:
             try:
-                logo_path = save_logo(logo) if logo else (b.logo_path if b else "")
+                logo_path = save_logo(ctx, logo.getvalue()) if logo else (b.logo_path if b else "")
                 new = Business(
                     id=b.id if b else "negocio",
                     name=name,

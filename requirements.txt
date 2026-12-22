@@ -6,4 +6,4 @@ gspread==6.2.1
 pillow==13.0.0
 tzdata==2026.6
 segno==1.6.6
-# Reinicio de la app en Streamlit: 2026-12-22, logo oficial en la tarjeta de SAVA
+# Reinicio de la app en Streamlit: 2026-12-22, el logo del negocio queda guardado con sus datos
