@@ -100,6 +100,20 @@ repositorio sobre 500 MB, o el medidor en aviso de forma sostenida. Neon gratis:
 **10. GitHub responde 403 o 429.** Es el límite secundario. No reintentar en bucle: esperar, mirar el medidor y mover el
 negocio más ocupado (receta 6).
 
+**11. Recuperar una versión anterior.** Cada guardado es un commit del repositorio de datos: abrir el archivo en GitHub →
+«History» → la versión buena → descargar y volver a subirla con el mismo nombre. Hacerlo con el negocio en pausa.
+
+### Qué pasa si algo falla
+
+| Riesgo | Qué hace el programa |
+|---|---|
+| Dos negocios guardan al tiempo (GitHub responde 409) | Reintenta hasta 5 veces con espera al azar, siempre sobre la versión más nueva |
+| Token vencido o sin permiso, repositorio fuera de alcance | Se detiene y lo dice; nunca crea una base vacía encima |
+| Un mes no se puede leer (partición activa) | Se detiene; no guarda un historial incompleto |
+| Prueban PIN al azar | 5 fallos en 5 minutos bloquean ese navegador; 60 por hora como tope total |
+
+El enlace `?n=` no es un secreto: lo que protege es el PIN.
+
 ## 5. Reglas que no se rompen
 
 Ver `CLAUDE.md`. Las que más importan aquí: cada negocio escribe solo en lo suyo; un token por repositorio de datos; nunca

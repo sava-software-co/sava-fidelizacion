@@ -18,6 +18,7 @@
 - Todo cliente de GitHub nuevo se crea con el `WriteMeter` de `ui/bootstrap.py`; si no cuenta sus escrituras, el medidor
   de «Negocios» miente.
 - La partición por mes (`github_partitioned`) es opcional, nunca toca al negocio principal y no se apaga una vez activada.
+- Una base que no se pudo leer nunca se trata como vacía: se levanta `GitHubError` y no se guarda encima.
 - Pasos exactos y cifras medidas: `docs/ARQUITECTURA_MULTINEGOCIO.md`.
 
 | Cuando Joseph diga… | Qué hacer |
