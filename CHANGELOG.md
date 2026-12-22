@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.8.3 (2026-12-22)
+- **Demos con los PIN de SAVA**: Perfumes Demo y Celulares Demo, si no tienen PIN propios, abren con los mismos PIN de la app (los de Secrets). Los negocios de clientes siempre necesitan los suyos.
+
 ## 0.8.2 (2026-12-22)
 - **El logo ya no se pierde**: se guarda en el repositorio privado de datos, junto a la base del negocio (`<enlace>-logo.png`). Antes quedaba en el disco del servidor y desaparecía cada vez que la app se reiniciaba.
 

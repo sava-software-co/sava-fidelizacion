@@ -51,6 +51,9 @@ RESERVED_SLUGS = frozenset(
         "soporte",
     }
 )
+# SAVA's own sales demos: without PINs of their own they open with the app's PINs (``st.secrets``).
+# A client's business never does: with no PIN stored it stays closed.
+SHARED_PIN_SLUGS = frozenset({"perfumes-demo", "celulares-demo"})
 STAFF = "staff"
 ADMIN = "admin"
 PBKDF2_ITERATIONS = 600_000  # OWASP for PBKDF2-SHA256; older hashes keep their own count
@@ -302,10 +305,10 @@ class TenantDirectory:
         tenant = self.get(slug)
         if tenant is None or not tenant.active:
             return False
-        if tenant.is_default:
+        stored = tenant.staff_pin_hash if role == STAFF else tenant.admin_pin_hash
+        if tenant.is_default or (not stored and tenant.slug in SHARED_PIN_SLUGS):
             expected = self._default_staff if role == STAFF else self._default_admin
             return verify_pin(candidate, expected)
-        stored = tenant.staff_pin_hash if role == STAFF else tenant.admin_pin_hash
         return check_pin_hash(candidate, stored)
 
     def data_path_for(self, slug: str) -> str:
