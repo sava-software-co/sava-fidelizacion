@@ -240,7 +240,9 @@ def test_sales_demos_without_pins_open_with_the_apps_pins(clock) -> None:
     shared = TenantDirectory(store, DEFAULT, clock, data_dir="data", default_pins=("1111", "2222"))
     for demo in slugs[:2]:
         assert shared.check_pin(demo, "staff", "1111") and shared.check_pin(demo, "admin", "2222")
-        assert not shared.check_pin(demo, "staff", "2222") and not shared.check_pin(demo, "admin", "")
+        assert not shared.check_pin(demo, "staff", "2222") and not shared.check_pin(
+            demo, "admin", ""
+        )
     for role, pin in (("staff", "1111"), ("admin", "2222"), ("staff", "")):
         assert not shared.check_pin("cliente-real", role, pin)  # a client without PINs stays closed
     own = shared.reset_pins("perfumes-demo")
