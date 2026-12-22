@@ -28,7 +28,7 @@ _DEMOS: dict[str, dict[str, object]] = {
     "barberia": {
         "id": "demo-barberia",
         "name": "Barbería Demo",
-        "color": "#2563EB",
+        "color": "#1D4ED8",
         "rule": {
             "rule_type": "visit",
             "stamps_required": 5,
