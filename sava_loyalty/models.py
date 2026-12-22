@@ -84,7 +84,7 @@ class Business(RowMixin):
     id: str
     name: str
     logo_path: str = ""
-    primary_color: str = "#2563EB"
+    primary_color: str = "#1D4ED8"
     whatsapp: str = ""
     payment_url: str = ""
     active_rule_id: str = ""

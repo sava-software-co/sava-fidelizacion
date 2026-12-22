@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from html import escape
 
-_CONFETTI_COLORS = ("#FBBF24", "#60A5FA", "#F472B6", "#34D399", "#FFFFFF", "#A78BFA")
+_CONFETTI_COLORS = ("#FBBF24", "#1D4ED8", "#F472B6", "#34D399", "#FFFFFF", "#A78BFA")
 _CHECK_OK = '<path d="M20 33 l9 9 l17 -19"/>'
 _CHECK_BAD = '<path d="M22 22 l20 20 M42 22 l-20 20"/>'
 

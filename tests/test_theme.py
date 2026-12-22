@@ -9,7 +9,7 @@ from ui import brand
 def test_css_is_light_and_never_paints_a_white_accent_on_buttons() -> None:
     css = theme.css("#FFFFFF", hide_sidebar=True)
     assert "#FFFFFF" in css
-    assert theme.chrome_accent("#FFFFFF") == "#2563EB"
+    assert theme.chrome_accent("#FFFFFF") == "#1D4ED8"
     assert ".st-key-codebox" in css and ".st-key-refreshbar" in css
 
 
@@ -22,11 +22,24 @@ def test_brand_uses_colour_logos_on_white() -> None:
     foot = brand.footer_html()
     assert "SAVA Software" in foot and brand.LEMA in foot
     assert "Software + IA" not in foot + top
+    assert "322 207 4527" in foot and "@savasoftware" in foot and foot.count('target="_blank"') == 3
+    assert "app/static/sava-colibri.png" in foot
+
+
+def test_brand_card_takes_a_readable_tone_of_the_business_color() -> None:
+    from sava_loyalty.colors import GRAPHITE, on_dark, relative_luminance
+
+    assert "--accent-dark: #22C55E" in theme.css()  # SAVA itself: green accent
+    for color in ("#7C2D12", "#000000", "#1A2BE0", "#F2B72E"):
+        tone = on_dark(color)
+        assert (relative_luminance(tone) + 0.05) / (relative_luminance(GRAPHITE) + 0.05) >= 4.5
+        assert f"--accent-dark: {tone}" in theme.css(color)
+    assert on_dark("#F2B72E") == "#F2B72E"  # already readable: untouched
 
 
 def test_palette_and_type_follow_the_sava_website() -> None:
     css = theme.css()
-    assert theme.NAVY == "#0D1117" and theme.ACCENT == "#2563EB"
+    assert theme.NAVY == "#0D1117" and theme.ACCENT == "#1D4ED8"
     assert "family=Inter" in css and "Poppins" not in css
     assert "#0D1117" in css and "#1E232B" in css and "#0B1F44" not in css
     assert "html { font-size: 17.5px; }" in css
@@ -39,18 +52,17 @@ def test_layout_is_symmetric_and_centered() -> None:
     assert "text-align: left; padding: 26px" not in css  # hero is centered on computers too
 
 
-def test_brand_uses_the_dark_company_logo_and_a_small_footer() -> None:
+def test_brand_uses_the_dark_company_logo() -> None:
     from PIL import Image
 
     logo = Image.open(brand.WORDMARK).convert("RGBA")
     opaque = [p for p in logo.resize((90, 30)).getdata() if p[3] > 200]
     blue_heavy = sum(1 for r, g, b, _ in opaque if b - r > 120)
     assert blue_heavy / len(opaque) < 0.05  # no bright-blue bird: the logo is graphite
-    assert "img.sava-wordmark { height: 26px;" in theme.css("#2563EB")
 
 
 def test_streamlit_chrome_is_hidden():
-    css = theme.css("#2563EB")
+    css = theme.css("#1D4ED8")
     for sel in (
         'header[data-testid="stHeader"]',
         '[data-testid="stToolbar"]',
@@ -64,7 +76,7 @@ def test_streamlit_chrome_is_hidden():
 
 
 def test_ui_is_zoomed_out_but_readable():
-    css = theme.css("#2563EB")
+    css = theme.css("#1D4ED8")
     assert "zoom: .85;" in css
     assert "html { font-size: 17.5px; }" in css  # 17.5 x .85 = 14.9px on screen
     assert "font-size: 19px;" in css  # inputs stay >= 16px on screen (no iOS auto-zoom)
@@ -95,3 +107,8 @@ def test_business_color_reaches_buttons_and_page() -> None:
     page = theme.css("#16A34A")
     assert "--accent: #16A34A" in page and "22, 163, 74" in page
     assert "sava-press" in page and "segmented_controlActive" in page
+
+
+def test_only_sava_itself_gets_the_neutral_canvas() -> None:
+    assert "background: #F6F8FB; }</style>" in theme.css()
+    assert "background: #F6F8FB; }</style>" not in theme.css("#7C2D12")

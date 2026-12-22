@@ -1,7 +1,7 @@
 """Single source of visual identity: SAVA light design system + per-business accent.
 
 Brand values follow the SAVA website (sava-web/assets/style.css): Inter, graphite
-#0D1117/#1E232B from the logo, white, and SAVA blue #2563EB. White canvas, graphite text and
+#0D1117/#1E232B from the logo, white, and one SAVA blue, #1D4ED8 (same as SAVA's payment page). White canvas, graphite text and
 SAVA blue actions, white cards with soft shadows. The business
 accent only tints the loyalty card stamps and the primary actions; the page chrome stays SAVA.
 Two layouts from one stylesheet: a fuller, multi-column view on computers and a compact,
@@ -13,16 +13,17 @@ All animation is CSS-only and switched off under ``prefers-reduced-motion``.
 
 from __future__ import annotations
 
-from sava_loyalty.colors import ink_for, relative_luminance, rgb_triplet, safe_color
+from sava_loyalty.colors import ink_for, on_dark, relative_luminance, rgb_triplet, safe_color
 
 BG = "#FFFFFF"
 SURFACE = "#F6F8FB"
 NAVY = "#0D1117"
-ACCENT = "#2563EB"
+ACCENT = "#1D4ED8"
 TEXT = "#0F172A"
 MUTED = "#475569"
 SUCCESS = "#16A34A"
 GOLD = "#F59E0B"
+GREEN = "#22C55E"  # SAVA's accent on graphite
 
 # A business color lighter than this would vanish on the white page (e.g. #FFFFFF): fall back
 # to SAVA blue for buttons and stamps.
@@ -33,9 +34,10 @@ _BASE = """
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
 :root {
   --bg: #FFFFFF; --soft: #F6F8FB; --text: #0F172A; --muted: #475569; --navy: #0D1117;
-  --graphite: #1E232B; --blue-d: #1D4ED8; --blue-l: #EFF4FF; --blue-s: #7FA8FF;
-  --line: #E2E8F0; --line-strong: #CBD5E1; --sava: #2563EB;
+  --graphite: #1E232B; --blue-d: #1E40AF; --blue-l: #F1F4F9; --blue-s: #22C55E;
+  --line: #E2E8F0; --line-strong: #CBD5E1; --sava: #1D4ED8;
   --accent: __ACCENT__; --accent-rgb: __ACCENT_RGB__; --accent-ink: __ACCENT_INK__;
+  --accent-dark: __ACCENT_DARK__;
   --ok: #16A34A; --gold: #F59E0B; --bad: #DC2626;
   --radius: 18px; --ease: cubic-bezier(.22,1,.36,1);
   --shadow: 0 1px 2px rgba(15,23,42,.04), 0 6px 22px rgba(15,23,42,.06);
@@ -47,7 +49,7 @@ _BASE = """
 html { font-size: 17.5px; }
 [data-testid="stApp"] {
   background:
-    radial-gradient(1100px 360px at 50% -140px, rgba(37,99,235,.10), transparent 70%),
+    radial-gradient(1100px 360px at 50% -140px, rgba(29,78,216,.10), transparent 70%),
     var(--bg);
   color: var(--text); font-family: var(--font);
 }
@@ -75,7 +77,7 @@ a { color: var(--sava); }
 .sava-topbar-title { font-family: var(--font-head); font-weight: 700; color: var(--navy);
   font-size: 1rem; letter-spacing: -.01em; }
 .sava-topbar-pill { margin-left: auto; display: inline-flex; align-items: center; gap: 8px;
-  padding: 6px 12px; border-radius: 999px; background: var(--soft); border: 1px solid #D6E2FF;
+  padding: 6px 12px; border-radius: 999px; background: var(--soft); border: 1px solid #D5DCE8;
   color: #1D4ED8; font-size: .86rem; font-weight: 600; white-space: nowrap; }
 .sava-topbar-pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%;
   background: var(--ok); animation: sava-ping 2s infinite; }
@@ -86,8 +88,8 @@ a { color: var(--sava); }
   margin: 10px 0 18px;
   border-radius: 24px; border: 0; color: #fff; box-shadow: 0 20px 48px rgba(13,17,23,.22);
   background:
-    radial-gradient(620px 300px at 88% -20%, rgba(37,99,235,.45), transparent 62%),
-    radial-gradient(380px 220px at 0% 120%, rgba(37,99,235,.18), transparent 70%),
+    radial-gradient(620px 300px at 88% -20%, rgba(29,78,216,.45), transparent 62%),
+    radial-gradient(380px 220px at 0% 120%, rgba(29,78,216,.18), transparent 70%),
     linear-gradient(160deg, #0D1117 0%, #1E232B 100%);
   animation: sava-up .55s var(--ease) both; }
 .sava-hero::after { content: ""; position: absolute; right: -60px; top: -60px; width: 220px; height: 220px;
@@ -103,9 +105,9 @@ a { color: var(--sava); }
 .sava-hero h1 { font-family: var(--font-head); font-size: 2.15rem; line-height: 1.12; margin: 0;
   padding: 0; font-weight: 800; color: #fff; }
 .sava-hero p { margin: .45rem 0 0; color: #CBD5E1; font-size: 1.1rem; line-height: 1.6; }
-.sava-hero .sava-eyebrow { background: rgba(37,99,235,.14); border-color: rgba(191,211,255,.35); color: #BFD3FF; }
+.sava-hero .sava-eyebrow { background: rgba(29,78,216,.14); border-color: rgba(255,255,255,.3); color: #E2E8F0; }
 .sava-eyebrow { display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px;
-  border-radius: 999px; background: #fff; border: 1px solid #D6E2FF; color: #1D4ED8;
+  border-radius: 999px; background: #fff; border: 1px solid #D5DCE8; color: #1D4ED8;
   font-size: .8rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase;
   margin-bottom: 8px; }
 
@@ -119,7 +121,7 @@ a { color: var(--sava); }
 .sava-panel, [data-testid="stForm"], [data-testid="stExpander"] {
   background: #fff; border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
 .sava-panel { padding: 18px 20px; margin: 10px 0; color: var(--text); animation: sava-up .45s var(--ease) both; }
-.sava-panel.soft { background: var(--soft); border-color: #D6E2FF; box-shadow: none; }
+.sava-panel.soft { background: var(--soft); border-color: #D5DCE8; box-shadow: none; }
 [data-testid="stForm"] { padding: 18px 18px 14px; }
 [data-testid="stExpander"] details { border: 0; }
 [data-testid="stExpander"] summary { font-weight: 600; color: var(--navy); }
@@ -133,7 +135,7 @@ a { color: var(--sava); }
 .sava-step b { display: grid; place-items: center; width: 28px; height: 28px; margin: 0 auto 8px;
   border-radius: 50%; background: var(--sava); color: #fff; font-size: .92rem; }
 .sava-chip { display: inline-block; padding: 4px 12px; border-radius: 999px; font-size: .84rem;
-  font-weight: 700; color: #1D4ED8; background: #EFF4FF; border: 1px solid #BFD3FF; }
+  font-weight: 700; color: #1D4ED8; background: #F1F4F9; border: 1px solid #CBD5E1; }
 .sava-facts { display: grid; gap: 8px; margin: 8px 0 4px; }
 .sava-fact { display: flex; justify-content: space-between; gap: 12px; padding: 10px 12px;
   border-radius: 12px; background: var(--soft); font-size: .9rem; }
@@ -209,7 +211,7 @@ a.sava-btn.ghost { background: #fff; border: 1px solid var(--line-strong); color
 [data-testid="stPageLink"] a { border-radius: 12px; border: 1px solid var(--line); background: #fff;
   padding: 11px 14px; box-shadow: var(--shadow); transition: transform .18s var(--ease), border-color .18s; }
 [data-testid="stPageLink"] a:hover { transform: translateY(-2px); border-color: rgb(var(--accent-rgb)); }
-[data-testid="stPageLink"] a[aria-current="page"] { background: #EFF4FF; border-color: #93B4FF; }
+[data-testid="stPageLink"] a[aria-current="page"] { background: #F1F4F9; border-color: rgb(var(--accent-rgb)); }
 [data-testid="stPageLink"] p { font-weight: 600; font-size: .9rem; color: var(--navy); }
 [data-testid="stProgress"] > div > div > div > div { background: rgb(var(--accent-rgb)); }
 [data-testid="stDataFrame"] { border-radius: 14px; overflow: hidden; border: 1px solid var(--line); }
@@ -226,7 +228,7 @@ a.sava-btn.ghost { background: #fff; border: 1px solid var(--line-strong); color
   transform: translateX(-120%); animation: sava-shine 5.5s ease-in-out 1.2s infinite; }
 .sava-card-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 14px; }
 .sava-card-title { font-size: .8rem; letter-spacing: .16em; text-transform: uppercase;
-  color: #BFD3FF; font-weight: 700; }
+  color: #E2E8F0; font-weight: 700; }
 .sava-card-count { font-family: var(--font-head); font-size: 1.5rem; font-weight: 800; color: #fff; }
 .sava-stamps { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin: 6px 0 16px; }
 .sava-stamp { width: var(--sz, 54px); height: var(--sz, 54px); border-radius: 50%; display: grid;
@@ -239,7 +241,7 @@ a.sava-btn.ghost { background: #fff; border: 1px solid var(--line-strong); color
 .sava-stamp[data-next="1"] { border-color: #fff; animation: sava-ring 2s ease-in-out 1s infinite; }
 .sava-meter { height: 8px; border-radius: 99px; background: rgba(255,255,255,.18); overflow: hidden; }
 .sava-meter span { display: block; height: 100%; width: var(--pct); border-radius: inherit;
-  background: linear-gradient(90deg, #7FA8FF, #fff); animation: sava-fill 1.1s var(--ease) .3s both; }
+  background: linear-gradient(90deg, #22C55E, #fff); animation: sava-fill 1.1s var(--ease) .3s both; }
 .sava-card-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px;
   margin-top: 14px; font-size: .92rem; }
 .sava-reward { font-weight: 700; color: #fff; }
@@ -255,7 +257,7 @@ a.sava-btn.ghost { background: #fff; border: 1px solid var(--line-strong); color
 [data-testid="stExpander"] summary { min-height: 48px; }
 [data-testid="stPageLink"] a { min-height: 44px; }
 [data-testid="stTab"] { min-height: 44px; }
-.sava-card-holder { color: #BFD3FF; font-size: .9rem; }
+.sava-card-holder { color: #E2E8F0; font-size: .9rem; }
 
 /* ---------- reward banner + confetti ---------- */
 .sava-banner { position: relative; overflow: hidden; text-align: center; border-radius: 18px;
@@ -291,8 +293,8 @@ a.sava-btn.ghost { background: #fff; border: 1px solid var(--line-strong); color
 
 /* ---------- one-time code ---------- */
 .sava-code-wrap { text-align: center; padding: 22px 12px 18px; border-radius: 22px; margin: 10px 0;
-  border: 1px solid #BFD3FF; box-shadow: var(--shadow);
-  background: radial-gradient(360px 160px at 50% 0%, rgba(37,99,235,.12), transparent 70%), #fff;
+  border: 1px solid #CBD5E1; box-shadow: var(--shadow);
+  background: radial-gradient(360px 160px at 50% 0%, rgba(29,78,216,.12), transparent 70%), #fff;
   animation: sava-pop .5s var(--ease) both; }
 .sava-code-label { color: var(--muted); font-size: .86rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
 .sava-code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 3.6rem;
@@ -314,7 +316,7 @@ a.sava-btn.ghost { background: #fff; border: 1px solid var(--line-strong); color
 .sava-check-item i { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
   font-style: normal; font-weight: 800; font-size: .92rem; background: #E2E8F0; color: var(--navy); flex: none; }
 .sava-check-item.done i { background: var(--ok); color: #fff; }
-.sava-check-item.todo { border-color: #93B4FF; background: #F6F8FB; }
+.sava-check-item.todo { border-color: rgb(var(--accent-rgb)); background: #F6F8FB; }
 .sava-check-item span { color: var(--muted); font-size: .92rem; display: block; }
 .sava-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin: 6px 0 14px; }
 .sava-kpi { position: relative; overflow: hidden; padding: 16px 16px 14px 18px; border-radius: 16px;
@@ -328,7 +330,7 @@ a.sava-btn.ghost { background: #fff; border: 1px solid var(--line-strong); color
 .sava-rank-item { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 14px;
   border: 1px solid var(--line); background: #fff; box-shadow: var(--shadow); }
 .sava-rank-item i { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
-  font-style: normal; font-weight: 800; font-size: .86rem; background: #EFF4FF; color: #1D4ED8; flex: none; }
+  font-style: normal; font-weight: 800; font-size: .86rem; background: #F1F4F9; color: #1D4ED8; flex: none; }
 .sava-rank-item:first-child i { background: #FEF3C7; color: #92400E; }
 .sava-rank-item div { flex: 1; min-width: 0; }
 .sava-rank-item b { display: block; color: var(--navy); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -339,25 +341,41 @@ a.sava-btn.ghost { background: #fff; border: 1px solid var(--line-strong); color
 .sava-qr svg { width: 100%; height: auto; display: block; }
 .sava-link { word-break: break-all; font-size: .92rem; color: var(--sava); text-align: center; }
 
-/* ---------- SAVA brand card (footer) ---------- */
-.sava-footer { margin-top: 28px; opacity: .92; animation: sava-up .6s var(--ease) both; }
-.sava-brandcard { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 16px;
-  padding: 12px 18px; border-radius: 14px; border: 1px solid var(--line); box-shadow: none;
-  background: #F6F8FB; }
-.sava-brandcard img.sava-wordmark { height: 26px; width: auto; display: block; }
-.sava-brand-name { font-family: var(--font-head); font-weight: 700; font-size: .85rem; color: var(--navy); }
-.sava-footer-lema { color: var(--muted); font-size: .76rem; margin: 2px 0; max-width: 46ch; }
-.sava-footer-site { font-size: .76rem; font-weight: 600; color: var(--sava); text-decoration: none; }
-.sava-footer-links { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; min-width: 180px; }
-.sava-footer-links a.sava-btn { min-height: 2rem; font-size: .78rem; padding: 4px 10px; }
+/* ---------- SAVA brand card (footer): same design as SAVA's payment pages; the business tints it ---------- */
+.sava-footer { margin-top: 34px; animation: sava-up .6s var(--ease) both; }
+.sava-brandcard { position: relative; isolation: isolate; overflow: hidden; display: flex; align-items: center;
+  justify-content: space-between; gap: 26px; max-width: 980px; margin: 0 auto; padding: 30px 28px 26px;
+  border-radius: 22px; border: 1px solid rgba(148,163,184,.28); color: #fff; line-height: 1.35;
+  background: radial-gradient(340px 210px at 100% 0, rgba(29,78,216,.62), transparent 72%),
+    linear-gradient(160deg, #0D1117, #1E232B);
+  box-shadow: 0 14px 34px rgba(13,17,23,.26); }
+.sava-brandcard::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 5px;
+  background: linear-gradient(90deg, var(--accent-dark) 0 45%, #1D4ED8 100%); }
+.sava-brandcard::after { content: ""; position: absolute; z-index: -1; right: -30px; top: -10px; width: 220px;
+  height: 180px; background: url(app/static/sava-colibri.png) center / contain no-repeat; opacity: .1; }
+.sava-brand-id { display: flex; align-items: center; gap: 20px; min-width: 0; }
+.sava-brand-tile { flex: none; display: grid; place-items: center; width: 84px; height: 84px; border-radius: 22px;
+  background: #1D4ED8; box-shadow: 0 0 0 2px #0D1117, 0 0 0 4px var(--accent-dark); }
+.sava-brand-tile img { width: 66%; height: auto; display: block; }
+.sava-brand-name { font-size: 1.75rem; font-weight: 800; letter-spacing: -.01em; line-height: 1.1; color: #fff; }
+.sava-footer-lema { font-size: 1.04rem; font-weight: 600; color: #E2E8F0; margin: 6px 0 2px; }
+a.sava-footer-site { font-size: .92rem; color: #CBD5E1; text-decoration: none; }
+a.sava-footer-site:hover { color: #fff; text-decoration: underline; }
+.sava-footer-links { flex: none; display: grid; gap: 9px; width: 236px; }
+.sava-footer-links a.sava-btn { min-height: 58px; border-radius: 14px; padding: 6px 8px; gap: 9px; font-size: 1rem;
+  font-weight: 800; line-height: 1.2; white-space: nowrap; }
+.sava-footer-links a.sava-btn small { display: block; font-size: .78rem; font-weight: 700; }
+.sava-footer-links a.sava-btn img { width: 24px; height: 24px; flex: none; }
+.sava-footer-links a.sava-btn.wa { color: #06301A; }
+.sava-footer-links a.sava-btn.ig { background: linear-gradient(120deg, #6D28D9, #BE185D 60%, #C2410C); }
 
 /* ---------- the stamp the customer just earned ---------- */
 .sava-stamp[data-new="1"] { border: 3px solid #FDE68A;
   background: radial-gradient(circle at 30% 25%, rgba(255,255,255,.6), transparent 45%), #F59E0B;
   color: #fff; animation: sava-land 1.1s var(--ease) .35s both, sava-glow 1.8s ease-in-out 1.5s 3; }
 /* ---------- customer code entry ---------- */
-.st-key-codebox { border: 2px dashed #7FA8FF; border-radius: 22px; padding: 16px 18px 6px;
-  background: linear-gradient(160deg, #EFF4FF, #FFFFFF); animation: sava-up .5s var(--ease) both; }
+.st-key-codebox { border: 2px dashed rgb(var(--accent-rgb)); border-radius: 22px; padding: 16px 18px 6px;
+  background: linear-gradient(160deg, #F1F4F9, #FFFFFF); animation: sava-up .5s var(--ease) both; }
 .st-key-codebox [data-testid="stForm"] { border: 0; padding: 0; background: transparent; box-shadow: none; }
 .st-key-codebox [data-testid="stTextInput"] input { font: 800 2rem/1.2 ui-monospace, 'SFMono-Regular', Menlo, monospace;
   letter-spacing: .45em; text-align: center; color: var(--navy); padding: 10px 0 10px .45em; }
@@ -365,7 +383,7 @@ a.sava-btn.ghost { background: #fff; border: 1px solid var(--line-strong); color
 .sava-codehead b { display: block; font-family: var(--font-head); font-size: 1.15rem; color: var(--navy); }
 .sava-codehead span { color: var(--muted); font-size: .9rem; }
 .sava-codehead i { font-style: normal; font-size: 1.9rem; width: 52px; height: 52px; flex: none;
-  display: grid; place-items: center; border-radius: 16px; background: #DBEAFE; }
+  display: grid; place-items: center; border-radius: 16px; background: #E8ECF3; }
 .sava-codehead i img { width: 34px; height: auto; display: block; }
 .sava-win { position: relative; overflow: hidden; text-align: center; padding: 18px 16px; margin: 0 0 14px;
   border-radius: 20px; color: #fff; font-family: var(--font-head); font-weight: 800; font-size: 1.35rem;
@@ -462,7 +480,6 @@ a.sava-btn.ghost { background: #fff; border: 1px solid var(--line-strong); color
   border-color: rgba(var(--accent-rgb),.3); color: rgb(var(--accent-rgb)); }
 .st-key-refreshbar [data-testid^="stBaseButton"]:hover svg, .st-key-refreshbar [data-testid^="stBaseButton"]:hover span {
   transition: transform .5s var(--ease); transform: rotate(180deg); }
-.sava-brandcard { background: rgba(255,255,255,.7); border-color: rgba(var(--accent-rgb),.16); }
 /* ---------- keyframes ---------- */
 @keyframes sava-land { 0% { opacity: 0; transform: translateY(-60px) scale(1.8) rotate(-25deg); }
   60% { opacity: 1; transform: translateY(4px) scale(.92) rotate(6deg); }
@@ -507,9 +524,6 @@ a.sava-btn.ghost { background: #fff; border: 1px solid var(--line-strong); color
 [data-testid="stPageLink"] a { justify-content: center; }
 .sava-topbar { justify-content: center; flex-wrap: wrap; }
 .sava-topbar-pill { margin-left: 0; }
-.sava-brandcard { grid-template-columns: 1fr; justify-items: center; text-align: center; gap: 14px; }
-.sava-footer-lema { margin-left: auto; margin-right: auto; }
-.sava-footer-links { width: min(100%, 320px); }
 .sava-card-sign { justify-content: center; }
 
 /* ---------- phone: compact, one column, easy to scan ---------- */
@@ -546,11 +560,12 @@ a.sava-btn.ghost { background: #fff; border: 1px solid var(--line-strong); color
   [data-testid="stTabs"] [role="tablist"] { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   [data-testid="stTab"] { padding: 8px 10px; flex: 0 0 auto; }
   [data-testid="stTab"] p { font-size: .92rem; white-space: nowrap; }
-  .sava-brandcard { grid-template-columns: 1fr; justify-items: center; text-align: center; gap: 12px;
-    padding: 12px; gap: 8px; }
-  .sava-brandcard img.sava-wordmark { height: 22px; }
-  .sava-footer-lema { margin-left: auto; margin-right: auto; }
-  .sava-footer-links { min-width: 0; width: 100%; }
+  .sava-brandcard { flex-direction: column; align-items: stretch; gap: 18px; max-width: 470px; padding: 28px 18px 18px; }
+  .sava-brand-id { align-items: flex-start; gap: 16px; }
+  .sava-brand-tile { width: 72px; height: 72px; }
+  .sava-brand-name { font-size: 1.5rem; }
+  .sava-footer-links { width: 100%; grid-template-columns: repeat(auto-fit, minmax(158px, 1fr)); }
+  .sava-footer-links a.sava-btn { font-size: .95rem; padding: 6px 4px; gap: 7px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important;
@@ -559,6 +574,8 @@ a.sava-btn.ghost { background: #fff; border: 1px solid var(--line-strong); color
 }
 </style>
 """
+
+_PLAIN_CANVAS = '<style>[data-testid="stApp"] { background: #F6F8FB; }</style>'
 
 _HIDE_SIDEBAR = """
 <style>
@@ -581,6 +598,9 @@ def css(accent: str = ACCENT, *, hide_sidebar: bool = False) -> str:
     block = (
         _BASE.replace("__ACCENT_RGB__", f"{r}, {g}, {b}")
         .replace("__ACCENT_INK__", ink_for(color))
+        .replace("__ACCENT_DARK__", GREEN if color == ACCENT else on_dark(color))
         .replace("__ACCENT__", color)
     )
+    if color == ACCENT:  # SAVA itself: neutral canvas, no light-blue wash
+        block += _PLAIN_CANVAS
     return block + (_HIDE_SIDEBAR if hide_sidebar else "")

@@ -92,11 +92,11 @@ def test_qr_helpers() -> None:
 
 def test_colors() -> None:
     assert is_hex_color("#2563eb") and not is_hex_color("2563eb") and not is_hex_color(None)
-    assert safe_color("#2563eb") == "#2563EB"
-    assert safe_color("red") == "#2563EB" and safe_color(5, "#000000") == "#000000"
+    assert safe_color("#2563eb") == "#1D4ED8"  # saved with the previous SAVA blue
+    assert safe_color("red") == "#1D4ED8" and safe_color(5, "#000000") == "#000000"
     assert rgb_triplet("#FF8000") == (255, 128, 0)
-    assert rgb_triplet("bad") == rgb_triplet("#2563EB")
-    assert ink_for("#2563EB") == "#FFFFFF"
+    assert rgb_triplet("bad") == rgb_triplet("#1D4ED8")
+    assert ink_for("#1D4ED8") == "#FFFFFF"
     assert ink_for("#8B5CF6") == "#FFFFFF"  # bold white on purple is still readable
     assert ink_for("#FBBF24") == "#0B1220"
     assert ink_for("#FFFFFF") == "#0B1220"
@@ -112,8 +112,8 @@ def test_card_new_features() -> None:
     assert "--sz:54px" in html
     assert "--sz:42px" in stamp_card_html(0, 15, "#8B5CF6", "x")
     assert "--sz:32px" in stamp_card_html(0, 30, "#8B5CF6", "x")
-    assert "#2563EB" in stamp_card_html(0, 5, "not-a-color", "x")
-    assert "Tarjeta de fidelización" in stamp_card_html(0, 5, "#2563EB", "x")
+    assert "#1D4ED8" in stamp_card_html(0, 5, "not-a-color", "x")
+    assert "Tarjeta de fidelización" in stamp_card_html(0, 5, "#1D4ED8", "x")
 
 
 def test_facts_and_ranking_escape_and_count() -> None:
@@ -135,13 +135,13 @@ def test_white_business_color_falls_back_to_sava_blue() -> None:
     assert theme.chrome_accent("#FFFFFF") == theme.ACCENT
     assert theme.chrome_accent("#B91C1C") == "#B91C1C"
     assert theme.chrome_accent("not-a-color") == theme.ACCENT
-    assert "--accent: #2563EB" in theme.css("#FFFFFF")
+    assert "--accent: #1D4ED8" in theme.css("#FFFFFF")
 
 
 def test_card_carries_sava_seal_and_numbers_empty_stamps() -> None:
     from sava_loyalty.card import stamp_card_html
 
-    out = stamp_card_html(2, 5, "#2563EB", "Premio", holder="Ana")
+    out = stamp_card_html(2, 5, "#1D4ED8", "Premio", holder="Ana")
     assert 'class="sava-seal"' in out and "SAVA Software" in out
     assert '<div class="sava-stamp" data-state="empty" data-next="1" style="--i:2">3</div>' in out
     assert "Ana" in out
@@ -150,9 +150,9 @@ def test_card_carries_sava_seal_and_numbers_empty_stamps() -> None:
 def test_card_marks_only_the_new_filled_stamp() -> None:
     from sava_loyalty.card import stamp_card_html
 
-    html_out = stamp_card_html(3, 5, "#2563EB", "Corte", title="SAVA", holder="Ana", new_index=2)
+    html_out = stamp_card_html(3, 5, "#1D4ED8", "Corte", title="SAVA", holder="Ana", new_index=2)
     assert html_out.count('data-new="1"') == 1
-    empty = stamp_card_html(3, 5, "#2563EB", "Corte", new_index=4)  # an empty slot is never "new"
+    empty = stamp_card_html(3, 5, "#1D4ED8", "Corte", new_index=4)  # an empty slot is never "new"
     assert 'data-new="1"' not in empty
 
 
