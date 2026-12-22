@@ -12,6 +12,7 @@ import streamlit as st
 from streamlit.errors import StreamlitAPIException
 
 import theme
+from sava_loyalty import logo as logos
 from sava_loyalty.auth import (
     AttemptLimiter,
     ScopedAttemptLimiter,
@@ -117,6 +118,51 @@ def _registry_store(cfg: AppConfig, meter: WriteMeter | None = None) -> BlobStor
     if cfg.storage_backend == "excel":
         return LocalBlobStore(_resolve_path(name))
     return None
+
+
+def _logo_store(cfg: AppConfig, data_path: str, meter: WriteMeter | None) -> BlobStore | None:
+    """The business's logo file, beside its data. None: this backend cannot keep images."""
+    name = logos.file_for(data_path)
+    if cfg.storage_backend == "github":
+        location = GitHubLocation(cfg.github_repo, name, cfg.github_branch)
+        return HttpGitHubClient(cfg.github_token, location, meter=meter)
+    if cfg.storage_backend == "excel":
+        return LocalBlobStore(_resolve_path(name))
+    return None
+
+
+@st.cache_resource(show_spinner=False, max_entries=64)
+def _stored_logo(code_version: str, data_path: str, reference: str) -> str:
+    """Logo as a ``data:`` URI, read once per version. Raises (so it is not cached) when missing."""
+    del reference  # only part of the cache key
+    sh = _shared_for(code_version)
+    store = _logo_store(sh.config, data_path, sh.meter)
+    got = store.get_file() if store else None
+    if got is None:
+        raise FileNotFoundError(data_path)
+    return logos.data_uri(got[0])
+
+
+def logo_src(ctx: Context, business: Business | None) -> str | None:
+    """``src`` of the logo, or None. A logo that cannot be read never closes the page."""
+    if business is None or not business.logo_path:
+        return None
+    if not logos.is_stored(business.logo_path):
+        return brand.image_src(business.logo_path)
+    with contextlib.suppress(Exception):
+        return _stored_logo(source_fingerprint(), ctx.tenant.data_path, business.logo_path)
+    return None
+
+
+def save_logo(ctx: Context, raw: bytes) -> str:
+    """Keep the logo with the business's data. Returns the value for ``Business.logo_path``."""
+    png = logos.prepare(raw)
+    store = _logo_store(ctx.config, ctx.tenant.data_path, shared().meter)
+    if store is None:
+        raise ValueError("Este almacenamiento no guarda imágenes.")
+    current = store.get_file()
+    store.put_file(png, current[1] if current else None, f"logo: {ctx.tenant.slug}")
+    return logos.reference(png)
 
 
 @st.cache_resource(show_spinner=False, max_entries=1)
@@ -343,12 +389,15 @@ def _chrome(
     if audience == CUSTOMER:
         if business is not None:
             render_brand(
-                business, tagline=tagline or _rule_tagline(ctx), eyebrow=eyebrow or "Fidelización"
+                business,
+                logo=logo_src(ctx, business),
+                tagline=tagline or _rule_tagline(ctx),
+                eyebrow=eyebrow or "Fidelización",
             )
         elif require_business:
             render_brand(None, tagline="Tu tarjeta de sellos digital", eyebrow="Próximamente")
     elif business is not None:
-        render_brand(business, compact=True)
+        render_brand(business, logo=logo_src(ctx, business), compact=True)
     else:
         render_brand(None, tagline="Configura tu programa de fidelización", eyebrow="Primer paso")
     if business is None and require_business:
@@ -370,13 +419,13 @@ def _rule_tagline(ctx: Context) -> str:
 def render_brand(
     business: Business | None,
     *,
+    logo: str | None = None,
     tagline: str = "",
     eyebrow: str = "",
     compact: bool = False,
 ) -> None:
     """Hero for customers; one-line header for staff. Without logo: the SAVA hummingbird."""
     name = business.name if business else "SAVA Fidelización"
-    logo = brand.image_src(business.logo_path) if business and business.logo_path else None
     if compact:
         avatar = (
             f'<div class="sava-avatar"><img src="{html.escape(logo)}" alt="" '
