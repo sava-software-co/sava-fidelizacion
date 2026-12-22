@@ -21,7 +21,7 @@ import threading
 from typing import Protocol
 
 from .clock import from_iso, to_bogota
-from .github_store import GitHubLocation, HttpGitHubClient
+from .github_store import GitHubError, GitHubLocation, HttpGitHubClient
 from .repository import TABLES, Data, data_to_workbook_bytes, workbook_to_data
 from .write_meter import WriteMeter
 
@@ -130,8 +130,13 @@ class PartitionedClient:
             tables: Data = {t: [] for t in TABLES}
             for path in sorted(listed):
                 got = self._files.read_file(path)
-                if got is None:
-                    continue
+                if (
+                    got is None
+                ):  # listed but unreadable: an incomplete history must never be saved over
+                    self._merged = None
+                    raise GitHubError(
+                        "No se pudo leer completa la base de datos. Intenta de nuevo."
+                    )
                 content, sha = got
                 part = workbook_to_data(io.BytesIO(content))
                 kept = COLD_TABLES if self._part(path) == CATALOG else HOT_TABLES

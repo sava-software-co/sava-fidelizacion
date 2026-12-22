@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.1 (2026-12-22)
+- **Datos a salvo cuando GitHub falla**: GitHub responde 404 tanto si el archivo no existe como si el token no ve el repositorio. Ahora la app lo comprueba antes de tratar la base como nueva; si el repositorio no está al alcance, se detiene y lo dice.
+- **Partición por mes**: si un mes que está en la lista no se puede leer, la app se detiene en vez de guardar un historial incompleto.
+- **Varios negocios guardando al tiempo**: los reintentos esperan un momento al azar, para no volver a chocar a la vez.
+- Un cambio que no se pudo guardar ya no aparece en pantalla como guardado.
+- El aviso de «demasiadas solicitudes» de GitHub se distingue del de token vencido.
+- Los PIN nuevos se guardan con PBKDF2 de 600.000 iteraciones; los anteriores siguen sirviendo.
+
 ## 0.8.0 (2026-12-21)
 - **Medidor de capacidad** en «Negocios»: cuenta los guardados a GitHub de la última hora por repositorio y por archivo, y avisa desde 300 (tope recomendado 400; GitHub frena cerca de 500). Cuenta solo lo que guarda esta app.
 - **Partición por mes (opcional, apagada por defecto)**: con `github_partitioned = true` los negocios creados en «Negocios» guardan `negocios/<enlace>/catalogo.xlsx` y un archivo por mes; cada sello reescribe solo el mes en curso. En una simulación de 40 sellos al día en 6 meses, 2.073 MB escritos pasan a 657 MB. El negocio principal no cambia.

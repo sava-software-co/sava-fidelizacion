@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from sava_loyalty.github_store import ConflictError, GitHubRepository
+from sava_loyalty.github_store import ConflictError, GitHubError, GitHubRepository
 from sava_loyalty.models import Customer, Redemption, Stamp
 from sava_loyalty.partitioned_store import (
     CATALOG,
@@ -358,3 +358,16 @@ def test_export_merges_the_months_into_one_workbook_and_reads_a_single_file_too(
     ] == ["c7"]
     with pytest.raises(SystemExit, match="No hay datos"):
         export(MemoryFiles(), "negocios/nada.xlsx")
+
+
+def test_a_listed_month_that_cannot_be_read_stops_instead_of_losing_it() -> None:
+    files = MemoryFiles()
+    repo = repo_of(files)
+    repo.add_customer(person(1))
+    files.files[f"{FOLDER}/operacion/2026-11.xlsx"] = files.files[f"{FOLDER}/catalogo.xlsx"]
+    read = files.read_file
+    files.read_file = lambda path: None if "operacion" in path else read(path)  # type: ignore[method-assign]
+    before = list(files.writes)
+    with pytest.raises(GitHubError):
+        repo.add_customer(person(2))
+    assert files.writes == before

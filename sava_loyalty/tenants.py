@@ -13,6 +13,7 @@ import base64
 import hashlib
 import hmac
 import json
+import random
 import re
 import secrets
 import threading
@@ -52,7 +53,7 @@ RESERVED_SLUGS = frozenset(
 )
 STAFF = "staff"
 ADMIN = "admin"
-PBKDF2_ITERATIONS = 200_000
+PBKDF2_ITERATIONS = 600_000  # OWASP for PBKDF2-SHA256; older hashes keep their own count
 STAFF_PIN_DIGITS = 6
 ADMIN_PIN_DIGITS = 8
 CUSTOM_PIN_MIN = 6
@@ -67,6 +68,15 @@ class TenantError(ValueError):
 
 class StoreConflictError(RuntimeError):
     """The registry changed between read and write; the caller retries on fresh data."""
+
+
+def backoff(attempt: int) -> None:
+    """Short random wait before retrying a save that clashed.
+
+    GitHub answers 409 to parallel commits in one repository even when they touch different files, so
+    several businesses saving at once must not retry in lockstep.
+    """
+    time.sleep(random.uniform(0.5, 1.0) * 0.15 * 2**attempt)  # noqa: S311 - not security
 
 
 class BlobStore(Protocol):
@@ -316,6 +326,7 @@ class TenantDirectory:
                 except StoreConflictError:
                     if attempt == MAX_RETRIES - 1:
                         raise
+                    backoff(attempt)
                     continue
                 self._cache = (time.monotonic(), updated)
                 return updated

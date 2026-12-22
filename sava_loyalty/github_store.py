@@ -27,7 +27,7 @@ from .repository import (
     data_to_workbook_bytes,
     workbook_to_data,
 )
-from .tenants import StoreConflictError
+from .tenants import StoreConflictError, backoff
 from .write_meter import WriteMeter
 
 API = "https://api.github.com"
@@ -63,6 +63,15 @@ class GitHubLocation:
             raise ValueError("github_path no es válido.")
 
 
+def _is_rate_limit(exc: urllib.error.HTTPError) -> bool:
+    """403/429 for going too fast is not a bad token: telling them apart avoids changing a good one."""
+    headers = exc.headers or {}
+    return exc.code == 429 or (
+        exc.code == 403
+        and (headers.get("x-ratelimit-remaining") == "0" or headers.get("retry-after") is not None)
+    )
+
+
 class HttpGitHubClient:
     """Minimal Contents-API client on urllib (no extra dependency)."""
 
@@ -85,6 +94,13 @@ class HttpGitHubClient:
         self._last: tuple[bytes, str] | None = None
         self._list_etag: str | None = None  # same idea for a folder listing
         self._list_last: dict[str, str] | None = None
+        self._repo_seen = False
+
+    def _check_repo(self) -> None:
+        """GitHub also answers 404 for a repo the token cannot see: that is NOT an empty database."""
+        if not self._repo_seen:
+            self.is_private()  # raises when the repository itself is out of reach
+            self._repo_seen = True
 
     def _request(
         self,
@@ -116,6 +132,10 @@ class HttpGitHubClient:
                 raise ConflictError("El archivo cambió mientras se guardaba.") from exc
             if exc.code == 404:
                 return None
+            if _is_rate_limit(exc):
+                raise GitHubError(
+                    "GitHub pidió una pausa por muchas solicitudes. Espera un minuto e intenta de nuevo."
+                ) from exc
             if exc.code in (401, 403):
                 raise GitHubError(
                     "GitHub rechazó el token (revisa que no haya vencido y tenga permiso "
@@ -137,6 +157,7 @@ class HttpGitHubClient:
         if meta is NOT_MODIFIED and self._last:
             return self._last
         if meta is None:
+            self._check_repo()
             self._etag, self._last = None, None
             return None
         sha = meta["sha"]
@@ -173,6 +194,8 @@ class HttpGitHubClient:
         )
         if meta is NOT_MODIFIED and self._list_last is not None:
             return dict(self._list_last)
+        if meta is None:
+            self._check_repo()
         if not isinstance(meta, list):
             self._list_etag, self._list_last = None, {}
             return {}
@@ -241,12 +264,14 @@ class GitHubRepository(_WholeFileRepository):
         with self._lock:
             for attempt in range(MAX_RETRIES):
                 data, sha = self._fresh()
+                self._cache = None  # ``data`` is about to change: never show it before it is saved
                 change(data)
                 try:
                     self._client.put_file(data_to_workbook_bytes(data), sha, "update: datos")
                 except ConflictError:
                     if attempt == MAX_RETRIES - 1:
                         raise
+                    backoff(attempt)
                     continue
                 self._cache = (time.monotonic(), data)
                 return

@@ -199,7 +199,7 @@ def test_http_large_file_uses_blob_api_and_404(http) -> None:
     queue += [{"sha": "big", "content": ""}, {"content": base64.b64encode(b"BIG").decode()}]
     assert client.get_file() == (b"BIG", "big")
     assert calls[-1][1].endswith("/git/blobs/big")
-    queue += [http_error(404)]
+    queue += [http_error(404), {"private": True}]  # the file is missing but the repo is there
     assert client.get_file() is None
     queue += [{"sha": "big", "content": ""}, http_error(404)]
     with pytest.raises(GitHubError):
@@ -222,6 +222,40 @@ def test_http_errors_never_leak_token(http) -> None:
     queue.append(urllib.error.URLError("down"))
     with pytest.raises(GitHubError):
         client.get_file()
+
+
+def test_a_repo_out_of_reach_is_an_error_not_an_empty_database(http) -> None:
+    client, queue, calls = http
+    queue += [http_error(404), http_error(404)]
+    with pytest.raises(GitHubError):
+        client.get_file()
+    queue += [http_error(404), http_error(404)]
+    with pytest.raises(GitHubError):
+        client.list_folder()
+    assert all(c[0] == "GET" for c in calls)  # nothing was created on top
+
+
+def test_going_too_fast_is_not_reported_as_a_bad_token(http) -> None:
+    client, queue, _ = http
+    slow = urllib.error.HTTPError("u", 403, "m", {"retry-after": "60"}, io.BytesIO(b""))  # type: ignore[arg-type]
+    queue += [slow, http_error(429), http_error(403)]
+    for expected in ("pausa", "pausa", "token"):
+        with pytest.raises(GitHubError, match=expected):
+            client.get_file()
+
+
+def test_a_save_that_failed_is_not_shown_as_saved() -> None:
+    client = FakeClient()
+    repo = GitHubRepository(client, read_cache_seconds=60)
+
+    def down(*_):
+        raise GitHubError("sin conexión")
+
+    original, client.put_file = client.put_file, down
+    with pytest.raises(GitHubError):
+        repo.add_customer(customer())
+    client.put_file = original
+    assert repo.list_customers() == []
 
 
 def test_http_is_private_and_requires_token(http) -> None:
@@ -317,6 +351,7 @@ def test_list_folder_returns_files_only_and_a_missing_folder_is_empty(http) -> N
             {"type": "dir", "path": "negocios/a/operacion", "sha": "d"},
         ],
         http_error(404),
+        {"private": True},
         {"message": "es un archivo, no una carpeta"},
     ]
     assert client.list_folder() == {"negocios/a/catalogo.xlsx": "s1"}
