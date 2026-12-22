@@ -231,3 +231,20 @@ def test_registry_cannot_point_a_business_at_another_file(clock) -> None:
     store.put_file(dump_registry([tampered]), None, "m")
     d = TenantDirectory(store, DEFAULT, clock, data_dir="data", default_pins=("1", "2"))
     assert d.get("uno-1").data_path == "data/negocios/uno-1.xlsx"
+
+
+def test_sales_demos_without_pins_open_with_the_apps_pins(clock) -> None:
+    store = MemoryBlobStore()
+    slugs = ("perfumes-demo", "celulares-demo", "cliente-real")
+    store.put_file(dump_registry([Tenant(s, s, "") for s in slugs]), None, "x")
+    shared = TenantDirectory(store, DEFAULT, clock, data_dir="data", default_pins=("1111", "2222"))
+    for demo in slugs[:2]:
+        assert shared.check_pin(demo, "staff", "1111") and shared.check_pin(demo, "admin", "2222")
+        assert not shared.check_pin(demo, "staff", "2222") and not shared.check_pin(
+            demo, "admin", ""
+        )
+    for role, pin in (("staff", "1111"), ("admin", "2222"), ("staff", "")):
+        assert not shared.check_pin("cliente-real", role, pin)  # a client without PINs stays closed
+    own = shared.reset_pins("perfumes-demo")
+    assert not shared.check_pin("perfumes-demo", "staff", "1111")  # its own PIN wins again
+    assert shared.check_pin("perfumes-demo", "staff", own.staff_pin)
