@@ -26,6 +26,7 @@ COLIBRI = STATIC / "sava-colibri.png"  # white bird, for the blue hero
 COLIBRI_AZUL = (
     STATIC / "sava-colibri-azul.png"
 )  # graphite bird (company logo colour), for white surfaces
+LOGO_WHITE = STATIC / "sava-logo-blanco.png"  # official logo in white, for dark surfaces
 WORDMARK = (
     STATIC / "sava-logo-color.png"
 )  # official dark logo (sava-web logo_oscuro), for the white page
@@ -105,20 +106,20 @@ _IG_ICON = _icon(
 
 
 def footer_html() -> str:
-    """SAVA brand card: hummingbird, name, lema, site link and WhatsApp / Instagram buttons."""
+    """SAVA brand card: official white logo, name, lema, site link and WhatsApp / Instagram buttons."""
     site = SITE_URL.removeprefix("https://")
     return (
         '<div class="sava-footer"><div class="sava-brandcard"><div class="sava-brand-id">'
-        f'<div class="sava-brand-tile"><img src="{image_src(COLIBRI)}" alt="Logo de SAVA Software"></div>'
-        '<div><div class="sava-brand-name">SAVA Software</div>'
+        f'<img class="sava-brand-logo" src="{image_src(LOGO_WHITE)}" alt="Logo de SAVA">'
+        '<div class="sava-brand-txt"><div class="sava-brand-name">SAVA Software</div>'
         f'<div class="sava-footer-lema">{html.escape(LEMA)}</div>'
         f'<a class="sava-footer-site" href="{SITE_URL}" target="_blank" rel="noopener noreferrer">'
         f"{site}</a></div></div>"
         '<div class="sava-footer-links">'
         f'<a class="sava-btn wa" href="{WHATSAPP_URL}" target="_blank" rel="noopener noreferrer">'
-        f"{_WA_ICON}<span><small>WhatsApp</small>322 207 4527</span></a>"
+        f"{_WA_ICON}<span><small>WhatsApp</small>Da clic aquí</span></a>"
         f'<a class="sava-btn ig" href="{INSTAGRAM_URL}" target="_blank" rel="noopener noreferrer">'
-        f"{_IG_ICON}<span><small>Instagram</small>@savasoftware</span></a>"
+        f"{_IG_ICON}<span><small>Instagram</small>Da clic aquí</span></a>"
         "</div></div></div>"
     )
 

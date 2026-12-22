@@ -2,7 +2,7 @@
 
 ## Colores y tarjeta de SAVA · 2026-12-22
 - Colores de SAVA: grafito y un solo azul oscuro (#1D4ED8). Los negocios guardados con el azul anterior toman el nuevo; los demás conservan su color.
-- Tarjeta de SAVA nueva: colibrí, nombre, lema, WhatsApp e Instagram, con una franja del color del negocio.
+- Tarjeta de SAVA nueva: logo oficial en blanco, nombre, lema y botones de WhatsApp e Instagram, con una franja del color del negocio.
 
 ## 0.8.1 (2026-12-22)
 - **Datos a salvo cuando GitHub falla**: GitHub responde 404 tanto si el archivo no existe como si el token no ve el repositorio. Ahora la app lo comprueba antes de tratar la base como nueva; si el repositorio no está al alcance, se detiene y lo dice.
