@@ -351,12 +351,9 @@ a.sava-btn.ghost { background: #fff; border: 1px solid var(--line-strong); color
   box-shadow: 0 14px 34px rgba(13,17,23,.26); }
 .sava-brandcard::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 5px;
   background: linear-gradient(90deg, var(--accent-dark) 0 45%, #1D4ED8 100%); }
-.sava-brandcard::after { content: ""; position: absolute; z-index: -1; right: -30px; top: -10px; width: 220px;
-  height: 180px; background: url(app/static/sava-colibri.png) center / contain no-repeat; opacity: .1; }
 .sava-brand-id { display: flex; align-items: center; gap: 20px; min-width: 0; }
-.sava-brand-tile { flex: none; display: grid; place-items: center; width: 84px; height: 84px; border-radius: 22px;
-  background: #1D4ED8; box-shadow: 0 0 0 2px #0D1117, 0 0 0 4px var(--accent-dark); }
-.sava-brand-tile img { width: 66%; height: auto; display: block; }
+.sava-brand-logo { flex: none; width: 176px; height: auto; display: block; }
+.sava-brand-txt { min-width: 0; padding-left: 20px; border-left: 1px solid rgba(255,255,255,.26); }
 .sava-brand-name { font-size: 1.75rem; font-weight: 800; letter-spacing: -.01em; line-height: 1.1; color: #fff; }
 .sava-footer-lema { font-size: 1.04rem; font-weight: 600; color: #E2E8F0; margin: 6px 0 2px; }
 a.sava-footer-site { font-size: .92rem; color: #CBD5E1; text-decoration: none; }
@@ -562,7 +559,8 @@ a.sava-footer-site:hover { color: #fff; text-decoration: underline; }
   [data-testid="stTab"] p { font-size: .92rem; white-space: nowrap; }
   .sava-brandcard { flex-direction: column; align-items: stretch; gap: 18px; max-width: 470px; padding: 28px 18px 18px; }
   .sava-brand-id { align-items: flex-start; gap: 16px; }
-  .sava-brand-tile { width: 72px; height: 72px; }
+  .sava-brand-id { flex-direction: column; }
+  .sava-brand-txt { padding-left: 0; border-left: 0; }
   .sava-brand-name { font-size: 1.5rem; }
   .sava-footer-links { width: 100%; grid-template-columns: repeat(auto-fit, minmax(158px, 1fr)); }
   .sava-footer-links a.sava-btn { font-size: .95rem; padding: 6px 4px; gap: 7px; }

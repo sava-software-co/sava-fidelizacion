@@ -22,8 +22,8 @@ def test_brand_uses_colour_logos_on_white() -> None:
     foot = brand.footer_html()
     assert "SAVA Software" in foot and brand.LEMA in foot
     assert "Software + IA" not in foot + top
-    assert "322 207 4527" in foot and "@savasoftware" in foot and foot.count('target="_blank"') == 3
-    assert "app/static/sava-colibri.png" in foot
+    assert foot.count("Da clic aquí</span></a>") == 2 and foot.count('target="_blank"') == 3
+    assert "app/static/sava-logo-blanco.png" in foot
 
 
 def test_brand_card_takes_a_readable_tone_of_the_business_color() -> None:
