@@ -332,16 +332,16 @@ def page_setup(
     with the navigation row.
     """
     ctx, business = _start(title)
-    pill = {CUSTOMER: "Programa de fidelización", STAFF: "Mostrador", ADMIN: "Administración"}
-    st.markdown(brand.topbar_html("Fidelización", pill.get(audience, "")), unsafe_allow_html=True)
+    header = st.empty()
     refresh_button(ctx)
     if audience != CUSTOMER:
         render_staff_nav()
-    _chrome(ctx, business, audience, require_business, tagline, eyebrow)
+    _chrome(ctx, business, audience, require_business, tagline, eyebrow, header)
     return ctx, business
 
 
 AUDIENCE_OF_VIEW = {"cliente": CUSTOMER, "mostrador": STAFF, "admin": ADMIN}
+VIEW_LABEL = {CUSTOMER: "Programa de fidelidad", STAFF: "Mostrador", ADMIN: "Administración"}
 
 
 def one_screen_setup(default_view: str) -> tuple[Context, Business | None, str]:
@@ -350,14 +350,21 @@ def one_screen_setup(default_view: str) -> tuple[Context, Business | None, str]:
     Returns the context, the business and the view picked in the selector at the top.
     """
     ctx, business = _start("Fidelización")
-    topbar = st.empty()
+    header = st.empty()  # the business's brand always opens the page
     refresh_button(ctx)
     view = view_switcher(default_view)
     audience = AUDIENCE_OF_VIEW[view]
-    pill = {CUSTOMER: "Programa de fidelización", STAFF: "Mostrador", ADMIN: "Administración"}
-    topbar.markdown(brand.topbar_html("Fidelización", pill[audience]), unsafe_allow_html=True)
-    _chrome(ctx, business, audience, view != "admin", "", "")
+    _chrome(ctx, business, audience, view != "admin", "", "", header)
     return ctx, business, view
+
+
+def _page_icon(business: Business | None) -> str:
+    """Browser tab icon: the business's logo; SAVA's only when there is no business."""
+    if business is not None:
+        with contextlib.suppress(Exception):
+            return logo_src(_context(), business) or "🎟️"
+        return "🎟️"
+    return str(brand.ICON) if brand.ICON.is_file() else "🎟️"
 
 
 def _start(title: str) -> tuple[Context, Business | None]:
@@ -366,7 +373,7 @@ def _start(title: str) -> tuple[Context, Business | None]:
         business = _context().service.get_business()
     st.set_page_config(
         page_title=f"{business.name} · {title}" if business else f"SAVA · {title}",
-        page_icon=str(brand.ICON) if brand.ICON.is_file() else "🎟️",
+        page_icon=_page_icon(business),
         layout="wide",  # width is capped in theme.py: roomy on computers, full width on phones
         initial_sidebar_state="collapsed",
     )
@@ -385,19 +392,29 @@ def _chrome(
     require_business: bool,
     tagline: str,
     eyebrow: str,
+    header,
 ) -> None:
+    """The header (business brand first; SAVA's bar only while there is no business)."""
+    if business is None:
+        header.markdown(
+            brand.topbar_html("Fidelización", VIEW_LABEL[audience]), unsafe_allow_html=True
+        )
     if audience == CUSTOMER:
         if business is not None:
             render_brand(
                 business,
                 logo=logo_src(ctx, business),
                 tagline=tagline or _rule_tagline(ctx),
-                eyebrow=eyebrow or "Fidelización",
+                eyebrow=eyebrow or "Programa de fidelidad",
+                slot=header,
             )
         elif require_business:
             render_brand(None, tagline="Tu tarjeta de sellos digital", eyebrow="Próximamente")
     elif business is not None:
-        render_brand(business, logo=logo_src(ctx, business), compact=True)
+        header.markdown(
+            brand.client_bar_html(business.name, logo_src(ctx, business), VIEW_LABEL[audience]),
+            unsafe_allow_html=True,
+        )
     else:
         render_brand(None, tagline="Configura tu programa de fidelización", eyebrow="Primer paso")
     if business is None and require_business:
@@ -422,32 +439,14 @@ def render_brand(
     logo: str | None = None,
     tagline: str = "",
     eyebrow: str = "",
-    compact: bool = False,
+    slot=None,
 ) -> None:
-    """Hero for customers; one-line header for staff. Without logo: the SAVA hummingbird."""
+    """Customer hero: the business's logo (or initials). Without a business: SAVA's hummingbird."""
     name = business.name if business else "SAVA Fidelización"
-    if compact:
-        avatar = (
-            f'<div class="sava-avatar"><img src="{html.escape(logo)}" alt="" '
-            'style="width:100%;height:100%;border-radius:50%;object-fit:cover"></div>'
-            if logo
-            else f'<div class="sava-avatar">{_initials(name)}</div>'
-        )
-        st.markdown(
-            f'<div class="sava-person" style="margin:6px 0 10px">{avatar}'
-            f"<div><b>{html.escape(name)}</b><span>Programa de fidelización</span></div></div>",
-            unsafe_allow_html=True,
-        )
-        return
-    st.markdown(
-        brand.hero_html(name, logo, tagline, eyebrow=eyebrow, bird_fallback=True),
+    (slot or st).markdown(
+        brand.hero_html(name, logo, tagline, eyebrow=eyebrow, bird_fallback=business is None),
         unsafe_allow_html=True,
     )
-
-
-def _initials(name: str) -> str:
-    letters = "".join(p[0] for p in name.split()[:2]) or "S"
-    return html.escape(letters.upper())
 
 
 def two_pane(ratio: tuple[float, float] = (1, 1)):

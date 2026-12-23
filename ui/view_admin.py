@@ -14,6 +14,7 @@ from sava_loyalty.money import format_cop
 from sava_loyalty.qr import app_base_url, business_link, qr_svg
 from ui.bootstrap import (
     go_to_view,
+    logo_src,
     safe_page_link,
     save_logo,
     section,
@@ -184,6 +185,7 @@ def render(ctx, business) -> None:
                     business.primary_color,
                     reward or "Premio",
                     title=business.name,
+                    logo=logo_src(ctx, business),
                 ),
                 unsafe_allow_html=True,
             )

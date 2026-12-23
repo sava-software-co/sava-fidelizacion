@@ -6,16 +6,6 @@ from html import escape
 
 from .colors import ink_for, rgb_triplet, safe_color
 
-SEAL_TITLE = "Tarjeta de fidelización de SAVA Software"
-
-
-def seal_html() -> str:
-    """Small "SAVA" mark that signs every card (text only, no image request)."""
-    return (
-        f'<span class="sava-seal" title="{SEAL_TITLE}" aria-label="{SEAL_TITLE}">'
-        '<span class="sava-seal-dot" aria-hidden="true"></span>SAVA</span>'
-    )
-
 
 def stamp_card_html(
     filled: int,
@@ -26,11 +16,13 @@ def stamp_card_html(
     title: str = "",
     holder: str = "",
     new_index: int | None = None,
+    logo: str | None = None,
 ) -> str:
     """A loyalty card: stamps (filled vs empty), progress meter and the reward label.
 
     Animation is pure CSS (stamps pop in one after another, the next stamp pulses); every
-    dynamic piece of text is escaped. ``color`` is the business accent color.
+    dynamic piece of text is escaped. ``color`` is the business accent color and ``logo`` its image
+    (the card carries only the business brand; SAVA signs the page footer).
     """
     total = max(total, 1)
     filled = max(0, min(filled, total))
@@ -50,13 +42,14 @@ def stamp_card_html(
     pct = round(filled * 100 / total)
     head_title = escape(title) if title else "Tarjeta de fidelización"
     holder_html = f'<span class="sava-card-holder">{escape(holder)}</span>' if holder else ""
+    logo_html = f'<img class="sava-card-logo" src="{escape(logo)}" alt="">' if logo else ""
     size = 54 if total <= 10 else 42 if total <= 20 else 32
     style = f"--accent:{accent};--accent-rgb:{r}, {g}, {b};--accent-ink:{ink_for(accent)};--sz:{size}px;"
     return (
         f'<div class="sava-card" style="{style}">'
         '<div class="sava-card-shine"></div>'
         '<div class="sava-card-head">'
-        f'<span class="sava-card-title">{head_title}</span>'
+        f'<span class="sava-card-title">{logo_html}{head_title}</span>'
         f'<span class="sava-card-count">{filled}/{total}</span>'
         "</div>"
         f'<div class="sava-stamps">{"".join(stamps)}</div>'
@@ -64,7 +57,7 @@ def stamp_card_html(
         f'aria-valuenow="{filled}"><span style="--pct:{pct}%"></span></div>'
         '<div class="sava-card-foot">'
         f'<span class="sava-reward">🎁 {escape(reward)}</span>'
-        f'<span class="sava-card-sign">{holder_html}{seal_html()}</span>'
+        f'<span class="sava-card-sign">{holder_html}</span>'
         "</div>"
         "</div>"
     )

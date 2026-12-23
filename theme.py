@@ -3,7 +3,7 @@
 Brand values follow the SAVA website (sava-web/assets/style.css): Inter, graphite
 #0D1117/#1E232B from the logo, white, and one SAVA blue, #1D4ED8 (same as SAVA's payment page). White canvas, graphite text and
 SAVA blue actions, white cards with soft shadows. The business
-accent only tints the loyalty card stamps and the primary actions; the page chrome stays SAVA.
+color fills the whole page of a client (``_CLIENT``): SAVA only signs the footer card.
 Two layouts from one stylesheet: a fuller, multi-column view on computers and a compact,
 single-column view on phones (Streamlit stacks ``st.columns`` under 640 px).
 
@@ -82,6 +82,18 @@ a { color: var(--sava); }
 .sava-topbar-pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%;
   background: var(--ok); animation: sava-ping 2s infinite; }
 
+/* ---------- business header for staff ---------- */
+.sava-clientbar { display: flex; align-items: center; justify-content: center; gap: 18px; padding: 16px 20px;
+  margin: 6px 0 14px; border-radius: 22px; color: #fff; background: linear-gradient(160deg, #0D1117, #1E232B); }
+.sava-clientbar img, .sava-clientbar i { flex: none; width: 78px; height: 78px; border-radius: 50%; object-fit: cover;
+  border: 2px solid rgb(var(--accent-rgb)); }
+.sava-clientbar i { display: grid; place-items: center; background: #fff; color: var(--navy); font: 800 1.6rem/1 var(--font-head); }
+.sava-clientbar b { display: block; font-size: 1.55rem; font-weight: 800; line-height: 1.15; color: #fff; }
+.sava-clientbar span { font-size: 1rem; font-weight: 600; color: #E2E8F0; }
+.sava-card-logo { width: 46px; height: 46px; border-radius: 50%; object-fit: cover; vertical-align: middle;
+  border: 2px solid rgb(var(--accent-rgb)); }
+.sava-hero-logo i { font: 800 2.2rem/1 var(--font-head); color: var(--navy); }
+
 /* ---------- hero (computer: horizontal banner / phone: centered and compact) ---------- */
 .sava-hero { position: relative; overflow: hidden; display: grid; grid-template-columns: 1fr;
   justify-items: center; align-items: center; gap: 14px; text-align: center; padding: 30px 30px 32px;
@@ -94,7 +106,6 @@ a { color: var(--sava); }
   animation: sava-up .55s var(--ease) both; }
 .sava-hero::after { content: ""; position: absolute; right: -60px; top: -60px; width: 220px; height: 220px;
   border-radius: 50%; border: 28px solid rgba(255,255,255,.07); pointer-events: none; }
-.sava-hero.no-logo { grid-template-columns: 1fr; }
 .sava-hero-logo { width: 96px; height: 96px; border-radius: 26px; display: flex;
   align-items: center; justify-content: center; overflow: hidden; background: #fff;
   box-shadow: 0 12px 30px rgba(0,0,0,.25); animation: sava-float 4s ease-in-out infinite; }
@@ -145,10 +156,10 @@ a { color: var(--sava); }
 /* ---------- inputs / buttons ---------- */
 [data-testid="stTextInput"] input, [data-testid="stNumberInput"] input, textarea {
   font-size: 19px; min-height: 2.9rem; color: var(--text); } /* 19px x .85 = 16.2px: no iOS auto-zoom */
-[data-testid="stTextInput"] [data-baseweb="input"], [data-testid="stNumberInput"] [data-baseweb="input"] {
+[data-testid="stTextInputRootElement"], [data-testid="stNumberInputContainer"] {
   border-radius: 12px; background: #F8FAFC; border-color: #D6DEEA; }
-[data-testid="stTextInput"] [data-baseweb="input"]:focus-within,
-[data-testid="stNumberInput"] [data-baseweb="input"]:focus-within {
+[data-testid="stTextInputRootElement"]:focus-within,
+[data-testid="stNumberInputContainer"]:focus-within {
   border-color: rgb(var(--accent-rgb)); box-shadow: 0 0 0 3px rgba(var(--accent-rgb),.18); background: #fff; }
 [data-testid="stTextInput"] label p, [data-testid="stNumberInput"] label p { font-weight: 600; color: var(--navy); }
 [data-testid^="stBaseButton"] { border-radius: 10px; min-height: 3rem; font-weight: 700; font-size: 1rem;
@@ -192,9 +203,9 @@ a.sava-btn.ghost { background: #fff; border: 1px solid var(--line-strong); color
 .st-key-viewswitch { max-width: 680px; margin: 2px auto 14px; }
 .st-key-viewswitch [data-testid="stButtonGroup"] { width: 100%; }
 .st-key-viewswitch button { flex: 1 1 0; min-height: 2.8rem; font-weight: 700; border-radius: 12px; }
-.st-key-viewswitch button[kind="segmented_controlActive"] {
+.st-key-viewswitch button[aria-checked="true"] {
   background: var(--accent); border-color: var(--accent); color: #fff; }
-.st-key-viewswitch button[kind="segmented_controlActive"] p { color: #fff; }
+.st-key-viewswitch button[aria-checked="true"] p { color: #fff; }
 .st-key-staffnav [data-testid="stHorizontalBlock"], .st-key-sessionbar [data-testid="stHorizontalBlock"] {
   flex-wrap: nowrap; gap: 8px; }
 .st-key-staffnav [data-testid="stColumn"], .st-key-sessionbar [data-testid="stColumn"] { min-width: 0; }
@@ -246,11 +257,6 @@ a.sava-btn.ghost { background: #fff; border: 1px solid var(--line-strong); color
   margin-top: 14px; font-size: .92rem; }
 .sava-reward { font-weight: 700; color: #fff; }
 .sava-card-sign { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
-.sava-seal { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px;
-  background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.35); color: #fff;
-  font: 800 .86rem/1.4 'Inter', sans-serif; letter-spacing: .12em; }
-.sava-seal-dot { width: 8px; height: 8px; border-radius: 50%; background: #22C55E;
-  box-shadow: 0 0 0 3px rgba(34,197,94,.25); }
 .sava-stamp[data-state="empty"] { color: rgba(255,255,255,.55); font-size: .92rem; font-weight: 700; }
 /* comfortable tap targets on any screen */
 [data-testid="stCheckbox"] label, [data-testid="stRadio"] label { min-height: 44px; align-items: center; }
@@ -458,17 +464,17 @@ a.sava-footer-site:hover { color: #fff; text-decoration: underline; }
 .st-key-viewswitch button { border: 0; background: transparent; color: var(--muted);
   transition: background .25s var(--ease), color .25s, transform .2s var(--ease), box-shadow .25s; }
 .st-key-viewswitch button:hover { background: rgba(var(--accent-rgb),.10); color: rgb(var(--accent-rgb)); }
-.st-key-viewswitch button[kind="segmented_controlActive"] { color: var(--accent-ink);
+.st-key-viewswitch button[aria-checked="true"] { color: var(--accent-ink);
   background: linear-gradient(135deg, rgb(var(--accent-rgb)), color-mix(in srgb, rgb(var(--accent-rgb)) 70%, #0D1117));
   box-shadow: 0 8px 18px rgba(var(--accent-rgb),.38); animation: sava-pop .35s var(--ease) both; }
-.st-key-viewswitch button[kind="segmented_controlActive"] p { color: var(--accent-ink); }
+.st-key-viewswitch button[aria-checked="true"] p { color: var(--accent-ink); }
 /* tabs and inputs in the business color */
 [data-testid="stTabs"] [role="tablist"] { background: rgba(var(--accent-rgb),.08); border-color: rgba(var(--accent-rgb),.18); }
 [data-testid="stTab"][aria-selected="true"] { color: rgb(var(--accent-rgb));
   box-shadow: 0 6px 16px rgba(var(--accent-rgb),.18); }
 [data-testid="stTab"][aria-selected="true"] p { color: color-mix(in srgb, rgb(var(--accent-rgb)) 80%, #0D1117); }
 [data-testid="stTabs"] [role="tabpanel"] { animation: sava-up .35s var(--ease) both; }
-[data-testid="stTextInput"] [data-baseweb="input"], [data-testid="stNumberInput"] [data-baseweb="input"] {
+[data-testid="stTextInputRootElement"], [data-testid="stNumberInputContainer"] {
   background: #fff; border-color: rgba(var(--accent-rgb),.28); }
 .st-key-codebox { border-color: rgba(var(--accent-rgb),.55);
   background: linear-gradient(160deg, rgba(var(--accent-rgb),.14), rgba(255,255,255,.9)); }
@@ -573,6 +579,84 @@ a.sava-footer-site:hover { color: #fff; text-decoration: underline; }
 </style>
 """
 
+# Client businesses: their color, strong, on every surface. SAVA only appears in the footer card.
+_CLIENT = """
+<style>
+[data-testid="stApp"] {
+  --deep: color-mix(in srgb, rgb(var(--accent-rgb)) 5%, #0A0A0B);
+  --deep-2: color-mix(in srgb, rgb(var(--accent-rgb)) 20%, #0A0A0B);
+  --tone: color-mix(in srgb, rgb(var(--accent-rgb)) 58%, #0B0D13);
+  --sava: var(--tone);
+  background: linear-gradient(180deg, color-mix(in srgb, rgb(var(--accent-rgb)) 38%, #fff) 0,
+    #fff 620px, #fff 70%, color-mix(in srgb, rgb(var(--accent-rgb)) 26%, #fff) 100%); }
+.sava-hero { padding: 34px 26px 32px; border: 2px solid rgb(var(--accent-rgb));
+  background: radial-gradient(560px 300px at 50% -30%, rgba(var(--accent-rgb),.55), transparent 68%),
+    linear-gradient(165deg, var(--deep-2), var(--deep) 62%);
+  box-shadow: 0 20px 46px rgba(11,13,19,.34); }
+.sava-hero::after { border-color: rgba(var(--accent-rgb),.22); }
+.sava-hero-logo, .sava-hero-logo:not(.sava-bird-wrap) { width: 168px; height: 168px; border-radius: 50%;
+  border: 3px solid rgb(var(--accent-rgb)); box-shadow: 0 0 0 6px rgba(var(--accent-rgb),.22), 0 16px 38px rgba(0,0,0,.45); }
+.sava-hero-logo i { font: 800 3.4rem/1 var(--font-head); color: var(--tone); }
+.sava-hero h1 { font-size: 2.5rem; }
+.sava-hero p { color: #F1F5F9; font-weight: 600; }
+.sava-hero .sava-eyebrow { background: rgb(var(--accent-rgb)); border-color: transparent; color: var(--accent-ink); }
+.sava-clientbar { display: flex; align-items: center; justify-content: center; gap: 18px; padding: 16px 20px;
+  margin: 6px 0 14px; border-radius: 22px; border: 2px solid rgb(var(--accent-rgb)); color: #fff;
+  background: linear-gradient(120deg, var(--deep-2), var(--deep) 70%); box-shadow: 0 14px 32px rgba(11,13,19,.3); }
+.sava-card-title { display: flex; align-items: center; gap: 12px; color: #fff; }
+.sava-panel, [data-testid="stForm"], [data-testid="stExpander"], [data-testid="stMetric"], .sava-step,
+.sava-person, .sava-kpi, .sava-check-item, .sava-rank-item, .sava-qr {
+  border: 1.5px solid rgba(var(--accent-rgb),.6); box-shadow: 0 10px 26px rgba(var(--accent-rgb),.24); }
+.sava-panel::before, [data-testid="stForm"]::before { height: 6px; background: rgb(var(--accent-rgb)); }
+.sava-step { font-weight: 700; }
+.sava-fact { background: rgba(var(--accent-rgb),.16); }
+.sava-fact span, .sava-person span { color: #334155; }
+.sava-eyebrow, .sava-chip { background: rgb(var(--accent-rgb)); border-color: transparent; color: var(--accent-ink); }
+[data-testid="stTextInputRootElement"], [data-testid="stNumberInputContainer"] {
+  background: #fff !important; border: 2px solid rgba(var(--accent-rgb),.75) !important; }
+[data-testid="stTextInputRootElement"] input, [data-testid="stNumberInputContainer"] input { background: #fff; }
+[data-testid="InputInstructions"], .sava-hero [data-testid="stHeaderActionElements"] { display: none; }
+[data-testid^="stBaseButton-primary"] { font-weight: 800; }
+[data-testid^="stBaseButton-primary"] p { font-weight: 800; }
+[data-testid^="stBaseButton-secondary"] { background: #fff; border: 2px solid rgb(var(--accent-rgb)); color: var(--deep); }
+[data-testid^="stBaseButton-secondary"]:hover { color: var(--deep); background: rgba(var(--accent-rgb),.22); }
+/* "Pagar" is a link: the business's dark tone, so it stands out from the card button */
+[data-testid="stLinkButton"] a, [data-testid="stLinkButton"] a:hover, [data-testid="stLinkButton"] a:visited {
+  background: linear-gradient(120deg, var(--deep-2), var(--deep)); color: #fff; min-height: 3.5rem;
+  border: 2px solid rgb(var(--accent-rgb)); border-radius: 16px; box-shadow: 0 12px 26px rgba(11,13,19,.28); }
+[data-testid="stLinkButton"] a p { color: #fff; font-weight: 800; font-size: 1.12rem; }
+.st-key-viewswitch [data-testid="stButtonGroup"] > div { background: var(--deep); border: 2px solid rgb(var(--accent-rgb)); }
+.st-key-viewswitch button, .st-key-viewswitch button p { color: #F1F5F9; }
+.st-key-viewswitch button:hover, .st-key-viewswitch button:hover p { color: #fff; background: rgba(var(--accent-rgb),.3); }
+.st-key-viewswitch button[aria-checked="true"] { background: rgb(var(--accent-rgb)) !important; }
+.st-key-viewswitch button[aria-checked="true"] p { color: var(--accent-ink) !important; font-weight: 800; background: none !important; }
+.st-key-refreshbar [data-testid^="stBaseButton"] { background: #fff; border: 1.5px solid rgb(var(--accent-rgb)); color: var(--deep); }
+[data-testid="stTabs"] [role="tablist"] { background: rgba(var(--accent-rgb),.3); border: 1.5px solid rgb(var(--accent-rgb)); }
+[data-testid="stTab"], [data-testid="stTab"] p { color: #1E232B; font-weight: 700; }
+[data-testid="stTab"][aria-selected="true"] { background: var(--deep); }
+[data-testid="stTab"][aria-selected="true"] p { color: #fff; }
+.st-key-codebox { border: 3px dashed rgb(var(--accent-rgb)); background: #fff; }
+.sava-codehead i { background: rgba(var(--accent-rgb),.35); }
+.sava-code-wrap { border: 2px solid rgb(var(--accent-rgb));
+  background: radial-gradient(360px 180px at 50% 0%, rgba(var(--accent-rgb),.4), transparent 72%), #fff; }
+.sava-card { border: 2px solid rgb(var(--accent-rgb));
+  background: radial-gradient(420px 240px at 100% 0%, rgba(var(--accent-rgb),.55), transparent 70%),
+    linear-gradient(155deg, var(--deep-2), var(--deep) 70%); }
+.sava-stamp { border-color: rgba(var(--accent-rgb),.85); }
+.sava-stamp[data-state="empty"] { color: #F1F5F9; }
+.sava-meter span { background: linear-gradient(90deg, rgb(var(--accent-rgb)), color-mix(in srgb, rgb(var(--accent-rgb)) 55%, #fff)); }
+.sava-kpi::before { background: rgb(var(--accent-rgb)); width: 6px; }
+.sava-rank-item i { background: rgb(var(--accent-rgb)); color: var(--accent-ink); }
+.sava-note, [data-testid="stMarkdownContainer"] p.sava-note, [data-testid="stCaptionContainer"] p { color: #334155; }
+@media (max-width: 640px) {
+  .sava-hero { padding: 22px 14px 20px; }
+  .sava-hero-logo, .sava-hero-logo:not(.sava-bird-wrap) { width: 138px; height: 138px; border-radius: 50%; }
+  .sava-hero h1 { font-size: 1.85rem; }
+  .sava-hero p { font-size: 1rem; }
+}
+</style>
+"""
+
 _PLAIN_CANVAS = '<style>[data-testid="stApp"] { background: #F6F8FB; }</style>'
 
 _HIDE_SIDEBAR = """
@@ -601,4 +685,6 @@ def css(accent: str = ACCENT, *, hide_sidebar: bool = False) -> str:
     )
     if color == ACCENT:  # SAVA itself: neutral canvas, no light-blue wash
         block += _PLAIN_CANVAS
+    else:
+        block += _CLIENT
     return block + (_HIDE_SIDEBAR if hide_sidebar else "")
