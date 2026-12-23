@@ -14,8 +14,7 @@ from sava_loyalty.money import format_cop
 from sava_loyalty.phone import InvalidPhoneError, normalize_phone
 from sava_loyalty.sanitize import is_http_url, mask_name
 from sava_loyalty.services import RECEIPT_DISCLAIMER, Progress
-from ui import brand
-from ui.bootstrap import Context, session_id
+from ui.bootstrap import Context, logo_src, session_id
 
 CONSENT_TEXT = (
     "Autorizo a **{negocio}** a tratar mi nombre y mi número de celular para administrar "
@@ -36,7 +35,11 @@ def _reraise_unless_not_found(exc: LookupError) -> None:
 
 
 def render_progress(
-    progress: Progress, business: Business, *, new_index: int | None = None
+    progress: Progress,
+    business: Business,
+    *,
+    new_index: int | None = None,
+    logo: str | None = None,
 ) -> None:
     """The customer's card, reward state and the one next thing they should do."""
     reward = progress.rule.reward_description
@@ -55,6 +58,7 @@ def render_progress(
             title=business.name,
             holder=mask_name(progress.customer.first_name),
             new_index=new_index,
+            logo=logo,
         ),
         unsafe_allow_html=True,
     )
@@ -100,7 +104,7 @@ def code_entry(ctx: Context, progress: Progress) -> None:
     limit_keys = (f"code:{phone}", f"code-session:{_session_key()}")
     with st.container(key="codebox"):
         st.markdown(
-            f'<div class="sava-codehead"><i>{_bird_icon()}</i><div><b>Suma tu sello</b>'
+            '<div class="sava-codehead"><i>🎟️</i><div><b>Suma tu sello</b>'
             "<span>Escribe el código de 6 dígitos que te dieron en el mostrador.</span>"
             "</div></div>",
             unsafe_allow_html=True,
@@ -215,12 +219,6 @@ def _live_code(ctx: Context, state: str) -> None:
         st.caption(f"Compra registrada en este código: {format_cop(int(shown['amount']))}")
 
 
-def _bird_icon() -> str:
-    """The blue SAVA hummingbird (falls back to a ticket emoji if the asset is missing)."""
-    uri = brand.image_src(brand.COLIBRI_AZUL)
-    return f'<img src="{uri}" alt="SAVA">' if uri else "🎟️"
-
-
 def _session_key() -> str:
     return session_id()
 
@@ -319,7 +317,7 @@ def phone_lookup(
     new_index = st.session_state.pop(JUST_STAMPED, None)
     if st.session_state.pop(JUST_STAMPED + "_reward", False):
         st.balloons()
-    render_progress(progress, business, new_index=new_index)
+    render_progress(progress, business, new_index=new_index, logo=logo_src(ctx, business))
     if not progress.reward_available:
         code_entry(ctx, progress)
     if st.button("Consultar otro número", key=f"other_{key}", width="stretch"):

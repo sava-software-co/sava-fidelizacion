@@ -83,6 +83,21 @@ def topbar_html(title: str = "Fidelización", pill: str = "") -> str:
     )
 
 
+def client_bar_html(name: str, logo_uri: str | None, view: str) -> str:
+    """Staff header: the business's own logo and name with the open view (SAVA is in the footer)."""
+    mark = f'<img src="{html.escape(logo_uri)}" alt="">' if logo_uri else f"<i>{initials(name)}</i>"
+    return (
+        f'<div class="sava-clientbar">{mark}<div><b>{html.escape(name)}</b>'
+        f"<span>{html.escape(view)}</span></div></div>"
+    )
+
+
+def initials(name: str) -> str:
+    """Up to two initials, for a business without a logo."""
+    letters = "".join(p[0] for p in name.split()[:2]) or "·"
+    return html.escape(letters.upper())
+
+
 def _icon(body: str, stroke: str) -> str:
     """Small line icon as an image (Streamlit's markdown strips inline <svg>)."""
     svg = (
@@ -127,8 +142,8 @@ def footer_html() -> str:
 def hero_html(
     name: str, logo_uri: str | None, tagline: str = "", *, eyebrow: str = "", bird_fallback: bool
 ) -> str:
-    """Business header: logo (or the SAVA hummingbird) beside the name on computers, stacked on
-    phones."""
+    """Business header: its logo, or its initials. ``bird_fallback`` (SAVA's own screens, before a
+    business exists) shows the SAVA hummingbird instead."""
     wrap = "sava-hero-logo"
     if logo_uri:
         img = f'<img src="{html.escape(logo_uri)}" alt="logo">'
@@ -136,9 +151,10 @@ def hero_html(
         img = f'<img class="sava-bird" src="{bird}" alt="SAVA">'
         wrap += " sava-bird-wrap"
     else:
-        img = ""
+        img = f"<i>{initials(name)}</i>"
     chip = f'<div class="sava-eyebrow">{html.escape(eyebrow)}</div>' if eyebrow else ""
     sub = f"<p>{html.escape(tagline)}</p>" if tagline else ""
-    logo = f'<div class="{wrap}">{img}</div>' if img else ""
-    cls = "sava-hero" if img else "sava-hero no-logo"
-    return f'<div class="{cls}">{logo}<div>{chip}<h1>{html.escape(name)}</h1>{sub}</div></div>'
+    return (
+        f'<div class="sava-hero"><div class="{wrap}">{img}</div>'
+        f"<div>{chip}<h1>{html.escape(name)}</h1>{sub}</div></div>"
+    )

@@ -138,11 +138,12 @@ def test_white_business_color_falls_back_to_sava_blue() -> None:
     assert "--accent: #1D4ED8" in theme.css("#FFFFFF")
 
 
-def test_card_carries_sava_seal_and_numbers_empty_stamps() -> None:
+def test_card_carries_only_the_business_brand_and_numbers_empty_stamps() -> None:
     from sava_loyalty.card import stamp_card_html
 
-    out = stamp_card_html(2, 5, "#1D4ED8", "Premio", holder="Ana")
-    assert 'class="sava-seal"' in out and "SAVA Software" in out
+    out = stamp_card_html(2, 5, "#1D4ED8", "Premio", holder="Ana", logo='data:x"y')
+    assert "SAVA" not in out and "sava-seal" not in out
+    assert '<img class="sava-card-logo" src="data:x&quot;y"' in out
     assert '<div class="sava-stamp" data-state="empty" data-next="1" style="--i:2">3</div>' in out
     assert "Ana" in out
 

@@ -106,9 +106,19 @@ def test_image_src_serves_brand_files_statically_and_guards_paths(tmp_path) -> N
 def test_business_color_reaches_buttons_and_page() -> None:
     page = theme.css("#16A34A")
     assert "--accent: #16A34A" in page and "22, 163, 74" in page
-    assert "sava-press" in page and "segmented_controlActive" in page
+    assert "sava-press" in page and '.st-key-viewswitch button[aria-checked="true"]' in page
 
 
 def test_only_sava_itself_gets_the_neutral_canvas() -> None:
     assert "background: #F6F8FB; }</style>" in theme.css()
     assert "background: #F6F8FB; }</style>" not in theme.css("#7C2D12")
+
+
+def test_client_pages_carry_only_the_business_brand() -> None:
+    for logo in ("data:image/png;base64,AA", None):
+        bar = brand.client_bar_html("Café <b>Uno", logo, "Mostrador")
+        hero = brand.hero_html("Café <b>Uno", logo, bird_fallback=False)
+        assert "SAVA" not in bar + hero and "sava-logo" not in bar + hero and "<b>Uno" not in hero
+        assert "Café &lt;b&gt;Uno" in bar and "Café &lt;b&gt;Uno" in hero
+    assert brand.initials("Café Uno Dos") == "CU" and brand.initials(" ") == "·"
+    assert "--deep" in theme.css("#D3A840") and "--deep" not in theme.css()

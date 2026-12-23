@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.4 (2026-12-22)
+- **Programa 100 % del cliente**: arriba van el logo y el nombre del negocio en todas las pantallas, y también en la tarjeta de sellos y en la pestaña del navegador. SAVA aparece solo en la tarjeta del pie.
+- **Colores más marcados**: el color del negocio pinta fondo, bordes, botones, pestañas y tarjeta. Sin logo se muestran las iniciales del negocio.
+
 ## 0.8.3 (2026-12-22)
 - **Demos con los PIN de SAVA**: Perfumes Demo y Celulares Demo, si no tienen PIN propios, abren con los mismos PIN de la app (los de Secrets). Los negocios de clientes siempre necesitan los suyos.
 
