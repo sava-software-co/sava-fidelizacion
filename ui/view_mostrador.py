@@ -61,7 +61,22 @@ def render(ctx, business) -> None:
                 "Celular del cliente", placeholder="300 123 4567", key="redeem_phone", max_chars=20
             )
             r_preview = customer_preview(ctx, r_phone)
-            if r_preview is not None and not r_preview.reward_available:
+            tier_index = None
+            if rule.is_points and r_preview is not None:
+                affordable = [i for i, t in enumerate(r_preview.tiers) if t.ready]
+                if not affordable:
+                    nxt = r_preview.tiers[0]
+                    st.info(f"Todavía le faltan {nxt.missing} puntos para {nxt.tier.reward}.")
+                else:
+                    tiers = rule.tier_list
+                    tier_index = st.radio(
+                        "¿Qué premio se lleva?",
+                        affordable,
+                        index=len(affordable) - 1,
+                        format_func=lambda i: f"{tiers[i].reward} ({tiers[i].points} puntos)",
+                        key="redeem_tier",
+                    )
+            elif r_preview is not None and not r_preview.reward_available:
                 st.info(f"Todavía le faltan {r_preview.remaining} sellos para el premio.")
             with st.form("redeem_form"):
                 r_pin = st.text_input("Confirma con tu PIN", type="password", key="redeem_pin")
@@ -71,14 +86,17 @@ def render(ctx, business) -> None:
                     st.error("Demasiados intentos. Espera unos minutos.")
                 else:
                     with st.spinner("Guardando…"):
-                        res = ctx.service.redeem_reward(r_phone, r_pin, staff_label)
+                        res = ctx.service.redeem_reward(
+                            r_phone, r_pin, staff_label, tier=tier_index
+                        )
                     if res.reason and res.reason.value == "PIN_INVALIDO":
                         ctx.pins.record_failure("staff", session_id())
                     if res.ok:
                         ctx.pins.reset("staff", session_id())
                         st.balloons()
+                        delivered = res.redemption.reward_label or rule.reward_description
                         st.markdown(
-                            blocks.result_html("¡Premio entregado!", rule.reward_description),
+                            blocks.result_html("¡Premio entregado!", delivered),
                             unsafe_allow_html=True,
                         )
                         st.caption(res.receipt)
@@ -99,8 +117,8 @@ def render(ctx, business) -> None:
             '<div class="sava-panel"><div class="sava-h">Así se usa</div>'
             '<p class="sava-note"><b>🎟️ Código:</b> escribe el valor de la compra, genera el código y '
             "el cliente lo escribe en su celular.</p>"
-            '<p class="sava-note"><b>🎁 Premio:</b> cuando complete la tarjeta, entrégalo con tu PIN.'
-            "</p>"
+            '<p class="sava-note"><b>🎁 Premio:</b> cuando le alcance, elige el premio y '
+            "entrégalo con tu PIN.</p>"
             '<p class="sava-note"><b>➕ Cliente nuevo:</b> regístralo tú si el cliente lo prefiere.'
             "</p></div>",
             unsafe_allow_html=True,

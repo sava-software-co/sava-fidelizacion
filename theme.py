@@ -264,6 +264,17 @@ a.sava-btn.ghost { background: #fff; border: 1px solid var(--line-strong); color
 [data-testid="stPageLink"] a { min-height: 44px; }
 [data-testid="stTab"] { min-height: 44px; }
 .sava-card-holder { color: #E2E8F0; font-size: .9rem; }
+/* points card: one bar per reward tier */
+.sava-points { font-family: var(--font-head); font-size: 2.4rem; font-weight: 800; color: #fff;
+  text-align: center; line-height: 1; margin: 4px 0 2px; }
+.sava-points small { display: block; font-size: .8rem; letter-spacing: .14em; text-transform: uppercase;
+  color: #E2E8F0; font-weight: 700; margin-top: 6px; }
+.sava-tiers { display: grid; gap: 12px; margin: 16px 0 4px; }
+.sava-tier-row { display: flex; justify-content: space-between; gap: 10px; font-size: .92rem;
+  margin-bottom: 6px; color: #fff; }
+.sava-tier-row b { font-weight: 700; }
+.sava-tier-row span { color: #E2E8F0; white-space: nowrap; }
+.sava-tier[data-ready="1"] .sava-tier-row span { color: #86EFAC; font-weight: 700; }
 
 /* ---------- reward banner + confetti ---------- */
 .sava-banner { position: relative; overflow: hidden; text-align: center; border-radius: 18px;

@@ -6,4 +6,5 @@ gspread==6.2.1
 pillow==13.0.0
 tzdata==2026.6
 segno==1.6.6
+PyJWT[crypto]==2.15.0
 # Reinicio de la app en Streamlit: 2026-12-22, programa con la marca del cliente

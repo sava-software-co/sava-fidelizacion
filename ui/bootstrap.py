@@ -430,6 +430,8 @@ def _rule_tagline(ctx: Context) -> str:
     rule = ctx.service.get_active_rule()
     if rule is None:
         return ""
+    if rule.is_points:
+        return f"Suma puntos con cada compra y canjéalos desde {rule.stamps_required} puntos"
     return f"Junta {rule.stamps_required} sellos y gana: {rule.reward_description}"
 
 

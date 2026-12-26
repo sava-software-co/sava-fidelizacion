@@ -48,9 +48,11 @@ if rule is None:
     st.info("Crea primero la regla de sellos en Admin para ver recordatorios.")
 else:
     window = reminders.DEFAULT_EXPIRY_WINDOW_DAYS
+    labels = reminders.POINTS_KIND_LABELS if rule.is_points else reminders.KIND_LABELS
+    unit = "puntos" if rule.is_points else "sellos"
     if rule.stamp_expiry_days is not None:
         window = st.select_slider(
-            "Avisar de sellos que vencen en los próximos",
+            f"Avisar de {unit} que vencen en los próximos",
             options=[3, 7, 15, 30],
             value=reminders.DEFAULT_EXPIRY_WINDOW_DAYS,
             format_func=lambda d: f"{d} días",
@@ -60,15 +62,13 @@ else:
     )
     counts = {k: sum(r.kind is k for r in items) for k in reminders.ReminderKind}
     st.markdown(
-        blocks.kpis_html(
-            [(str(counts[k]), reminders.KIND_LABELS[k]) for k in reminders.ReminderKind]
-        ),
+        blocks.kpis_html([(str(counts[k]), labels[k]) for k in reminders.ReminderKind]),
         unsafe_allow_html=True,
     )
     if not items:
         st.success("Por ahora nadie necesita recordatorio. Vuelve a mirar en unos días.")
     else:
-        options = ["Todos", *(reminders.KIND_LABELS[k] for k in reminders.ReminderKind)]
+        options = ["Todos", *(labels[k] for k in reminders.ReminderKind)]
         choice = st.radio("Mostrar", options, horizontal=True, key="rem_filter")
         show_sent = st.toggle("Mostrar los que ya marqué como enviados", key="rem_show_sent")
         sent: set[str] = st.session_state.setdefault("rem_sent", set())
@@ -83,7 +83,11 @@ else:
         shown = _show_more("rem_page", len(visible))
         for r in visible[:shown]:
             key = f"{r.customer_id}:{r.kind}"
-            detail = f"{r.phone_display} · {r.valid_stamps} de {r.stamps_required} sellos"
+            detail = (
+                f"{r.phone_display} · {r.valid_stamps} puntos"
+                if r.is_points
+                else f"{r.phone_display} · {r.valid_stamps} de {r.stamps_required} sellos"
+            )
             if r.expiring_on is not None:
                 detail += f" · vencen el {reminders.spanish_date(r.expiring_on)}"
             with st.container(border=True, key=f"rem_{r.customer_id}"):

@@ -16,7 +16,8 @@ from urllib.parse import quote
 from .clock import bogota_date
 from .models import Customer, LoyaltyRule, Redemption, Stamp
 from .phone import format_phone
-from .rules import expires_at, valid_stamps
+from .points import almost_there, expiring_within
+from .rules import expires_at, points_balance_of, valid_stamps
 
 DEFAULT_EXPIRY_WINDOW_DAYS = 7
 _MONTHS = (
@@ -46,6 +47,12 @@ KIND_LABELS: dict[ReminderKind, str] = {
     ReminderKind.SELLOS_POR_VENCER: "Sellos por vencer",
     ReminderKind.CASI_PREMIO: "A un sello",
 }
+# Same kinds, worded for a points program.
+POINTS_KIND_LABELS: dict[ReminderKind, str] = {
+    ReminderKind.PREMIO_LISTO: "Premio listo",
+    ReminderKind.SELLOS_POR_VENCER: "Puntos por vencer",
+    ReminderKind.CASI_PREMIO: "Cerca del premio",
+}
 # Lower number = shown first (most urgent for the customer).
 _PRIORITY = {
     ReminderKind.PREMIO_LISTO: 0,
@@ -66,10 +73,15 @@ class Reminder:
     expiring_on: datetime | None
     message: str
     whatsapp_url: str
+    is_points: bool = False  # valid_stamps = points balance, stamps_required = cheapest reward
 
     @property
     def label(self) -> str:
-        return KIND_LABELS[self.kind]
+        return (POINTS_KIND_LABELS if self.is_points else KIND_LABELS)[self.kind]
+
+    @property
+    def unit(self) -> str:
+        return "puntos" if self.is_points else "sellos"
 
     @property
     def phone_display(self) -> str:
@@ -88,7 +100,7 @@ def whatsapp_link(phone_e164: str, text: str) -> str:
 
 
 def _next_action(rule: LoyaltyRule) -> str:
-    return "tu próxima compra" if rule.rule_type == "purchase" else "tu próxima visita"
+    return "tu próxima compra" if rule.needs_amount else "tu próxima visita"
 
 
 def reminder_message(
@@ -104,6 +116,8 @@ def reminder_message(
     """The text the business sends. Short, friendly and specific to the customer."""
     hello = f"Hola {first_name}, te saludamos de {business_name}."
     reward = rule.reward_description
+    if rule.is_points:
+        return _points_message(kind, hello, rule, valid_count, expiring_count, expiring_on)
     if kind is ReminderKind.PREMIO_LISTO:
         return f"{hello} ¡Ya tienes tu premio: {reward}! Pásate cuando quieras a reclamarlo."
     if kind is ReminderKind.SELLOS_POR_VENCER:
@@ -117,6 +131,36 @@ def reminder_message(
     return (
         f"{hello} Llevas {valid_count} de {rule.stamps_required} sellos: con "
         f"{_next_action(rule)} ganas {reward}. ¡Te esperamos!"
+    )
+
+
+def _points_message(
+    kind: ReminderKind,
+    hello: str,
+    rule: LoyaltyRule,
+    balance: int,
+    expiring: int,
+    expiring_on: datetime | None,
+) -> str:
+    tiers = rule.tier_list
+    ready = [t for t in tiers if t.points <= balance]
+    if kind is ReminderKind.PREMIO_LISTO:
+        best = ready[-1].reward if ready else rule.reward_description
+        return (
+            f"{hello} Ya tienes {balance} puntos y te alcanzan para {best}. "
+            "Pásate cuando quieras a reclamarlo."
+        )
+    if kind is ReminderKind.SELLOS_POR_VENCER:
+        if expiring_on is None:
+            raise ValueError("expiring_on is required for SELLOS_POR_VENCER.")
+        return (
+            f"{hello} {expiring} de tus puntos vencen el {spanish_date(expiring_on)}. "
+            f"Llevas {balance} puntos. Ven antes de esa fecha para no perderlos."
+        )
+    nxt = next((t for t in tiers if t.points > balance), tiers[-1])
+    return (
+        f"{hello} Llevas {balance} puntos: te faltan {max(nxt.points - balance, 0)} para "
+        f"{nxt.reward}. ¡Te esperamos!"
     )
 
 
@@ -153,6 +197,13 @@ def build_reminders(
     for r in redemptions:
         consumed.setdefault(r.customer_id, set()).update(r.stamp_id_list)
     horizon = now + timedelta(days=expiry_window_days)
+    if rule.is_points:
+        return _sorted(
+            _points_reminders(
+                customers, stamps_by_customer, redemptions, rule, business_name, now, horizon
+            ),
+            now,
+        )
 
     result: list[Reminder] = []
     for customer in customers:
@@ -202,8 +253,73 @@ def build_reminders(
                 whatsapp_url=whatsapp_link(customer.phone_e164, message),
             )
         )
+    return _sorted(result, now)
+
+
+def _sorted(result: list[Reminder], now: datetime) -> list[Reminder]:
     far_future = now + timedelta(days=36500)
     return sorted(
         result,
         key=lambda r: (_PRIORITY[r.kind], r.expiring_on or far_future, r.name.lower()),
     )
+
+
+def _points_reminders(
+    customers: Iterable[Customer],
+    stamps_by_customer: dict[str, list[Stamp]],
+    redemptions: Iterable[Redemption],
+    rule: LoyaltyRule,
+    business_name: str,
+    now: datetime,
+    horizon: datetime,
+) -> list[Reminder]:
+    redemptions_by: dict[str, list[Redemption]] = {}
+    for r in redemptions:
+        redemptions_by.setdefault(r.customer_id, []).append(r)
+    tiers = rule.tier_list
+    result: list[Reminder] = []
+    for customer in customers:
+        if not customer.data_consent:
+            continue
+        bal = points_balance_of(
+            stamps_by_customer.get(customer.id, []),
+            redemptions_by.get(customer.id, []),
+            rule,
+            now,
+        )
+        if bal.balance <= 0:
+            continue
+        expiring, expiring_on = expiring_within(bal, horizon)
+        if bal.balance >= rule.stamps_required:
+            kind = ReminderKind.PREMIO_LISTO
+        elif expiring:
+            kind = ReminderKind.SELLOS_POR_VENCER
+        elif almost_there(bal.balance, tiers):
+            kind = ReminderKind.CASI_PREMIO
+        else:
+            continue
+        message = reminder_message(
+            kind,
+            first_name=customer.first_name,
+            business_name=business_name,
+            rule=rule,
+            valid_count=bal.balance,
+            expiring_count=expiring,
+            expiring_on=expiring_on,
+        )
+        result.append(
+            Reminder(
+                customer_id=customer.id,
+                name=customer.name,
+                phone_e164=customer.phone_e164,
+                kind=kind,
+                valid_stamps=bal.balance,
+                stamps_required=rule.stamps_required,
+                expiring_stamps=expiring,
+                expiring_on=expiring_on,
+                message=message,
+                whatsapp_url=whatsapp_link(customer.phone_e164, message),
+                is_points=True,
+            )
+        )
+    return result

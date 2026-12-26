@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.0 (2026-12-26)
+- **Puntos por compra con premios por escalas**: nuevo tipo de regla. Cada compra suma puntos (por ejemplo 1 punto por cada $1.000) y el negocio ofrece de 1 a 3 premios de distinto costo. El cliente ve cuánto le falta para cada uno y en el mostrador se elige cuál se lleva. Los puntos más antiguos se gastan primero y vencen según la vigencia de la regla. Los recordatorios y el resumen de premios también funcionan con puntos.
+- **Guardar en Google Wallet** (opcional): botón bajo la tarjeta del cliente para Android. Aparece solo cuando la sección `[google_wallet]` está completa en los Secrets (ver `docs/GOOGLE_WALLET.md`). El pase lleva solo el primer nombre y un número interno, nunca el celular.
+- **iPhone**: indicación para dejar la tarjeta como ícono en la pantalla de inicio.
+
 ## 0.8.4 (2026-12-22)
 - **Programa 100 % del cliente**: arriba van el logo y el nombre del negocio en todas las pantallas, y también en la tarjeta de sellos y en la pestaña del navegador. SAVA aparece solo en la tarjeta del pie.
 - **Colores más marcados**: el color del negocio pinta fondo, bordes, botones, pestañas y tarjeta. Sin logo se muestran las iniciales del negocio.

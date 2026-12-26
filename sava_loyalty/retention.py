@@ -19,7 +19,7 @@ import pandas as pd
 
 from .clock import BOGOTA, bogota_date
 from .models import Customer, LoyaltyRule, Redemption, Stamp
-from .rules import valid_stamps
+from .rules import points_balance_of, valid_stamps
 
 DEFAULT_LAPSE_DAYS = 30
 MIN_LAPSE_DAYS = 14
@@ -200,7 +200,21 @@ def redemption_stats(
         consumed: dict[str, set[str]] = {}
         for r in redemption_list:
             consumed.setdefault(r.customer_id, set()).update(r.stamp_id_list)
+        redemptions_by: dict[str, list[Redemption]] = {}
+        for r in redemption_list:
+            redemptions_by.setdefault(r.customer_id, []).append(r)
         for customer in customers:
+            if rule.is_points:
+                bal = points_balance_of(
+                    stamps_by_customer.get(customer.id, []),
+                    redemptions_by.get(customer.id, []),
+                    rule,
+                    now,
+                )
+                available = bal.balance // rule.stamps_required
+                pending += available
+                customers_pending += 1 if available else 0
+                continue
             valid = valid_stamps(
                 stamps_by_customer.get(customer.id, []),
                 rule,

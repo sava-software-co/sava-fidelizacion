@@ -7,7 +7,7 @@ import streamlit as st
 import theme
 from sava_loyalty import html_blocks as blocks
 from sava_loyalty import reports
-from sava_loyalty.card import stamp_card_html
+from sava_loyalty.card import points_card_html, stamp_card_html
 from sava_loyalty.exports import all_data_zip
 from sava_loyalty.models import Business
 from sava_loyalty.money import format_cop
@@ -136,6 +136,7 @@ def render(ctx, business) -> None:
             types = {
                 "Por visita (ej. corte de pelo)": "visit",
                 "Por compra (ej. perfumería)": "purchase",
+                "Puntos por compra, con premios por escalas": "points",
             }
             labels = list(types)
             current = (
@@ -145,68 +146,50 @@ def render(ctx, business) -> None:
             )
             rule_label = st.radio("Tipo de regla", labels, index=current, horizontal=True)
             rule_type = types[rule_label]
-            required = st.number_input(
-                "Sellos para el premio", 1, 50, value=rule.stamps_required if rule else 5
-            )
-            reward = st.text_input(
-                "Premio", value=rule.reward_description if rule else "Corte gratis", max_chars=80
-            )
-            min_purchase = None
-            if rule_type == "purchase":
-                min_purchase = st.number_input(
-                    "Compra mínima para ganar un sello (COP)",
-                    min_value=1,
-                    step=1000,
-                    value=(rule.min_purchase_cop if rule and rule.min_purchase_cop else 50_000),
-                )
-            # Every new code from the counter is a new purchase and always earns its stamp,
-            # so there is no waiting time to set here.
-            hours = rule.min_hours_between_stamps if rule else 0
-            never = st.checkbox(
-                "Los sellos nunca vencen", value=bool(rule) and rule.stamp_expiry_days is None
-            )
-            expiry = None
-            if not never:
-                expiry = st.number_input(
-                    "Días de vigencia de cada sello",
-                    1,
-                    3650,
-                    value=(rule.stamp_expiry_days if rule and rule.stamp_expiry_days else 120),
-                )
-            carry = st.expander("Opciones avanzadas").checkbox(
-                "Los sellos de versiones anteriores siguen contando",
-                value=rule.carry_over if rule else True,
-            )
+            if rule_type == "points":
+                fields = _points_rule_form(rule)
+            else:
+                fields = _stamps_rule_form(rule, rule_type)
             section("Así la verá tu cliente")
-            st.markdown(
-                stamp_card_html(
-                    min(2, int(required)),
-                    int(required),
-                    business.primary_color,
-                    reward or "Premio",
-                    title=business.name,
-                    logo=logo_src(ctx, business),
-                ),
-                unsafe_allow_html=True,
-            )
-            if rule_type == "purchase":
-                st.caption(f"Cada compra de {format_cop(int(min_purchase))} o más suma un sello.")
+            if rule_type == "points":
+                st.markdown(
+                    points_card_html(
+                        fields["_preview_points"],
+                        fields["_preview_tiers"],
+                        business.primary_color,
+                        title=business.name,
+                        logo=logo_src(ctx, business),
+                    ),
+                    unsafe_allow_html=True,
+                )
+                st.caption(
+                    f"Cada {format_cop(int(fields['cop_per_point']))} de compra suma 1 punto."
+                )
+            else:
+                st.markdown(
+                    stamp_card_html(
+                        min(2, int(fields["stamps_required"])),
+                        int(fields["stamps_required"]),
+                        business.primary_color,
+                        fields["reward_description"] or "Premio",
+                        title=business.name,
+                        logo=logo_src(ctx, business),
+                    ),
+                    unsafe_allow_html=True,
+                )
+                if rule_type == "purchase":
+                    st.caption(
+                        f"Cada compra de {format_cop(int(fields['min_purchase_cop']))} o más "
+                        "suma un sello."
+                    )
             if st.button("Guardar regla", type="primary", width="stretch"):
-                fields = {
-                    "rule_type": rule_type,
-                    "stamps_required": int(required),
-                    "reward_description": reward,
-                    "min_purchase_cop": int(min_purchase) if min_purchase is not None else None,
-                    "min_hours_between_stamps": int(hours),
-                    "stamp_expiry_days": int(expiry) if expiry is not None else None,
-                    "carry_over": carry,
-                }
+                fields = {k: v for k, v in fields.items() if not k.startswith("_")}
                 try:
                     if rule is None:
                         svc.create_rule(business, **fields)
                     else:
                         svc.edit_rule(**fields)
-                    st.success("Regla guardada. Los sellos anteriores no se modifican.")
+                    st.success("Regla guardada. Lo que ya ganaron tus clientes no se modifica.")
                     st.rerun()
                 except ValueError as exc:
                     st.error(str(exc))
@@ -262,3 +245,116 @@ def render(ctx, business) -> None:
             width="stretch",
         )
         render_customer_deletion(ctx)
+
+
+def _expiry_inputs(rule, noun: str) -> tuple[int | None, bool]:
+    never = st.checkbox(
+        f"Los {noun} nunca vencen", value=bool(rule) and rule.stamp_expiry_days is None
+    )
+    expiry = None
+    if not never:
+        expiry = st.number_input(
+            f"Días de vigencia de los {noun}",
+            1,
+            3650,
+            value=(rule.stamp_expiry_days if rule and rule.stamp_expiry_days else 120),
+        )
+    carry = st.expander("Opciones avanzadas").checkbox(
+        f"Los {noun} de versiones anteriores siguen contando",
+        value=rule.carry_over if rule else True,
+    )
+    return (int(expiry) if expiry is not None else None), carry
+
+
+def _stamps_rule_form(rule, rule_type: str) -> dict:
+    same = rule is not None and not rule.is_points
+    required = st.number_input(
+        "Sellos para el premio", 1, 50, value=rule.stamps_required if same else 5
+    )
+    reward = st.text_input(
+        "Premio", value=rule.reward_description if same else "Corte gratis", max_chars=80
+    )
+    min_purchase = None
+    if rule_type == "purchase":
+        min_purchase = st.number_input(
+            "Compra mínima para ganar un sello (COP)",
+            min_value=1,
+            step=1000,
+            value=(rule.min_purchase_cop if rule and rule.min_purchase_cop else 50_000),
+        )
+    # Every new code from the counter is a new purchase and always earns its stamp,
+    # so there is no waiting time to set here.
+    hours = rule.min_hours_between_stamps if rule else 0
+    expiry, carry = _expiry_inputs(rule, "sellos")
+    return {
+        "rule_type": rule_type,
+        "stamps_required": int(required),
+        "reward_description": reward,
+        "min_purchase_cop": int(min_purchase) if min_purchase is not None else None,
+        "min_hours_between_stamps": int(hours),
+        "stamp_expiry_days": expiry,
+        "carry_over": carry,
+        "cop_per_point": None,
+        "tiers": "",
+    }
+
+
+def _points_rule_form(rule) -> dict:
+    """Points per purchase: pesos per point and 2 or 3 rewards from cheapest to best."""
+    same = rule is not None and rule.is_points
+    st.caption(
+        "Tu cliente suma puntos con cada compra y elige: un premio pequeño pronto o uno mejor si "
+        "sigue juntando. Escribe de 1 a 3 premios, del más barato al más caro."
+    )
+    cop_per_point = st.number_input(
+        "Pesos de compra por cada punto (COP)",
+        min_value=1,
+        max_value=1_000_000,
+        step=100,
+        value=int(rule.cop_per_point) if same and rule.cop_per_point else 1000,
+        help="Con 1.000, una compra de $35.000 suma 35 puntos.",
+    )
+    current = list(rule.tier_list) if same else []
+    defaults = [(50, "Café gratis"), (120, "Almuerzo gratis"), (300, "")]
+    pairs: list[tuple[int, str]] = []
+    for i in range(3):
+        pts, reward = (current[i].points, current[i].reward) if i < len(current) else defaults[i]
+        left, right = st.columns([1, 2])
+        cost = left.number_input(
+            f"Puntos premio {i + 1}", 1, 100_000, value=int(pts), key=f"tier_pts_{i}"
+        )
+        text = right.text_input(
+            f"Premio {i + 1}" + (" (opcional)" if i else ""),
+            value=reward,
+            max_chars=80,
+            key=f"tier_txt_{i}",
+        )
+        pairs.append((int(cost), text))
+    use_min = st.checkbox(
+        "Pedir una compra mínima para sumar puntos", value=same and bool(rule.min_purchase_cop)
+    )
+    min_purchase = None
+    if use_min:
+        min_purchase = st.number_input(
+            "Compra mínima (COP)",
+            min_value=1,
+            step=1000,
+            value=(rule.min_purchase_cop if same and rule.min_purchase_cop else 10_000),
+        )
+    expiry, carry = _expiry_inputs(rule, "puntos")
+    filled = [(c, t.strip()) for c, t in pairs if t.strip()]
+    tiers_text = ";".join(f"{c}|{t}" for c, t in filled)
+    preview_points = round(filled[0][0] * 0.6) if filled else 0
+    return {
+        "rule_type": "points",
+        "stamps_required": 1,
+        "reward_description": filled[0][1] if filled else "",
+        "min_purchase_cop": int(min_purchase) if min_purchase is not None else None,
+        "min_hours_between_stamps": int(rule.min_hours_between_stamps) if rule else 0,
+        "stamp_expiry_days": expiry,
+        "carry_over": carry,
+        "cop_per_point": int(cop_per_point),
+        "tiers": tiers_text,
+        "_preview_points": preview_points,
+        "_preview_tiers": filled or [(1, "Premio")],
+    }

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from html import escape
 
 from .colors import ink_for, rgb_triplet, safe_color
@@ -58,6 +59,54 @@ def stamp_card_html(
         '<div class="sava-card-foot">'
         f'<span class="sava-reward">🎁 {escape(reward)}</span>'
         f'<span class="sava-card-sign">{holder_html}</span>'
+        "</div>"
+        "</div>"
+    )
+
+
+def points_card_html(
+    points: int,
+    tiers: Sequence[tuple[int, str]],
+    color: str,
+    *,
+    title: str = "",
+    holder: str = "",
+    logo: str | None = None,
+) -> str:
+    """Points card: the balance in big numbers and one progress bar per reward tier.
+
+    ``tiers`` are ``(points, reward)`` from the cheapest to the most expensive. Every dynamic piece
+    of text is escaped.
+    """
+    points = max(0, int(points))
+    accent = safe_color(color)
+    r, g, b = rgb_triplet(accent)
+    rows = []
+    for cost, reward in tiers:
+        cost = max(1, int(cost))
+        missing = max(cost - points, 0)
+        pct = min(100, round(points * 100 / cost))
+        state = "¡Listo para canjear!" if missing == 0 else f"Te faltan {missing}"
+        rows.append(
+            f'<div class="sava-tier" data-ready="{1 if missing == 0 else 0}">'
+            f'<div class="sava-tier-row"><b>🎁 {escape(reward)} · {cost} pts</b>'
+            f"<span>{escape(state)}</span></div>"
+            f'<div class="sava-meter" role="progressbar" aria-valuemin="0" aria-valuemax="{cost}" '
+            f'aria-valuenow="{min(points, cost)}"><span style="--pct:{pct}%"></span></div></div>'
+        )
+    head_title = escape(title) if title else "Tarjeta de puntos"
+    holder_html = f'<span class="sava-card-holder">{escape(holder)}</span>' if holder else ""
+    logo_html = f'<img class="sava-card-logo" src="{escape(logo)}" alt="">' if logo else ""
+    style = f"--accent:{accent};--accent-rgb:{r}, {g}, {b};--accent-ink:{ink_for(accent)};"
+    return (
+        f'<div class="sava-card" style="{style}">'
+        '<div class="sava-card-shine"></div>'
+        '<div class="sava-card-head">'
+        f'<span class="sava-card-title">{logo_html}{head_title}</span>'
+        "</div>"
+        f'<div class="sava-points">{points}<small>puntos</small></div>'
+        f'<div class="sava-tiers">{"".join(rows)}</div>'
+        f'<div class="sava-card-foot"><span></span><span class="sava-card-sign">{holder_html}</span>'
         "</div>"
         "</div>"
     )

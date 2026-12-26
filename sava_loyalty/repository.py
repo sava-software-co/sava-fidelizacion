@@ -42,6 +42,8 @@ TABLES: dict[str, list[str]] = {
         "min_hours_between_stamps",
         "stamp_expiry_days",
         "carry_over",
+        "cop_per_point",
+        "tiers",
     ],
     "customers": ["id", "name", "phone_e164", "created_at", "data_consent", "consent_at"],
     "stamps": [
@@ -52,6 +54,7 @@ TABLES: dict[str, list[str]] = {
         "auth_code_id",
         "amount_cop",
         "staff_label",
+        "points",
     ],
     "auth_codes": [
         "id",
@@ -71,6 +74,8 @@ TABLES: dict[str, list[str]] = {
         "stamps_consumed",
         "stamp_ids",
         "staff_label",
+        "points_consumed",
+        "reward_label",
     ],
 }
 

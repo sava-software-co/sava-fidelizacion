@@ -12,10 +12,11 @@ from typing import Any, Literal, Self
 
 from .clock import ensure_aware, from_iso, to_iso
 from .phone import normalize_phone
+from .points import MAX_COP_PER_POINT, Tier, format_tiers, parse_tiers
 from .sanitize import clean_text, is_http_url
 
-RuleType = Literal["visit", "purchase"]
-RULE_TYPES: tuple[str, ...] = ("visit", "purchase")
+RuleType = Literal["visit", "purchase", "points"]
+RULE_TYPES: tuple[str, ...] = ("visit", "purchase", "points")
 HEX_COLOR_LEN = 7
 
 
@@ -128,15 +129,25 @@ class LoyaltyRule(RowMixin):
     min_hours_between_stamps: int = 20
     stamp_expiry_days: int | None = None
     carry_over: bool = True
+    # Points rules only: COP per point (1 point per ``cop_per_point`` pesos) and the reward tiers,
+    # stored as text "50|Café gratis;120|Almuerzo". For them ``stamps_required`` and
+    # ``reward_description`` mirror the cheapest tier so older screens keep making sense.
+    cop_per_point: int | None = None
+    tiers: str = ""
 
     def __post_init__(self) -> None:
         ensure_aware(self.created_at)
         if self.rule_type not in RULE_TYPES:
-            raise ValueError("rule_type debe ser 'visit' o 'purchase'.")
-        _check_int("stamps_required", self.stamps_required, 1, 50)
+            raise ValueError("rule_type debe ser 'visit', 'purchase' o 'points'.")
         _check_int("min_hours_between_stamps", self.min_hours_between_stamps, 0, 24 * 90)
         if self.stamp_expiry_days is not None:
             _check_int("stamp_expiry_days", self.stamp_expiry_days, 1, 3650)
+        if self.rule_type == "points":
+            self._init_points()
+            return
+        if self.cop_per_point is not None or self.tiers:
+            raise ValueError("Los puntos y las escalas solo aplican a reglas de puntos.")
+        _check_int("stamps_required", self.stamps_required, 1, 50)
         if self.rule_type == "purchase":
             if self.min_purchase_cop is None:
                 raise ValueError("min_purchase_cop es obligatorio para reglas de compra.")
@@ -147,6 +158,30 @@ class LoyaltyRule(RowMixin):
         if not reward:
             raise ValueError("Describe el premio.")
         object.__setattr__(self, "reward_description", reward)
+
+    def _init_points(self) -> None:
+        if self.cop_per_point is None:
+            raise ValueError("Indica cuántos pesos de compra dan un punto.")
+        _check_int("cop_per_point", self.cop_per_point, 1, MAX_COP_PER_POINT)
+        if self.min_purchase_cop is not None:
+            _check_int("min_purchase_cop", self.min_purchase_cop, 1)
+        tiers = parse_tiers(self.tiers)
+        object.__setattr__(self, "tiers", format_tiers(tiers))
+        object.__setattr__(self, "stamps_required", tiers[0].points)
+        object.__setattr__(self, "reward_description", tiers[0].reward)
+
+    @property
+    def is_points(self) -> bool:
+        return self.rule_type == "points"
+
+    @property
+    def needs_amount(self) -> bool:
+        """Purchase and points rules need the purchase amount typed by staff."""
+        return self.rule_type in ("purchase", "points")
+
+    @property
+    def tier_list(self) -> tuple[Tier, ...]:
+        return parse_tiers(self.tiers) if self.is_points else ()
 
 
 @dataclass(frozen=True)
@@ -182,6 +217,7 @@ class Stamp(RowMixin):
     auth_code_id: str
     amount_cop: int | None = None
     staff_label: str = ""
+    points: int = 0  # points earned by this purchase (points rules only)
 
 
 @dataclass(frozen=True)
@@ -206,6 +242,8 @@ class Redemption(RowMixin):
     stamps_consumed: int
     stamp_ids: str
     staff_label: str = ""
+    points_consumed: int = 0  # points rules: points spent on this reward
+    reward_label: str = ""  # points rules: which reward was delivered
 
     @property
     def stamp_id_list(self) -> list[str]:

@@ -45,6 +45,16 @@ Los chips y QR que ya estaban programados con los enlaces antiguos (`/NFC`, `/Mo
 
 Después, en **Negocios** → **Enlace y QR para el chip NFC** vuelves a ver el enlace de cada negocio. **Nuevos PIN** cambia sus PIN (los anteriores dejan de servir; puedes escribirlos tú o dejarlos automáticos) y **Pausar** cierra su acceso sin borrar sus datos. Cada negocio tiene su propio archivo de datos: ninguno ve los clientes de otro.
 
+## Puntos por compra con premios por escalas (administrador)
+- En **Administración → Negocio → Regla del premio** elige «Puntos por compra, con premios por escalas».
+- Escribe cuántos pesos de compra dan un punto y de 1 a 3 premios, del más barato al más caro (por ejemplo 50 puntos = café, 120 = almuerzo).
+- En el mostrador escribes el valor de la compra y generas el código, igual que antes. Al entregar un premio eliges cuál se lleva el cliente y confirmas con tu PIN.
+- El cliente ve sus puntos y una barra por cada premio con lo que le falta.
+
+## Tarjeta en el celular
+- **Android**: si SAVA activó Google Wallet, bajo la tarjeta aparece «Guardar en Google Wallet».
+- **iPhone**: el cliente abre el enlace en Safari, toca Compartir y «Agregar a pantalla de inicio».
+
 ## Importante
 - Los comprobantes de esta app **no son factura**; la factura electrónica sigue en el sistema del negocio.
 - Cambiar la regla no borra los sellos anteriores.

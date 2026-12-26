@@ -5,7 +5,8 @@ from __future__ import annotations
 from collections.abc import Iterable
 from datetime import datetime, timedelta
 
-from .models import LoyaltyRule, Stamp
+from .models import LoyaltyRule, Redemption, Stamp
+from .points import PointsBalance, points_for, replay_balance
 
 
 def expires_at(stamp: Stamp, rule: LoyaltyRule) -> datetime | None:
@@ -37,6 +38,12 @@ def valid_stamps(
 def meets_minimum_purchase(rule: LoyaltyRule, amount_cop: int | None) -> bool:
     if rule.rule_type == "visit":
         return True
+    if rule.is_points:
+        return (
+            amount_cop is not None
+            and points_for(amount_cop, rule.cop_per_point or 0) >= 1
+            and (rule.min_purchase_cop is None or amount_cop >= rule.min_purchase_cop)
+        )
     return (
         amount_cop is not None
         and rule.min_purchase_cop is not None
@@ -54,3 +61,20 @@ def next_allowed_at(last_stamp_at: datetime | None, rule: LoyaltyRule) -> dateti
 def is_too_soon(last_stamp_at: datetime | None, rule: LoyaltyRule, now: datetime) -> bool:
     allowed = next_allowed_at(last_stamp_at, rule)
     return allowed is not None and now < allowed
+
+
+def eligible_point_stamps(stamps: Iterable[Stamp], rule: LoyaltyRule) -> list[Stamp]:
+    """Stamps whose points count for ``rule`` (same version unless carry-over is on)."""
+    return [s for s in stamps if s.points > 0 and (rule.carry_over or s.rule_id == rule.id)]
+
+
+def points_balance_of(
+    stamps: Iterable[Stamp],
+    redemptions: Iterable[Redemption],
+    rule: LoyaltyRule,
+    now: datetime,
+) -> PointsBalance:
+    """Points balance of one customer under ``rule`` (shared by services, reminders, reports)."""
+    earned = [(s.created_at, s.id, s.points) for s in eligible_point_stamps(stamps, rule)]
+    spent = [(r.created_at, r.id, r.points_consumed) for r in redemptions if r.points_consumed > 0]
+    return replay_balance(earned, spent, now, rule.stamp_expiry_days)
