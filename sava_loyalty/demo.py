@@ -84,6 +84,9 @@ _DEMOS: dict[str, dict[str, object]] = {
         },
         # 5 x 30.000 = 150 pts (2 premios), 75, 40, 15, 48 (casi el primero) y 0 puntos.
         "amounts": [30_000, 25_000, 20_000, 15_000, 12_000, 10_000],
+        # Joseph (26-dic): the SAVA demo uses the company's own number, so the first demo customer
+        # (150 points) is looked up with SAVA's WhatsApp instead of a made-up number.
+        "first_phone": "+573222074527",
     },
 }
 
@@ -118,7 +121,11 @@ def seed_demo(
         customer = Customer(
             id=new_id("cus"),
             name=f"Cliente Demo {i}",
-            phone_e164=f"+57300000000{i}",
+            phone_e164=(
+                str(demo["first_phone"])
+                if i == 1 and demo.get("first_phone")
+                else f"+57300000000{i}"
+            ),
             created_at=now - timedelta(days=100),
             data_consent=True,
             consent_at=now - timedelta(days=100),

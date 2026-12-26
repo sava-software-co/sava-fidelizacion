@@ -335,5 +335,6 @@ def test_points_demo_seeds_balances(repo, service, clock) -> None:
     seed_demo(repo, service, "puntos", clock())
     rule = service.get_active_rule()
     assert rule.is_points and len(rule.tier_list) == 3
-    balances = [service.get_progress(f"+57300000000{i}").points for i in range(1, 7)]
-    assert balances == [150, 75, 40, 15, 48, 0]
+    assert service.get_progress("3222074527").points == 150  # SAVA's own number
+    balances = [service.get_progress(f"+57300000000{i}").points for i in range(2, 7)]
+    assert balances == [75, 40, 15, 48, 0]
