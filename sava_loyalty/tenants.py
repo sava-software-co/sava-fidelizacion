@@ -53,7 +53,7 @@ RESERVED_SLUGS = frozenset(
 )
 # SAVA's own sales demos: without PINs of their own they open with the app's PINs (``st.secrets``).
 # A client's business never does: with no PIN stored it stays closed.
-SHARED_PIN_SLUGS = frozenset({"perfumes-demo", "celulares-demo"})
+SHARED_PIN_SLUGS = frozenset({"perfumes-demo", "celulares-demo", "sava-puntos"})
 STAFF = "staff"
 ADMIN = "admin"
 PBKDF2_ITERATIONS = 600_000  # OWASP for PBKDF2-SHA256; older hashes keep their own count

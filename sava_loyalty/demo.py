@@ -5,16 +5,18 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 
 from .models import Business, Customer, Stamp, new_id
+from .points import points_for
 from .repository import Repository
 from .services import LoyaltyService
 
-DEMO_KINDS = ("barberia", "perfumeria", "celulares")
+DEMO_KINDS = ("barberia", "perfumeria", "celulares", "puntos")
 
 # Spanish label of each demo, for pickers in the UI.
 DEMO_LABELS = {
     "barberia": "Barbería",
     "perfumeria": "Perfumería",
     "celulares": "Celulares y tecnología",
+    "puntos": "Puntos por compra con premios por escalas",
 }
 
 # Ready-made demo businesses for sales visits: (business name, link slug). The link is
@@ -22,6 +24,7 @@ DEMO_LABELS = {
 DEMO_PRESETS = {
     "perfumeria": ("Perfumes Demo", "perfumes-demo"),
     "celulares": ("Celulares Demo", "celulares-demo"),
+    "puntos": ("SAVA Puntos Demo", "sava-puntos"),
 }
 
 _DEMOS: dict[str, dict[str, object]] = {
@@ -65,6 +68,22 @@ _DEMOS: dict[str, dict[str, object]] = {
             "stamp_expiry_days": 180,
         },
         "amounts": [35_000, 60_000, 120_000, 45_000, 80_000, 150_000],
+    },
+    "puntos": {
+        "id": "demo-puntos",
+        "name": "SAVA Puntos Demo",
+        "color": "#1D4ED8",
+        "rule": {
+            "rule_type": "points",
+            "stamps_required": 1,
+            "reward_description": "Café gratis",
+            "cop_per_point": 1000,
+            "tiers": "50|Café gratis;120|Almuerzo gratis;300|Bono de $30.000",
+            "min_hours_between_stamps": 0,
+            "stamp_expiry_days": 180,
+        },
+        # 5 x 30.000 = 150 pts (2 premios), 75, 40, 15, 48 (casi el primero) y 0 puntos.
+        "amounts": [30_000, 25_000, 20_000, 15_000, 12_000, 10_000],
     },
 }
 
@@ -115,6 +134,9 @@ def seed_demo(
                     auth_code_id="seed",
                     amount_cop=amounts[i - 1],
                     staff_label="demo",
+                    points=(
+                        points_for(amounts[i - 1], rule.cop_per_point or 0) if rule.is_points else 0
+                    ),
                 )
             )
     return len(stamp_counts)

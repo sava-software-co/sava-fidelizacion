@@ -326,3 +326,14 @@ def test_points_card_html_escapes_and_marks_ready() -> None:
     assert 'data-ready="1"' in out and "Te faltan 60" in out
     assert "--pct:50%" in out and ">60<small>puntos" in out
     assert "Tarjeta de puntos" in points_card_html(-5, [(10, "x")], "bad")
+
+
+def test_points_demo_seeds_balances(repo, service, clock) -> None:
+    from sava_loyalty.demo import DEMO_PRESETS, seed_demo
+
+    assert DEMO_PRESETS["puntos"] == ("SAVA Puntos Demo", "sava-puntos")
+    seed_demo(repo, service, "puntos", clock())
+    rule = service.get_active_rule()
+    assert rule.is_points and len(rule.tier_list) == 3
+    balances = [service.get_progress(f"+57300000000{i}").points for i in range(1, 7)]
+    assert balances == [150, 75, 40, 15, 48, 0]
