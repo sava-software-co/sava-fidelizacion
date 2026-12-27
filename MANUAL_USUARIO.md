@@ -30,7 +30,7 @@ Pestaña **Clientes**:
 - **Borrar un cliente (Ley 1581):** si un cliente pide que borren sus datos, escribe su celular, revisa su nombre y cuántos sellos y premios tiene, marca la casilla que confirma que lo pidió y pulsa **Borrar cliente**. Se borran el cliente, sus sellos y sus premios. No se puede deshacer. Las versiones anteriores del Excel siguen en el historial del repositorio de datos.
 
 ## Demos para visitas comerciales (solo SAVA)
-En `/Negocios`, sección **Demos listos**: **Crear Perfumes Demo** (enlace `?n=perfumes-demo`), **Crear Celulares Demo** (enlace `?n=celulares-demo`) y **Crear SAVA Puntos Demo** (enlace `?n=sava-puntos`, puntos con premios por escalas; el primer cliente de ejemplo es el WhatsApp de SAVA, 322 207 4527, con 150 puntos). Cada botón deja el negocio con su regla, su premio y 6 clientes ficticios. Escribe los PIN si quieres elegirlos o déjalos vacíos para que se generen. Cuando el cliente mande su logo y sus colores, entra a su página de **⚙️ Administración → Negocio** y personalízalo. El enlace queda igual, así que los QR ya impresos siguen sirviendo.
+En `/Negocios`, sección **Demos listos**: **Crear Perfumes Demo** (enlace `?n=perfumes-demo`) y **Crear Celulares Demo** (enlace `?n=celulares-demo`). Cada botón deja el negocio con su regla, su premio y 6 clientes ficticios. Escribe los PIN si quieres elegirlos o déjalos vacíos para que se generen. Cuando el cliente mande su logo y sus colores, entra a su página de **⚙️ Administración → Negocio** y personalízalo. El enlace queda igual, así que los QR ya impresos siguen sirviendo.
 
 ## Nuevo cliente de SAVA (solo SAVA)
 1. Abre `https://sava-fidelizacion.streamlit.app/Negocios` y escribe el PIN de administración de SAVA.

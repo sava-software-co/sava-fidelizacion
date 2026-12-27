@@ -24,7 +24,6 @@ DEMO_LABELS = {
 DEMO_PRESETS = {
     "perfumeria": ("Perfumes Demo", "perfumes-demo"),
     "celulares": ("Celulares Demo", "celulares-demo"),
-    "puntos": ("SAVA Puntos Demo", "sava-puntos"),
 }
 
 _DEMOS: dict[str, dict[str, object]] = {
@@ -71,7 +70,7 @@ _DEMOS: dict[str, dict[str, object]] = {
     },
     "puntos": {
         "id": "demo-puntos",
-        "name": "SAVA Puntos Demo",
+        "name": "Puntos Demo",
         "color": "#1D4ED8",
         "rule": {
             "rule_type": "points",
@@ -84,9 +83,6 @@ _DEMOS: dict[str, dict[str, object]] = {
         },
         # 5 x 30.000 = 150 pts (2 premios), 75, 40, 15, 48 (casi el primero) y 0 puntos.
         "amounts": [30_000, 25_000, 20_000, 15_000, 12_000, 10_000],
-        # Joseph (26-dic): the SAVA demo uses the company's own number, so the first demo customer
-        # (150 points) is looked up with SAVA's WhatsApp instead of a made-up number.
-        "first_phone": "+573222074527",
     },
 }
 

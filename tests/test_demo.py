@@ -49,7 +49,6 @@ def test_presets_are_valid_links_for_known_demos() -> None:
     assert {n: s for n, (_, s) in DEMO_PRESETS.items()} == {
         "perfumeria": "perfumes-demo",
         "celulares": "celulares-demo",
-        "puntos": "sava-puntos",
     }
     for kind, (name, slug) in DEMO_PRESETS.items():
         assert kind in DEMO_KINDS and name.endswith("Demo")

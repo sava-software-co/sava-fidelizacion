@@ -329,12 +329,10 @@ def test_points_card_html_escapes_and_marks_ready() -> None:
 
 
 def test_points_demo_seeds_balances(repo, service, clock) -> None:
-    from sava_loyalty.demo import DEMO_PRESETS, seed_demo
+    from sava_loyalty.demo import seed_demo
 
-    assert DEMO_PRESETS["puntos"] == ("SAVA Puntos Demo", "sava-puntos")
     seed_demo(repo, service, "puntos", clock())
     rule = service.get_active_rule()
     assert rule.is_points and len(rule.tier_list) == 3
-    assert service.get_progress("3222074527").points == 150  # SAVA's own number
-    balances = [service.get_progress(f"+57300000000{i}").points for i in range(2, 7)]
-    assert balances == [75, 40, 15, 48, 0]
+    balances = [service.get_progress(f"+57300000000{i}").points for i in range(1, 7)]
+    assert balances == [150, 75, 40, 15, 48, 0]
