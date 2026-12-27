@@ -147,6 +147,24 @@ def test_customer_view_has_guide_and_quick_actions(secrets, tmp_path) -> None:
     qa = next(m.value for m in at.markdown if 'class="sava-quick"' in m.value)
     assert "Pagar" in qa and "Escríbenos" in qa and "wa.me/573222074527" in qa
     assert any("Cada $1.000 de compra suma 1 punto." in m.value for m in at.markdown)
-    seg = next(g for g in at.get("button_group") if g.key == "guide_topic")
-    seg.set_value("Mis premios").run()
-    assert any("50 puntos: Café gratis." in m.value for m in at.markdown)
+    for anchor in ("#mi-tarjeta", "#mis-premios", "#como-sumo", "#preguntas"):
+        assert f'href="{anchor}"' in qa  # 2 links of the business + 4 in-page tiles = 6
+    assert qa.count('class="sava-qa"') == 6
+    for anchor in ("mi-tarjeta", "mis-premios", "como-sumo", "preguntas"):
+        assert any(f'id="{anchor}"' in m.value for m in at.markdown)
+    prizes = next(m.value for m in at.markdown if 'class="sava-prizes"' in m.value)
+    assert "Café gratis" in prizes and "50 puntos" in prizes and "Te faltan" not in prizes
+    flow = next(m.value for m in at.markdown if 'class="sava-flow"' in m.value)
+    assert 'data-state="now"' in flow and 'data-state="done"' not in flow
+    labels = [e.label for e in at.expander]
+    assert "¿Cómo reclamo mi premio?" in labels and "¿Qué datos guardan?" in labels
+
+    at.text_input[0].set_value(PHONE)
+    next(b for b in at.button if b.label == "Ver mi tarjeta").click().run()
+    assert not at.exception
+    assert not any('class="sava-nudge"' in m.value for m in at.markdown)  # 130 points: all ready
+    assert any("Tienes tu premio: Almuerzo gratis" in m.value for m in at.markdown)
+    flow = next(m.value for m in at.markdown if 'class="sava-flow"' in m.value)
+    assert flow.count('data-state="done"') == 3
+    prizes = next(m.value for m in at.markdown if 'class="sava-prizes"' in m.value)
+    assert prizes.count("¡Listo para canjear!") == 2

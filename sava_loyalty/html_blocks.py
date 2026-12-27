@@ -155,20 +155,97 @@ def ranking_html(items: Sequence[tuple[str, str, str]]) -> str:
 _QA_ICONS = {
     "pagar": '<path d="M3 7h18v10H3z"/><path d="M3 11h18M7 15h3"/>',
     "whatsapp": '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>',
+    "tarjeta": '<rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="8.5" cy="12" r="1.6"/>'
+    '<circle cx="13" cy="12" r="1.6"/><path d="M17 12h.01"/>',
+    "premios": '<path d="M4 11h16v9H4z"/><path d="M3 7h18v4H3zM12 7v13"/>'
+    '<path d="M12 7c-1.5-3-5-3-5 0M12 7c1.5-3 5-3 5 0"/>',
+    "como": '<path d="M5 6h.01M5 12h.01M5 18h.01M9 6h10M9 12h10M9 18h10"/>',
+    "preguntas": '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3'
+    'c-.6.3-1 .9-1 1.6V14M12 17h.01"/>',
 }
 
 
+def anchor_html(anchor: str) -> str:
+    """Invisible landing point for an in-page tile (``href="#<anchor>"``)."""
+    return f'<div class="sava-anchor" id="{escape(anchor)}"></div>'
+
+
 def quick_actions_html(actions: Sequence[tuple[str, str, str, str]]) -> str:
-    """Big tappable tiles: ``(key, title, detail, url)``. Links open outside the app."""
-    tiles = "".join(
-        f'<a class="sava-qa" data-k="{escape(key)}" href="{escape(url)}" target="_blank" '
-        f'rel="noopener noreferrer"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
-        f'stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
-        f"{_QA_ICONS.get(key, '')}</svg></i><span><b>{escape(title)}</b>"
-        f"<small>{escape(detail)}</small></span></a>"
-        for key, title, detail, url in actions
+    """Big tappable tiles: ``(key, title, detail, url)``.
+
+    ``#...`` links jump within the page; any other link opens outside the app in a new tab.
+    """
+    tiles = []
+    for key, title, detail, url in actions:
+        inside = url.startswith("#")
+        target = "" if inside else ' target="_blank" rel="noopener noreferrer"'
+        tiles.append(
+            f'<a class="sava-qa" data-k="{escape(key)}" data-in="{1 if inside else 0}" '
+            f'href="{escape(url)}"{target}><i><svg viewBox="0 0 24 24" fill="none" '
+            f'stroke="currentColor" stroke-width="2.2" stroke-linecap="round" '
+            f'stroke-linejoin="round" aria-hidden="true">{_QA_ICONS.get(key, "")}</svg></i>'
+            f"<span><b>{escape(title)}</b><small>{escape(detail)}</small></span></a>"
+        )
+    return f'<div class="sava-quick">{"".join(tiles)}</div>' if tiles else ""
+
+
+def flow_html(steps: Sequence[tuple[str, str]], done: int) -> str:
+    """Three numbered steps from ``(title, detail)``; done steps turn green, a bar fills up.
+
+    The first step not done yet is marked as the current one.
+    """
+    total = max(len(steps), 1)
+    done = max(0, min(done, len(steps)))
+    pct = round(done * 100 / total)
+    items = []
+    for i, (title, detail) in enumerate(steps):
+        state = "done" if i < done else ("now" if i == done else "todo")
+        mark = "✓" if i < done else str(i + 1)
+        items.append(
+            f'<li class="sava-flow-step" data-state="{state}" style="--d:{i}"><i>{mark}</i>'
+            f"<b>{escape(title)}</b><small>{escape(detail)}</small></li>"
+        )
+    return (
+        '<div class="sava-flow">'
+        f'<div class="sava-flow-bar" role="progressbar" aria-valuemin="0" aria-valuemax="{total}" '
+        f'aria-valuenow="{done}"><span style="--pct:{pct}%"></span></div>'
+        f'<ol class="sava-flow-steps">{"".join(items)}</ol></div>'
     )
-    return f'<div class="sava-quick">{tiles}</div>' if tiles else ""
+
+
+def next_reward_html(greeting: str, headline: str, detail: str, percent: int) -> str:
+    """The next reward, big: greeting, one headline, a filling bar and a short detail."""
+    pct = max(0, min(int(percent), 100))
+    hello = f'<span class="sava-nudge-hi">{escape(greeting)}</span>' if greeting else ""
+    return (
+        '<div class="sava-nudge" role="status">'
+        f"{hello}<b>{escape(headline)}</b>"
+        f'<div class="sava-nudge-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" '
+        f'aria-valuenow="{pct}"><span style="--pct:{pct}%"></span></div>'
+        f"<small>{escape(detail)}</small></div>"
+    )
+
+
+def prizes_html(items: Sequence[tuple[str, str, str, int | None, bool]]) -> str:
+    """Prize cards from ``(title, cost, status, percent, ready)``; the bar only with a percent."""
+    cards = []
+    for i, (title, cost, status, percent, ready) in enumerate(items):
+        chip = f'<span class="sava-prize-status">{escape(status)}</span>' if status else ""
+        bar = ""
+        if percent is not None:
+            pct = max(0, min(int(percent), 100))
+            bar = f'<div class="sava-prize-bar"><span style="--pct:{pct}%"></span></div>'
+        cards.append(
+            f'<div class="sava-prize" data-ready="{1 if ready else 0}" style="--d:{i}">'
+            f'<i aria-hidden="true">🎁</i><div><b>{escape(title)}</b>'
+            f"<small>{escape(cost)}</small>{bar}</div>{chip}</div>"
+        )
+    return f'<div class="sava-prizes">{"".join(cards)}</div>' if cards else ""
+
+
+def answer_html(text: str) -> str:
+    """One FAQ answer as plain escaped text (no Markdown, so names never turn into markup)."""
+    return f'<p class="sava-faq-a">{escape(text)}</p>'
 
 
 def bullets_html(items: Sequence[str]) -> str:

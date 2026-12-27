@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.10.0 (2026-12-27)
+- **Portal del cliente más interactivo** (pensado primero para el celular):
+  - Arriba, cuadros grandes de dos en dos: **Ver mi tarjeta**, **Mis premios**, **Cómo sumo** y **Preguntas** llevan a su parte de la pantalla; **Pagar** y **Escríbenos** aparecen solo si el negocio puso su enlace de pago o su WhatsApp. Siempre queda un número par de cuadros.
+  - **Cómo sumo en 3 pasos**, escritos según la regla (visita, compra o puntos). Al abrir la tarjeta, los pasos hechos se ponen en verde y la barra se llena.
+  - Con la tarjeta abierta, **lo que falta para el próximo premio** sale en grande con su barra («¡Solo te falta 1 sello!», «Te faltan 20 puntos»).
+  - **Mis premios**: cada premio con lo que cuesta y, con la tarjeta abierta, cuánto le falta o si ya está listo.
+  - **Preguntas frecuentes** que se abren con un toque: cómo sumar, cómo reclamar, cuánto dura el código, vencimiento (solo si la regla lo tiene), qué datos se guardan y cómo borrarlos.
+  - Los textos salen de `sava_loyalty/guide.py` (con pruebas); los cuadros son enlaces normales, sin JavaScript propio y sin datos del cliente en la dirección.
+
 ## 0.9.2 (2026-12-26)
 - **La fidelización de SAVA estrena el diseño de los clientes**: logo oficial completo arriba, en la tarjeta y en Mostrador y Administración, con grafito, blanco y azul oscuro, la paleta de su página de pago.
 

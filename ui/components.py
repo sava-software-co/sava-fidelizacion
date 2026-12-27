@@ -6,6 +6,7 @@ import html
 
 import streamlit as st
 
+from sava_loyalty import guide
 from sava_loyalty import html_blocks as blocks
 from sava_loyalty.card import points_card_html, stamp_card_html
 from sava_loyalty.clock import format_bogota
@@ -22,7 +23,6 @@ CONSENT_TEXT = (
     "o pedir la eliminación de mis datos cuando quiera."
 )
 MAX_AMOUNT_COP = 100_000_000  # sanity cap for a single purchase typed by staff
-CUSTOMER_STEPS = ("Escribe tu celular", "Ingresa tu código", "Gana tu premio")
 ACTIVE_PHONE = "customer_phone"  # shared by Inicio, Cliente and NFC: the card stays open
 JUST_STAMPED = "customer_just_stamped"
 
@@ -68,14 +68,7 @@ def render_progress(
     if progress.reward_available:
         st.markdown(blocks.reward_banner_html(reward), unsafe_allow_html=True)
     else:
-        n = progress.remaining
-        st.markdown(
-            f'<div class="sava-panel"><div class="sava-h">Hola, '
-            f"{html.escape(mask_name(progress.customer.first_name))} 👋</div>"
-            f"Llevas <b>{progress.valid_stamps} de {progress.stamps_required}</b> sellos. "
-            f"{'Te falta' if n == 1 else 'Te faltan'} <b>{n}</b> para tu premio.</div>",
-            unsafe_allow_html=True,
-        )
+        _render_nudge(progress)
     notes = []
     if progress.rule.rule_type == "purchase" and progress.rule.min_purchase_cop:
         notes.append(
@@ -119,6 +112,8 @@ def _render_points(
             ),
             unsafe_allow_html=True,
         )
+    if not guide.next_reward(progress).ready:
+        _render_nudge(progress)
     rule = progress.rule
     notes = [f"Cada {format_cop(rule.cop_per_point or 0)} de compra suma 1 punto."]
     if rule.min_purchase_cop:
@@ -128,6 +123,16 @@ def _render_points(
     notes.append(RECEIPT_DISCLAIMER)
     st.markdown(
         "".join(f'<p class="sava-note">{html.escape(n)}</p>' for n in notes),
+        unsafe_allow_html=True,
+    )
+
+
+def _render_nudge(progress: Progress) -> None:
+    """The next reward in big letters, so the customer sees at once how close they are."""
+    nudge = guide.next_reward(progress)
+    hello = f"Hola, {mask_name(progress.customer.first_name)} 👋"
+    st.markdown(
+        blocks.next_reward_html(hello, nudge.headline, nudge.detail, nudge.percent),
         unsafe_allow_html=True,
     )
 
@@ -351,12 +356,14 @@ def consent_block(business: Business) -> bool:
 
 def phone_lookup(
     ctx: Context, business: Business, key: str, *, allow_register: bool = True
-) -> None:
-    """One clear path: phone -> card + code entry (or a two-field registration when new)."""
+) -> Progress | None:
+    """One clear path: phone -> card + code entry (or a two-field registration when new).
+
+    Returns the progress of the open card, or ``None`` while no card is open.
+    """
     state_key = ACTIVE_PHONE
     phone = st.session_state.get(state_key)
     if not phone:
-        st.markdown(blocks.steps_html(CUSTOMER_STEPS), unsafe_allow_html=True)
         with st.form(f"phone_form_{key}"):
             typed = st.text_input(
                 "Tu celular",
@@ -367,31 +374,31 @@ def phone_lookup(
             )
             go = st.form_submit_button("Ver mi tarjeta", type="primary", width="stretch")
         if not go:
-            return
+            return None
         sid = session_id()
         if ctx.lookups.is_blocked("lookup", sid):
             st.error("Demasiadas consultas seguidas. Espera unos minutos y vuelve a intentarlo.")
-            return
+            return None
         try:
             normalize_phone(typed)
         except InvalidPhoneError as exc:
             st.warning(str(exc))
-            return
+            return None
         ctx.lookups.record_failure("lookup", sid)  # every lookup counts, found or not
         st.session_state[state_key] = typed
         st.rerun()
-        return
+        return None
 
     try:
         progress = ctx.service.get_progress(phone)
     except LookupError as exc:
         _reraise_unless_not_found(exc)
         _register_or_explain(ctx, business, key, state_key, phone, allow_register)
-        return
+        return None
     except ValueError as exc:
         st.session_state.pop(state_key, None)
         st.warning(str(exc))
-        return
+        return None
     new_index = st.session_state.pop(JUST_STAMPED, None)
     if st.session_state.pop(JUST_STAMPED + "_reward", False):
         st.balloons()
@@ -404,6 +411,7 @@ def phone_lookup(
     if st.button("Consultar otro número", key=f"other_{key}", width="stretch"):
         st.session_state.pop(state_key, None)
         st.rerun()
+    return progress
 
 
 def _register_or_explain(

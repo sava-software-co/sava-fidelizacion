@@ -8,7 +8,7 @@ Tarjeta de sellos digital (white-label) para barberías, perfumerías y comercio
 
 | Página | Quién | Para qué |
 |---|---|---|
-| `pages/1_Cliente.py` | Cliente | Escribe su celular y ve su tarjeta animada, sellos que faltan, premio listo, vencimiento. Si es nuevo, se registra con consentimiento. |
+| `pages/1_Cliente.py` | Cliente | Cuadros de acceso rápido, su tarjeta animada con lo que falta para el próximo premio en grande, «Cómo sumo» en 3 pasos que se ponen en verde, sus premios y preguntas frecuentes. Si es nuevo, se registra con consentimiento. |
 | `pages/2_Mostrador.py` | Personal (PIN) | Suma el sello con celular + PIN del personal (ve al cliente antes), canjea premios. |
 | `pages/3_Admin.py` | Admin (PIN) | Lista de pasos, marca, regla con vista previa, enlaces y QR imprimible, reportes (Plotly), exportes CSV, datos demo. |
 | `pages/4_NFC.py` | Cliente (opcional) | Destino de la etiqueta NFC: "Ver mis sellos" y botón "Pagar" si hay enlace de pago. Activar con `nfc_enabled = true`. |

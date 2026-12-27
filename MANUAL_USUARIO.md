@@ -21,6 +21,8 @@ La app es **una sola pantalla** con **un solo enlace** por negocio. Arriba está
 ## Cliente
 Con **👤 Cliente** seleccionado (así abre la app) escribe su celular y pulsa **Ver mi tarjeta**. Si es nueva, escribe su nombre, acepta el tratamiento de datos y se crea la tarjeta. Para sumar un sello, escribe el código que le dan en el mostrador.
 
+Arriba tiene cuadros grandes: **Ver mi tarjeta**, **Mis premios**, **Cómo sumo** y **Preguntas** lo llevan a esa parte de la pantalla; **Pagar** y **Escríbenos** salen solo si llenaste el enlace de pago y el WhatsApp en **⚙️ Administración → Negocio**. Al abrir su tarjeta ve en grande cuánto le falta para el próximo premio, y los tres pasos de **Cómo sumo** se ponen en verde a medida que avanza. Las **Preguntas frecuentes** se abren con un toque y se escriben solas según tu regla.
+
 ## A quién escribirle (administrador)
 Desde **⚙️ Administración** → **Resumen** → **A quién escribirle**. La app arma la lista de clientes con **Premio listo**, **Sellos por vencer** o **A un sello** del premio. Pulsa **Abrir en WhatsApp**: se abre tu WhatsApp con el mensaje escrito; revísalo y envíalo tú. Marca **Ya lo envié** para sacarlo de la lista. Solo aparecen clientes que autorizaron el uso de sus datos; son mensajes uno a uno, nunca envíos masivos.
 
