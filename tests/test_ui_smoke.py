@@ -494,3 +494,24 @@ def test_ready_card_turns_every_step_green(secrets) -> None:
     assert not any('class="sava-nudge"' in m.value for m in at.markdown)
     assert _block(at, "sava-flow").count('data-state="done"') == 3
     assert "¡Listo para pedir!" in _block(at, "sava-prizes")
+
+
+def test_staff_login_keeps_a_six_hour_session_and_salir_ends_it(secrets) -> None:
+    at = _login("pages/2_Mostrador.py", "1111", secrets)
+    key = "auth_sava_staff_at"
+    session = at.session_state[f"{key}_session"]
+    assert (session.slug, session.role) == ("sava", "staff")
+    assert any("Sesión: Mostrador" in m.value for m in at.markdown)
+    next(b for b in at.button if b.key == "logout_staff").click().run()
+    assert not at.exception
+    assert any(t.label == "PIN" for t in at.text_input)  # back to the PIN form
+    assert at.session_state[f"{key}_out"] is True  # this tab never reuses the old cookie
+
+    from ui.bootstrap import _revoked_sessions
+
+    assert _revoked_sessions().is_revoked(session, system_clock())
+
+
+def test_admin_login_keeps_its_own_session(secrets) -> None:
+    at = _login("pages/3_Admin.py", "2222", secrets)
+    assert at.session_state["auth_sava_admin_at_session"].role == "admin"

@@ -199,6 +199,8 @@ a.sava-btn.ghost { background: #fff; border: 1px solid var(--line-strong); color
 [data-testid="stTabs"] [role="tabpanel"] { padding-top: 14px; }
 
 /* ---------- rows that must stay on one line on phones (container key => .st-key-*) ---------- */
+/* Invisible holder of the staff-session cookie script */
+.st-key-sava_cookie { display: none !important; }
 /* One-screen selector: Cliente · Mostrador · Administración */
 .st-key-viewswitch { max-width: 680px; margin: 2px auto 14px; }
 .st-key-viewswitch [data-testid="stButtonGroup"] { width: 100%; }

@@ -21,6 +21,7 @@ from sava_loyalty.exports import all_data_zip
 from sava_loyalty.models import Business
 from sava_loyalty.money import format_cop
 from sava_loyalty.qr import app_base_url, business_link, qr_svg
+from sava_loyalty.staff_session import STAFF_SESSION_HOURS
 from ui.bootstrap import (
     go_to_view,
     logo_src,
@@ -340,14 +341,16 @@ def _private_repo_warning(ctx) -> bool:
 
 
 def _security_section(ctx, b: Business | None) -> None:
-    hours = ctx.config.session_hours
-    hours_text = f"{int(hours)} horas" if float(hours).is_integer() else f"{hours} horas"
     st.markdown(
         blocks.facts_html(
             [
                 ("Mostrador", "Entra con el PIN del mostrador (personal)"),
                 ("Administración", "Entra con el PIN de administración (dueño)"),
-                ("La sesión se cierra sola", f"A las {hours_text}, o al tocar «Salir»"),
+                (
+                    "La sesión se cierra sola",
+                    f"A las {STAFF_SESSION_HOURS} horas de entrar (aunque recargues la página), "
+                    "o al tocar «Salir»",
+                ),
                 ("Intentos fallidos", "Tras varios PIN errados, espera unos minutos"),
             ]
         ),

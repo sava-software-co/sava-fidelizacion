@@ -4,6 +4,8 @@ Todo se hace desde la app web; no hay que correr scripts.
 
 La app es **una sola pantalla** con **un solo enlace** por negocio. Arriba están tres botones: **👤 Cliente**, **🧾 Mostrador** y **⚙️ Administración**. Toca el que necesites; Mostrador y Administración piden el PIN de ese negocio la primera vez.
 
+**Sesión de 6 horas:** al entrar con el PIN, Mostrador y Administración quedan abiertos **6 horas** en ese celular o computador, aunque recargues la página o cierres la pestaña. A las 6 horas vuelve a pedir el PIN. Toca **Salir** si dejas el equipo a otra persona; si cambian el PIN, hay que entrar de nuevo con el PIN nuevo.
+
 **¿Se guardó?** Cada vez que algo se guarda (un sello, un premio, un cliente, un cambio de regla o de datos) sale abajo un aviso pequeño: **«Cambio guardado»** (o «Sello guardado», «Cliente guardado»…). Si no se pudo guardar, el aviso dice **«Tu cambio NO se guardó»** y por qué: vuelve a intentarlo. Si la conexión falla un momento, la app reintenta sola unos segundos sin repetir lo que ya quedó guardado.
 
 **Actualizar** (arriba, con su flecha que gira al pasar el mouse): vuelve a leer los datos para ver lo último que guardó otra persona.

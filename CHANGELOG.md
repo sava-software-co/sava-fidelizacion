@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.13.0 (2026-12-27)
+- **Sesión de 6 horas por perfil**: al entrar con el PIN, **Mostrador** y **Administración** quedan abiertos **6 horas** en ese dispositivo, aunque se recargue la página o se cierre la pestaña (antes una recarga pedía el PIN otra vez). Las 6 horas cuentan desde que se escribió el PIN, así que también es el máximo sin uso. La constante es `STAFF_SESSION_HOURS` en `sava_loyalty/staff_session.py`; el secret `session_hours` ya no se usa (si sigue en los Secrets, se ignora). La página «Negocios» de SAVA sigue en 2 horas y no se guarda al recargar.
+- **Seguridad de la sesión**: el navegador guarda solo una ficha firmada (HMAC-SHA256 con una llave sacada de `code_pepper`) con el enlace del negocio, el perfil, la hora de entrada y un número al azar; nunca el PIN ni un secreto, y nunca en la dirección. La firma está atada al PIN vigente (huella con llave), así que **cambiar el PIN, apagar el negocio o pedir PIN nuevos cierra las sesiones abiertas**. Una ficha de un negocio no abre otro y una de Mostrador no abre Administración. Cookie `SameSite=Lax`, `Secure` en https, `path=/` y `max-age` igual a la vida que le queda; tamaño y caracteres revisados antes de leerla; comparación en tiempo constante.
+- **«Salir»** anula la ficha en el servidor (también en las otras pestañas abiertas) y la borra del navegador. El límite de intentos con PIN errado sigue igual.
+- **Seguridad y PIN** y la pantalla del PIN dicen ahora «6 horas».
+
 ## 0.12.0 (2026-12-27)
 - **Portal del cliente compacto** (pensado para un celular de ~390 px):
   - Arriba, **una sola fila de botones pequeños con ícono**: Tarjeta, Cómo sumo y Preguntas; **Pagar** y **Escríbenos** solo si el negocio los configuró. Cada botón conserva su nombre accesible y mide al menos 44 px.

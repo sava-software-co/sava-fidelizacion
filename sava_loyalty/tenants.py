@@ -26,6 +26,7 @@ from typing import Protocol
 
 from .auth import verify_pin
 from .clock import Clock, bogota_date, from_iso, to_iso
+from .staff_session import credential_fingerprint
 
 SLUG_RE = re.compile(r"[a-z0-9](?:[a-z0-9-]{1,30}[a-z0-9])")
 DEFAULT_SLUG = "sava"
@@ -310,6 +311,25 @@ class TenantDirectory:
             expected = self._default_staff if role == STAFF else self._default_admin
             return verify_pin(candidate, expected)
         return check_pin_hash(candidate, stored)
+
+    def session_fingerprint(self, slug: str, role: str, key: bytes) -> str | None:
+        """Keyed fingerprint of the PIN this profile uses today (``None``: it cannot log in).
+
+        A staff session token is bound to it, so changing or removing the PIN, or turning the
+        business off, ends every session that was opened with the old one. The PIN itself never
+        leaves this class.
+        """
+        if role not in (STAFF, ADMIN):
+            return None
+        tenant = self.get(slug)
+        if tenant is None or not tenant.active:
+            return None
+        stored = tenant.staff_pin_hash if role == STAFF else tenant.admin_pin_hash
+        if tenant.is_default or (not stored and tenant.slug in SHARED_PIN_SLUGS):
+            stored = self._default_staff if role == STAFF else self._default_admin
+        if not stored:
+            return None
+        return credential_fingerprint(key, tenant.slug, role, stored)
 
     def data_path_for(self, slug: str) -> str:
         return (

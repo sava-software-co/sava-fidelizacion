@@ -110,7 +110,7 @@ El registro de celulares es tratamiento de datos personales (Ley 1581 de 2012): 
 
 ## Seguridad
 
-PIN por rol comparado en tiempo constante, sesión de 8 h (`session_hours`) y límite de intentos en el servidor (`SessionLimiter`): 5 fallos en 5 minutos bloquean solo ese navegador y hay un tope de 60 fallos por hora entre todos, así un extraño no deja sin acceso al personal y la fuerza bruta sigue limitada. La consulta pública por celular tiene su propio límite y muestra el nombre enmascarado. Ver `SECURITY.md`. Texto libre saneado; CSV protegidos contra fórmulas; URLs solo `http(s)`.
+PIN por rol comparado en tiempo constante, sesión de 6 h por perfil (`STAFF_SESSION_HOURS` en `sava_loyalty/staff_session.py`) que sigue abierta aunque se recargue la página (cookie firmada con HMAC-SHA256, sin el PIN, atada al negocio, al perfil y al PIN vigente; «Salir» la anula) y límite de intentos en el servidor (`SessionLimiter`): 5 fallos en 5 minutos bloquean solo ese navegador y hay un tope de 60 fallos por hora entre todos, así un extraño no deja sin acceso al personal y la fuerza bruta sigue limitada. La consulta pública por celular tiene su propio límite y muestra el nombre enmascarado. Ver `SECURITY.md`. Texto libre saneado; CSV protegidos contra fórmulas; URLs solo `http(s)`.
 
 ## Fuera de alcance (puntos de extensión)
 

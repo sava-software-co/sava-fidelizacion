@@ -157,10 +157,11 @@ GOOD = {"staff_pin": "1111", "admin_pin": "2222", "code_pepper": "p"}
 
 
 def test_config_defaults_and_flags() -> None:
+    # An old ``session_hours`` secret is ignored: staff sessions always last STAFF_SESSION_HOURS.
     cfg = AppConfig.from_mapping({**GOOD, "nfc_enabled": True, "session_hours": 4})
     assert cfg.storage_backend == "excel"
     assert cfg.nfc_enabled is True
-    assert cfg.session_hours == 4.0
+    assert not hasattr(cfg, "session_hours")
 
 
 @pytest.mark.parametrize(

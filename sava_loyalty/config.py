@@ -23,7 +23,6 @@ class AppConfig:
     sheet_id: str = ""
     gcp_service_account: dict[str, Any] = field(default_factory=dict)
     nfc_enabled: bool = False
-    session_hours: float = 8.0
     github_token: str = ""
     github_repo: str = ""
     github_path: str = "data/loyalty.xlsx"
@@ -85,7 +84,6 @@ class AppConfig:
             sheet_id=sheet_id,
             gcp_service_account=service_account,
             nfc_enabled=bool(secrets.get("nfc_enabled", False)),
-            session_hours=float(secrets.get("session_hours", 8)),
             github_token=github_token,
             github_repo=github_repo,
             github_path=str(secrets.get("github_path", "data/loyalty.xlsx")),

@@ -22,7 +22,7 @@ Si encuentras una falla, no abras un issue público. Escríbenos por WhatsApp a 
 - [ ] Comparaciones de claves y PIN en tiempo constante (`hmac.compare_digest`).
 - [ ] Límite de intentos fallidos guardado en el servidor, no solo en la sesión del navegador (`SessionLimiter`: bloquea al navegador que se equivoca y pone un tope total por hora, para que un extraño no deje sin acceso al personal).
 - [ ] Las páginas públicas no muestran datos de otra persona: la consulta por celular tiene límite y el nombre sale enmascarado (`mask_name`).
-- [ ] La sesión vence sola y el botón Salir la borra.
+- [ ] La sesión vence sola y el botón Salir la borra. Si sobrevive a recargar la página, va en una cookie firmada (HMAC-SHA256, `hmac.compare_digest`) sin PIN ni secreto, atada al negocio, al perfil y al PIN vigente, con `SameSite=Lax`, `Secure` en https, `path=/` y `max-age` igual a la vida que le queda; nunca en la dirección (ver `sava_loyalty/staff_session.py`).
 
 ### 3. Entradas y salidas
 - [ ] Todo texto libre pasa por la función de limpieza del repo antes de guardarse (evita fórmulas `=`, `+`, `-`, `@` en Excel y CSV).

@@ -9,6 +9,8 @@ from datetime import datetime, timedelta
 
 from .clock import Clock
 
+MASTER_SESSION_HOURS = 2  # SAVA's own "Negocios" page: short, and never kept across reloads
+
 
 def verify_pin(candidate: str, expected: str) -> bool:
     """Constant-time PIN comparison. An empty expected PIN never matches."""

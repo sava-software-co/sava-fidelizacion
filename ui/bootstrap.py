@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import contextlib
 import dataclasses
+import hmac
 import html
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -12,9 +14,10 @@ import streamlit as st
 from streamlit.errors import StreamlitAPIException
 
 import theme
-from sava_loyalty import guide
+from sava_loyalty import guide, staff_session
 from sava_loyalty import logo as logos
 from sava_loyalty.auth import (
+    MASTER_SESSION_HOURS,
     AttemptLimiter,
     ScopedAttemptLimiter,
     ScopedSessionLimiter,
@@ -548,6 +551,106 @@ def refresh_button(ctx: Context) -> None:
             st.rerun()
 
 
+@dataclass(frozen=True)
+class _StaffCookie:
+    """Keeps one staff profile of one business logged in across reloads (signed cookie)."""
+
+    slug: str
+    role: str
+    fingerprint: Callable[[bytes], str | None]  # keyed fingerprint of today's PIN, or None
+
+    @property
+    def name(self) -> str:
+        return staff_session.cookie_name(self.slug, self.role)
+
+
+@st.cache_resource(show_spinner=False)
+def _revoked_sessions() -> staff_session.RevokedSessions:
+    """Sessions closed with «Salir», shared by every browser session of this server."""
+    return staff_session.RevokedSessions()
+
+
+def _session_signing_key() -> bytes:
+    """Signing key of staff sessions, derived from the server's ``code_pepper`` secret."""
+    return staff_session.signing_key("staff-session", shared().config.code_pepper)
+
+
+def _cookie_script(script: str) -> None:
+    """Run the cookie script in an invisible container (takes no room on the screen)."""
+    with st.container(key="sava_cookie"):
+        st.html(script, unsafe_allow_javascript=True)
+
+
+def _read_cookie(name: str) -> str | None:
+    try:
+        value = st.context.cookies.get(name)
+    except Exception:  # noqa: BLE001 - no browser context (tests, scripts)
+        return None
+    return value if isinstance(value, str) else None
+
+
+def _restore_session(key: str, persist: _StaffCookie, now) -> None:
+    """After a reload: reopen the profile with the browser's signed token, if still valid."""
+    token = _read_cookie(persist.name)
+    if not token:
+        return
+    signing = _session_signing_key()
+    fp = persist.fingerprint(signing)
+    session = staff_session.verify(
+        token,
+        signing,
+        slug=persist.slug,
+        role=persist.role,
+        credential_fp=fp,
+        now=now,
+        revoked=_revoked_sessions(),
+    )
+    if session is None:
+        st.session_state[f"{key}_del"] = True  # expired, revoked, edited or old PIN: drop it
+        return
+    st.session_state[key] = session.started  # keeps the original start: 6 h is absolute
+    st.session_state[f"{key}_session"] = session
+    st.session_state[f"{key}_fp"] = fp
+
+
+def _still_allowed(key: str, persist: _StaffCookie, now) -> bool:
+    """A kept session ends when the PIN changes or «Salir» was pressed in another tab."""
+    session = st.session_state.get(f"{key}_session")
+    if session is None:
+        return True
+    if _revoked_sessions().is_revoked(session, now):
+        return False
+    fp = persist.fingerprint(_session_signing_key())
+    stored = st.session_state.get(f"{key}_fp") or ""
+    return bool(fp) and hmac.compare_digest(fp, stored)
+
+
+def _start_session(key: str, persist: _StaffCookie | None, now) -> None:
+    st.session_state[key] = now
+    st.session_state.pop(f"{key}_out", None)
+    if persist is None:
+        return
+    signing = _session_signing_key()
+    fp = persist.fingerprint(signing)
+    if not fp:
+        return
+    session, token = staff_session.issue(signing, persist.slug, persist.role, fp, now)
+    st.session_state[f"{key}_session"] = session
+    st.session_state[f"{key}_fp"] = fp
+    st.session_state[f"{key}_pending"] = token
+
+
+def _end_session(key: str, persist: _StaffCookie | None) -> None:
+    session = st.session_state.pop(f"{key}_session", None)
+    if session is not None:
+        _revoked_sessions().revoke(session)
+    for suffix in ("", "_fp", "_pending"):
+        st.session_state.pop(f"{key}{suffix}", None)
+    if persist is not None:
+        st.session_state[f"{key}_out"] = True  # this tab still sends the old cookie: never reuse
+        st.session_state[f"{key}_del"] = True
+
+
 def _pin_gate(
     *,
     key: str,
@@ -558,10 +661,29 @@ def _pin_gate(
     check,
     limiter: SessionLimiter | ScopedSessionLimiter,
     hint: str,
+    persist: _StaffCookie | None = None,
 ) -> None:
-    """PIN gate (constant-time check, throttled, session timeout). Stops the page if not logged in."""
+    """PIN gate (constant-time check, throttled, session timeout). Stops the page if not logged in.
+
+    With ``persist`` the login also survives a page reload through a signed cookie, for the same
+    ``session_hours`` counted from the moment the PIN was typed.
+    """
     now = clock()
-    if session_is_valid(st.session_state.get(key), now, session_hours):
+    if (
+        persist is not None
+        and key not in st.session_state
+        and not st.session_state.get(f"{key}_out")
+    ):
+        _restore_session(key, persist, now)
+    valid = session_is_valid(st.session_state.get(key), now, session_hours)
+    if valid and persist is not None and not _still_allowed(key, persist, now):
+        valid = False
+    if valid:
+        pending = st.session_state.pop(f"{key}_pending", None)
+        session = st.session_state.get(f"{key}_session")
+        if persist is not None and pending and session is not None:
+            life = staff_session.remaining_seconds(session, now, session_hours)
+            _cookie_script(staff_session.set_cookie_script(persist.name, pending, life))
         with st.container(key="sessionbar"):
             left, right = st.columns([1, 1], vertical_alignment="center")
         left.markdown(
@@ -569,10 +691,14 @@ def _pin_gate(
             unsafe_allow_html=True,
         )
         if right.button("Salir", key=f"logout_{role}", width="stretch"):
-            del st.session_state[key]
+            _end_session(key, persist)
             st.rerun()
         return
+    if st.session_state.get(key) is not None:
+        _end_session(key, persist)  # timed out (or PIN changed): close it everywhere
     st.session_state.pop(key, None)
+    if persist is not None and st.session_state.pop(f"{key}_del", False):
+        _cookie_script(staff_session.delete_cookie_script(persist.name))
     st.markdown(
         '<div class="sava-panel" style="text-align:center">'
         '<div style="font-size:2rem">🔒</div>'
@@ -589,7 +715,7 @@ def _pin_gate(
             st.error("Demasiados intentos. Espera unos minutos e inténtalo de nuevo.")
         elif check(pin):
             limiter.reset(role, sid)
-            st.session_state[key] = now
+            _start_session(key, persist, now)
             st.rerun()
         else:
             limiter.record_failure(role, sid)
@@ -599,16 +725,27 @@ def _pin_gate(
 
 
 def require_role(ctx: Context, role: str, label: str) -> None:
-    """PIN gate of one business: a login never carries over to another business."""
+    """PIN gate of one business: a login never carries over to another business.
+
+    The login lasts :data:`staff_session.STAFF_SESSION_HOURS` hours, also after a reload.
+    """
+    slug = ctx.tenant.slug
     _pin_gate(
-        key=f"auth_{ctx.tenant.slug}_{role}_at",
+        key=f"auth_{slug}_{role}_at",
         role=role,
         label=label,
         clock=ctx.clock,
-        session_hours=ctx.config.session_hours,
+        session_hours=staff_session.STAFF_SESSION_HOURS,
         check=lambda pin: ctx.check_pin(role, pin),
         limiter=ctx.pins,
-        hint="Escribe tu PIN. Si no lo tienes, pídelo a quien administra el negocio.",
+        hint=(
+            "Escribe tu PIN. La sesión queda abierta "
+            f"{staff_session.STAFF_SESSION_HOURS} horas en este dispositivo. "
+            "Si no tienes el PIN, pídelo a quien administra el negocio."
+        ),
+        persist=_StaffCookie(
+            slug, role, lambda signing: ctx.directory.session_fingerprint(slug, role, signing)
+        ),
     )
 
 
@@ -643,7 +780,7 @@ def require_master(sh: Shared) -> None:
         role=MASTER,
         label="SAVA (negocios)",
         clock=sh.clock,
-        session_hours=min(sh.config.session_hours, 2),
+        session_hours=MASTER_SESSION_HOURS,
         check=lambda pin: verify_pin(pin, sh.config.master_pin),
         limiter=sh.pins,
         hint="Solo SAVA Software. Escribe el PIN maestro.",
