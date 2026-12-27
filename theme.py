@@ -265,7 +265,7 @@ a.sava-btn.ghost { background: #fff; border: 1px solid var(--line-strong); color
 [data-testid="stTab"] { min-height: 44px; }
 .sava-card-holder { color: #E2E8F0; font-size: .9rem; }
 /* customer quick actions and guide */
-.sava-quick { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 4px 0 12px; }
+.sava-quick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 4px 0 12px; }
 .sava-qa { display: flex; align-items: center; gap: 12px; min-height: 68px; padding: 12px 14px; border-radius: 18px;
   text-decoration: none !important; color: var(--navy) !important; background: #fff;
   border: 1.5px solid rgba(var(--accent-rgb),.35); box-shadow: 0 8px 20px rgba(13,17,23,.08);
@@ -273,7 +273,7 @@ a.sava-btn.ghost { background: #fff; border: 1px solid var(--line-strong); color
 .sava-qa:hover, .sava-qa:focus-visible { transform: translateY(-2px); border-color: rgb(var(--accent-rgb));
   box-shadow: 0 12px 26px rgba(var(--accent-rgb),.25); }
 .sava-qa:active { transform: scale(.97); }
-.sava-qa i { flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 13px;
+.sava-qa i { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 13px;
   background: rgb(var(--accent-rgb)); color: var(--accent-ink); }
 .sava-qa[data-k="whatsapp"] i { background: #25D366; color: #05260F; }
 .sava-qa svg { width: 22px; height: 22px; }
@@ -285,6 +285,61 @@ a.sava-btn.ghost { background: #fff; border: 1px solid var(--line-strong); color
   display: grid; place-items: center; font-size: .7rem; font-weight: 800; color: var(--accent-ink);
   background: rgb(var(--accent-rgb)); }
 @media (prefers-reduced-motion: reduce) { .sava-qa { transition: none; } }
+/* customer portal: in-page tiles, the three steps, the next reward, prizes and questions */
+.sava-qa { animation: sava-up .45s var(--ease) both; }
+.sava-qa[data-in="1"] i { background: linear-gradient(160deg, #1E232B, #0D1117); color: #fff; }
+.sava-qa[data-k="tarjeta"] { border-color: rgb(var(--accent-rgb)); }
+.sava-anchor { display: block; height: 0; scroll-margin-top: 14px; }
+@media (prefers-reduced-motion: no-preference) {
+  html, [data-testid="stMain"], [data-testid="stAppViewContainer"] { scroll-behavior: smooth; } }
+.sava-flow { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow);
+  padding: 16px 14px 14px; margin: 6px 0 14px; animation: sava-up .5s var(--ease) both; }
+.sava-flow-bar { height: 8px; border-radius: 99px; background: #E2E8F0; overflow: hidden; margin: 0 6px 14px; }
+.sava-flow-bar span { display: block; height: 100%; width: var(--pct); border-radius: inherit;
+  background: linear-gradient(90deg, var(--ok), #22C55E); animation: sava-fill 1s var(--ease) .2s both; }
+.sava-flow-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.sava-flow-step { text-align: center; padding: 10px 6px; border-radius: 14px; border: 1.5px solid var(--line);
+  background: var(--soft); transition: background .3s, border-color .3s;
+  animation: sava-up .45s var(--ease) both; animation-delay: calc(var(--d, 0) * 90ms + 120ms); }
+.sava-flow-step i { display: grid; place-items: center; width: 44px; height: 44px; margin: 0 auto 8px; border-radius: 50%;
+  font-style: normal; font-weight: 800; font-size: 1.05rem; color: var(--navy); background: #fff;
+  border: 2px solid var(--line-strong); }
+.sava-flow-step b { display: block; font-size: .95rem; line-height: 1.2; color: var(--navy); }
+.sava-flow-step small { display: block; margin-top: 4px; font-size: .8rem; line-height: 1.35; color: var(--muted); }
+.sava-flow-step[data-state="done"] { background: #F0FDF4; border-color: #86EFAC; }
+.sava-flow-step[data-state="done"] i { background: var(--ok); border-color: var(--ok); color: #fff;
+  animation: sava-pop .45s var(--ease) both; }
+.sava-flow-step[data-state="now"] { background: #fff; border-color: rgb(var(--accent-rgb)); }
+.sava-flow-step[data-state="now"] i { background: rgb(var(--accent-rgb)); border-color: rgb(var(--accent-rgb));
+  color: var(--accent-ink); animation: sava-breathe 2.6s ease-in-out 1s 3; }
+.sava-nudge { position: relative; overflow: hidden; text-align: center; padding: 16px 18px 14px; margin: 4px 0 12px;
+  border-radius: 20px; background: #fff; border: 2px solid rgb(var(--accent-rgb));
+  box-shadow: 0 12px 28px rgba(var(--accent-rgb),.18); animation: sava-up .45s var(--ease) both; }
+.sava-nudge-hi { display: block; font-size: .9rem; font-weight: 600; color: var(--muted); }
+.sava-nudge b { display: block; margin: 4px 0 10px; font-family: var(--font-head); font-size: 1.6rem; line-height: 1.15;
+  font-weight: 800; color: var(--navy); letter-spacing: -.02em; }
+.sava-nudge-bar { height: 12px; border-radius: 99px; background: #E2E8F0; overflow: hidden; }
+.sava-nudge-bar span { display: block; height: 100%; width: var(--pct); border-radius: inherit;
+  background: linear-gradient(90deg, rgb(var(--accent-rgb)), var(--ok)); animation: sava-fill 1.1s var(--ease) .25s both; }
+.sava-nudge small { display: block; margin-top: 8px; font-size: .95rem; color: var(--text); }
+.sava-prizes { display: grid; gap: 10px; margin: 6px 0 14px; }
+.sava-prize { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 16px; background: #fff;
+  border: 1px solid var(--line); box-shadow: var(--shadow); text-align: left;
+  animation: sava-up .45s var(--ease) both; animation-delay: calc(var(--d, 0) * 80ms); }
+.sava-prize > i { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 13px;
+  font-style: normal; font-size: 1.3rem; background: linear-gradient(160deg, #1E232B, #0D1117); }
+.sava-prize > div { flex: 1 1 auto; min-width: 0; }
+.sava-prize b { display: block; color: var(--navy); line-height: 1.2; }
+.sava-prize small { display: block; color: var(--muted); font-size: .85rem; }
+.sava-prize-bar { height: 6px; border-radius: 99px; background: #E2E8F0; overflow: hidden; margin-top: 6px; }
+.sava-prize-bar span { display: block; height: 100%; width: var(--pct); border-radius: inherit;
+  background: rgb(var(--accent-rgb)); animation: sava-fill 1s var(--ease) .2s both; }
+.sava-prize-status { flex: none; padding: 4px 10px; border-radius: 999px; font-size: .78rem; font-weight: 700;
+  color: var(--navy); background: var(--soft); border: 1px solid var(--line); white-space: nowrap; }
+.sava-prize[data-ready="1"] { border-color: #86EFAC; background: #F0FDF4; }
+.sava-prize[data-ready="1"] .sava-prize-status { color: #fff; background: var(--ok); border-color: var(--ok); }
+.sava-prize[data-ready="1"] .sava-prize-bar span { background: var(--ok); }
+p.sava-faq-a, [data-testid="stMarkdownContainer"] p.sava-faq-a { margin: 0; line-height: 1.5; color: var(--text); text-align: left; }
 /* points card: one bar per reward tier */
 .sava-points { font-family: var(--font-head); font-size: 2.4rem; font-weight: 800; color: #fff;
   text-align: center; line-height: 1; margin: 4px 0 2px; }
@@ -584,6 +639,13 @@ a.sava-footer-site:hover { color: #fff; text-decoration: underline; }
   .sava-steps { gap: 6px; margin: 8px 0 12px; }
   .sava-step { padding: 10px 4px; font-size: .74rem; }
   .sava-step b { width: 24px; height: 24px; margin-bottom: 5px; font-size: .86rem; }
+  .sava-qa { min-height: 76px; padding: 10px 12px; gap: 10px; }
+  .sava-flow { padding: 12px 8px 10px; }
+  .sava-flow-steps { gap: 6px; }
+  .sava-flow-step { padding: 8px 4px; }
+  .sava-flow-step b { font-size: .86rem; }
+  .sava-flow-step small { font-size: .74rem; }
+  .sava-nudge b { font-size: 1.35rem; }
   .sava-panel { padding: 14px; }
   [data-testid="stForm"] { padding: 14px 12px 10px; }
   .sava-card { padding: 16px 14px 14px; border-radius: 20px; }

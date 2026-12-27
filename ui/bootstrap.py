@@ -12,6 +12,7 @@ import streamlit as st
 from streamlit.errors import StreamlitAPIException
 
 import theme
+from sava_loyalty import guide
 from sava_loyalty import logo as logos
 from sava_loyalty.auth import (
     AttemptLimiter,
@@ -427,12 +428,7 @@ def _chrome(
 
 def _rule_tagline(ctx: Context) -> str:
     """ "Junta 5 sellos y gana: Corte gratis" from the active rule (empty when there is none)."""
-    rule = ctx.service.get_active_rule()
-    if rule is None:
-        return ""
-    if rule.is_points:
-        return f"Suma puntos con cada compra y canjéalos desde {rule.stamps_required} puntos"
-    return f"Junta {rule.stamps_required} sellos y gana: {rule.reward_description}"
+    return guide.promise(ctx.service.get_active_rule())
 
 
 def render_brand(

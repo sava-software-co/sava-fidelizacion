@@ -424,3 +424,54 @@ def test_nfc_route_can_switch_to_admin_and_asks_for_the_pin(secrets) -> None:
     assert any(t.type == "password" for t in at.text_input) or any(
         "PIN" in (t.label or "") for t in at.text_input
     )
+
+
+def _block(at: AppTest, cls: str) -> str:
+    return next(m.value for m in at.markdown if f'class="{cls}"' in m.value)
+
+
+def test_customer_portal_tiles_steps_prizes_and_questions(secrets) -> None:
+    at = run("app.py", secrets)
+    assert not at.exception
+    tiles = _block(at, "sava-quick")
+    assert tiles.count('class="sava-qa"') == 4  # no payment link or WhatsApp: 4 in-page tiles
+    assert 'target="_blank"' not in tiles  # in-page tiles never open a new tab
+    assert "?" not in tiles and "+57" not in tiles  # nothing about the customer in a link
+    flow = _block(at, "sava-flow")
+    assert "Visítanos" in flow and "Cada visita suma 1 sello." in flow
+    assert 'data-state="now"' in flow and 'aria-valuenow="0"' in flow
+    assert "5 sellos" in _block(at, "sava-prizes")
+    labels = [e.label for e in at.expander]
+    assert labels[:3] == ["¿Cómo sumo?", "¿Cómo reclamo mi premio?", "¿El código vence?"]
+    assert "¿Mis sellos vencen?" in labels and "¿Puedo borrar mis datos?" in labels
+    assert any("Cada sello dura 120 días" in m.value for m in at.markdown)
+    assert _first_button(at).label == "Ver mi tarjeta"  # the phone box stays the first action
+
+
+@pytest.mark.parametrize(
+    ("phone", "headline", "done"),
+    [
+        ("3000000002", "Te faltan 2 sellos", 2),
+        ("3000000005", "¡Solo te falta 1 sello!", 2),
+        ("3000000006", "Te faltan 5 sellos", 0),
+    ],
+)
+def test_open_card_shows_the_next_reward_big(secrets, phone, headline, done) -> None:
+    at = run("app.py", secrets)
+    at.text_input[0].set_value(phone)
+    _first_button(at).click().run()
+    assert not at.exception
+    nudge = _block(at, "sava-nudge")
+    assert headline in nudge and "Hola, C•••" in nudge
+    assert phone not in nudge and phone[-4:] not in "".join(m.value for m in at.markdown)
+    assert _block(at, "sava-flow").count('data-state="done"') == done
+    assert "Te faltan" in _block(at, "sava-prizes")
+
+
+def test_ready_card_turns_every_step_green(secrets) -> None:
+    at = run("app.py", secrets)
+    at.text_input[0].set_value("3000000001")
+    _first_button(at).click().run()
+    assert not any('class="sava-nudge"' in m.value for m in at.markdown)
+    assert _block(at, "sava-flow").count('data-state="done"') == 3
+    assert "¡Listo para pedir!" in _block(at, "sava-prizes")
