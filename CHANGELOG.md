@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.9.2 (2026-12-26)
+- **La fidelización de SAVA estrena el diseño de los clientes**: logo oficial completo arriba, en la tarjeta y en Mostrador y Administración, con grafito, blanco y azul oscuro, la paleta de su página de pago.
+
 ## 0.9.1 (2026-12-26)
 - **Pantalla del cliente más fácil de usar**: accesos grandes a «Pagar» (si el negocio tiene enlace de pago) y «Escríbenos» por WhatsApp, y una guía de tres botones («Cómo sumo», «Mis premios», «Mis datos») escrita para la regla de cada negocio.
 

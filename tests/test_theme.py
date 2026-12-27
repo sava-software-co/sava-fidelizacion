@@ -109,9 +109,10 @@ def test_business_color_reaches_buttons_and_page() -> None:
     assert "sava-press" in page and '.st-key-viewswitch button[aria-checked="true"]' in page
 
 
-def test_only_sava_itself_gets_the_neutral_canvas() -> None:
-    assert "background: #F6F8FB; }</style>" in theme.css()
-    assert "background: #F6F8FB; }</style>" not in theme.css("#7C2D12")
+def test_sava_uses_the_client_layout_in_its_own_palette() -> None:
+    own, client = theme.css(), theme.css("#7C2D12")
+    assert "--deep: #0D1117; --deep-2: #1E232B; --tone: #1D4ED8;" in own
+    assert 'img[src*="sava-logo-blanco"]' in own and "sava-logo-blanco" not in client
 
 
 def test_client_pages_carry_only_the_business_brand() -> None:
@@ -121,4 +122,4 @@ def test_client_pages_carry_only_the_business_brand() -> None:
         assert "SAVA" not in bar + hero and "sava-logo" not in bar + hero and "<b>Uno" not in hero
         assert "Café &lt;b&gt;Uno" in bar and "Café &lt;b&gt;Uno" in hero
     assert brand.initials("Café Uno Dos") == "CU" and brand.initials(" ") == "·"
-    assert "--deep" in theme.css("#D3A840") and "--deep" not in theme.css()
+    assert "--deep" in theme.css("#D3A840")
