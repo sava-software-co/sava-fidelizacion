@@ -148,7 +148,9 @@ def logo_src(ctx: Context, business: Business | None) -> str | None:
     if business is None or not business.logo_path:
         return None
     if not logos.is_stored(business.logo_path):
-        return brand.image_src(business.logo_path)
+        src = brand.image_src(business.logo_path)
+        # SAVA's own program shows the full official logo, never the small app icon.
+        return brand.image_src(brand.LOGO_WHITE) if src == brand.image_src(brand.ICON) else src
     with contextlib.suppress(Exception):
         return _stored_logo(source_fingerprint(), ctx.tenant.data_path, business.logo_path)
     return None
@@ -362,7 +364,8 @@ def _page_icon(business: Business | None) -> str:
     """Browser tab icon: the business's logo; SAVA's only when there is no business."""
     if business is not None:
         with contextlib.suppress(Exception):
-            return logo_src(_context(), business) or "🎟️"
+            src = logo_src(_context(), business)
+            return str(brand.ICON) if src == brand.image_src(brand.LOGO_WHITE) else src or "🎟️"
         return "🎟️"
     return str(brand.ICON) if brand.ICON.is_file() else "🎟️"
 

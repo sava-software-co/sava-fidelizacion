@@ -662,6 +662,9 @@ _CLIENT = """
 .st-key-viewswitch button:hover, .st-key-viewswitch button:hover p { color: #fff; background: rgba(var(--accent-rgb),.3); }
 .st-key-viewswitch button[aria-checked="true"] { background: rgb(var(--accent-rgb)) !important; }
 .st-key-viewswitch button[aria-checked="true"] p { color: var(--accent-ink) !important; font-weight: 800; background: none !important; }
+.st-key-guide_topic button[aria-checked="true"] { background: rgb(var(--accent-rgb)) !important; border-color: rgb(var(--accent-rgb)) !important; }
+.st-key-guide_topic button[aria-checked="true"] p { color: var(--accent-ink) !important; font-weight: 800; }
+.sava-qa { border: 1.5px solid rgba(var(--accent-rgb),.6); }
 .st-key-refreshbar [data-testid^="stBaseButton"] { background: #fff; border: 1.5px solid rgb(var(--accent-rgb)); color: var(--deep); }
 [data-testid="stTabs"] [role="tablist"] { background: rgba(var(--accent-rgb),.3); border: 1.5px solid rgb(var(--accent-rgb)); }
 [data-testid="stTab"], [data-testid="stTab"] p { color: #1E232B; font-weight: 700; }
@@ -689,7 +692,31 @@ _CLIENT = """
 </style>
 """
 
-_PLAIN_CANVAS = '<style>[data-testid="stApp"] { background: #F6F8FB; }</style>'
+# SAVA's own program: the same layout as a client's, in graphite, white and one dark blue (the
+# palette of its payment page). Tints are graphite, so no surface turns light blue.
+_SAVA = """
+<style>
+[data-testid="stApp"] { --deep: #0D1117; --deep-2: #1E232B; --tone: #1D4ED8;
+  background: linear-gradient(180deg, #C3C9D4 0, #F6F8FB 620px, #F6F8FB 72%, #D5DAE3 100%); }
+.sava-hero, .sava-card { background: radial-gradient(520px 300px at 88% -12%, rgba(29,78,216,.7), transparent 66%),
+    linear-gradient(165deg, #1E232B, #0D1117 64%); }
+.sava-hero::after { display: none; }
+.sava-hero-logo:has(img[src*="sava-logo-blanco"]), .sava-hero-logo:not(.sava-bird-wrap):has(img[src*="sava-logo-blanco"]) {
+  width: min(300px, 70vw); height: auto; background: none; border: 0; border-radius: 0; box-shadow: none; overflow: visible; }
+.sava-hero-logo img[src*="sava-logo-blanco"] { width: 100%; height: auto; object-fit: contain; border-radius: 0;
+  filter: drop-shadow(0 12px 28px rgba(29,78,216,.6)); }
+.sava-clientbar img[src*="sava-logo-blanco"] { width: 132px; height: auto; border: 0; border-radius: 0; object-fit: contain; }
+.sava-card-logo[src*="sava-logo-blanco"] { width: 92px; height: auto; border: 0; border-radius: 0; object-fit: contain; }
+.sava-panel, [data-testid="stForm"], [data-testid="stExpander"], [data-testid="stMetric"], .sava-step,
+.sava-person, .sava-kpi, .sava-check-item, .sava-rank-item, .sava-qr { box-shadow: 0 10px 26px rgba(13,17,23,.13); }
+.sava-panel.soft { background: #fff; }
+.sava-fact { background: #E9EDF5; }
+.sava-codehead i { background: #E9EDF5; }
+.sava-code-wrap { background: #fff; }
+[data-testid="stTabs"] [role="tablist"] { background: #DDE2EB; }
+[data-testid^="stBaseButton-secondary"]:hover { background: #E9EDF5; }
+</style>
+"""
 
 _HIDE_SIDEBAR = """
 <style>
@@ -715,8 +742,7 @@ def css(accent: str = ACCENT, *, hide_sidebar: bool = False) -> str:
         .replace("__ACCENT_DARK__", GREEN if color == ACCENT else on_dark(color))
         .replace("__ACCENT__", color)
     )
-    if color == ACCENT:  # SAVA itself: neutral canvas, no light-blue wash
-        block += _PLAIN_CANVAS
-    else:
-        block += _CLIENT
+    block += _CLIENT
+    if color == ACCENT:  # SAVA itself: its own palette, no light-blue wash
+        block += _SAVA
     return block + (_HIDE_SIDEBAR if hide_sidebar else "")
