@@ -150,3 +150,27 @@ def ranking_html(items: Sequence[tuple[str, str, str]]) -> str:
         for i, (name, detail, value) in enumerate(items)
     )
     return f'<div class="sava-rank">{rows}</div>'
+
+
+_QA_ICONS = {
+    "pagar": '<path d="M3 7h18v10H3z"/><path d="M3 11h18M7 15h3"/>',
+    "whatsapp": '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>',
+}
+
+
+def quick_actions_html(actions: Sequence[tuple[str, str, str, str]]) -> str:
+    """Big tappable tiles: ``(key, title, detail, url)``. Links open outside the app."""
+    tiles = "".join(
+        f'<a class="sava-qa" data-k="{escape(key)}" href="{escape(url)}" target="_blank" '
+        f'rel="noopener noreferrer"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+        f'stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+        f"{_QA_ICONS.get(key, '')}</svg></i><span><b>{escape(title)}</b>"
+        f"<small>{escape(detail)}</small></span></a>"
+        for key, title, detail, url in actions
+    )
+    return f'<div class="sava-quick">{tiles}</div>' if tiles else ""
+
+
+def bullets_html(items: Sequence[str]) -> str:
+    lis = "".join(f"<li>{escape(i)}</li>" for i in items)
+    return f'<ul class="sava-bullets">{lis}</ul>'

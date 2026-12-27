@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.9.1 (2026-12-26)
+- **Pantalla del cliente más fácil de usar**: accesos grandes a «Pagar» (si el negocio tiene enlace de pago) y «Escríbenos» por WhatsApp, y una guía de tres botones («Cómo sumo», «Mis premios», «Mis datos») escrita para la regla de cada negocio.
+
 ## 0.9.0 (2026-12-26)
 - **Puntos por compra con premios por escalas**: nuevo tipo de regla. Cada compra suma puntos (por ejemplo 1 punto por cada $1.000) y el negocio ofrece de 1 a 3 premios de distinto costo. El cliente ve cuánto le falta para cada uno y en el mostrador se elige cuál se lleva. Los puntos más antiguos se gastan primero y vencen según la vigencia de la regla. Los recordatorios y el resumen de premios también funcionan con puntos.
 - **Guardar en Google Wallet** (opcional): botón bajo la tarjeta del cliente para Android. Aparece solo cuando la sección `[google_wallet]` está completa en los Secrets (ver `docs/GOOGLE_WALLET.md`). El pase lleva solo el primer nombre y un número interno, nunca el celular.

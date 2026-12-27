@@ -131,3 +131,22 @@ def test_admin_can_configure_points_rule(secrets) -> None:
     repo = ExcelRepository(secrets["excel_path"])
     rule = repo.get_rule(repo.get_business().active_rule_id)
     assert [t.reward for t in rule.tier_list] == ["Café gratis", "Almuerzo gratis", "Bono especial"]
+
+
+def test_customer_view_has_guide_and_quick_actions(secrets, tmp_path) -> None:
+    repo = ExcelRepository(secrets["excel_path"])
+    b = repo.get_business()
+    from dataclasses import replace
+
+    repo.save_business(
+        replace(b, whatsapp="3222074527", payment_url="https://savasoftware.streamlit.app/pagar")
+    )
+    st.cache_resource.clear()
+    at = run("pages/4_NFC.py", secrets)
+    assert not at.exception
+    qa = next(m.value for m in at.markdown if 'class="sava-quick"' in m.value)
+    assert "Pagar" in qa and "Escríbenos" in qa and "wa.me/573222074527" in qa
+    assert any("Cada $1.000 de compra suma 1 punto." in m.value for m in at.markdown)
+    seg = next(g for g in at.get("button_group") if g.key == "guide_topic")
+    seg.set_value("Mis premios").run()
+    assert any("50 puntos: Café gratis." in m.value for m in at.markdown)

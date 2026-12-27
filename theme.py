@@ -264,6 +264,27 @@ a.sava-btn.ghost { background: #fff; border: 1px solid var(--line-strong); color
 [data-testid="stPageLink"] a { min-height: 44px; }
 [data-testid="stTab"] { min-height: 44px; }
 .sava-card-holder { color: #E2E8F0; font-size: .9rem; }
+/* customer quick actions and guide */
+.sava-quick { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 4px 0 12px; }
+.sava-qa { display: flex; align-items: center; gap: 12px; min-height: 68px; padding: 12px 14px; border-radius: 18px;
+  text-decoration: none !important; color: var(--navy) !important; background: #fff;
+  border: 1.5px solid rgba(var(--accent-rgb),.35); box-shadow: 0 8px 20px rgba(13,17,23,.08);
+  transition: transform .2s, box-shadow .2s, border-color .2s; }
+.sava-qa:hover, .sava-qa:focus-visible { transform: translateY(-2px); border-color: rgb(var(--accent-rgb));
+  box-shadow: 0 12px 26px rgba(var(--accent-rgb),.25); }
+.sava-qa:active { transform: scale(.97); }
+.sava-qa i { flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 13px;
+  background: rgb(var(--accent-rgb)); color: var(--accent-ink); }
+.sava-qa[data-k="whatsapp"] i { background: #25D366; color: #05260F; }
+.sava-qa svg { width: 22px; height: 22px; }
+.sava-qa b { display: block; font-size: 1rem; line-height: 1.15; }
+.sava-qa small { display: block; margin-top: 2px; font-size: .8rem; color: #64748B; }
+.sava-bullets { margin: 6px 0 4px; padding: 0; list-style: none; display: grid; gap: 8px; }
+.sava-bullets li { position: relative; padding-left: 26px; line-height: 1.45; }
+.sava-bullets li:before { content: "✓"; position: absolute; left: 0; top: 0; width: 18px; height: 18px; border-radius: 50%;
+  display: grid; place-items: center; font-size: .7rem; font-weight: 800; color: var(--accent-ink);
+  background: rgb(var(--accent-rgb)); }
+@media (prefers-reduced-motion: reduce) { .sava-qa { transition: none; } }
 /* points card: one bar per reward tier */
 .sava-points { font-family: var(--font-head); font-size: 2.4rem; font-weight: 800; color: #fff;
   text-align: center; line-height: 1; margin: 4px 0 2px; }
