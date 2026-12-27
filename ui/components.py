@@ -17,6 +17,7 @@ from sava_loyalty.phone import InvalidPhoneError, normalize_phone
 from sava_loyalty.sanitize import is_http_url, mask_name
 from sava_loyalty.services import RECEIPT_DISCLAIMER, Progress
 from ui.bootstrap import Context, logo_src, session_id
+from ui.feedback import flash_saved, guard_save, notify_saved
 
 CONSENT_TEXT = (
     "Autorizo a **{negocio}** a tratar mi nombre y mi número de celular para administrar "
@@ -235,11 +236,15 @@ def code_entry(ctx: Context, progress: Progress) -> None:
         st.error("Demasiados intentos. Espera unos minutos y vuelve a intentarlo.")
         return
     clean = "".join(ch for ch in code if ch.isdigit())
-    with st.spinner("Guardando…"):
+    result = None
+    with guard_save(), st.spinner("Guardando…"):
         result = ctx.service.register_stamp(phone, clean, staff_label="Cliente")
+    if result is None:  # the store failed: guard_save already said that nothing was saved
+        return
     if result.ok:
         for k in limit_keys:
             ctx.limiter.reset(k)
+        flash_saved("points" if result.progress.is_points else "stamp")
         st.session_state[JUST_STAMPED] = (
             result.stamp.points if result.progress.is_points else result.progress.filled - 1
         )
@@ -281,7 +286,7 @@ def code_generator(ctx: Context, business: Business, staff_label: str, *, key: s
         )
     st.markdown(
         '<div class="sava-panel"><div class="sava-h">El cliente suma su sello desde su celular</div>'
-        f"Genera el código y díselo al cliente: lo escribe en <b>Ver mis sellos</b> y el sello "
+        f"Genera el código y díselo al cliente: lo escribe en <b>Ver mi tarjeta</b> y el sello "
         f"cae al instante. Dura {int(business.code_ttl_minutes)} minutos y sirve una sola vez."
         f"{minimum}</div>",
         unsafe_allow_html=True,
@@ -306,15 +311,18 @@ def code_generator(ctx: Context, business: Business, staff_label: str, *, key: s
         if rule.is_stamp_value and amount is not None:
             st.info(md_safe(sv.purchase_text(rule, int(amount))))
     if st.button("Generar código", type="primary", width="stretch", key=f"gen_{key}"):
+        made = None
         try:
-            with st.spinner("Guardando…"):
-                plain, auth = ctx.service.generate_auth_code(
+            with guard_save(), st.spinner("Guardando…"):
+                made = ctx.service.generate_auth_code(
                     staff_label, int(amount) if amount is not None else None
                 )
         except ValueError as exc:
             st.session_state.pop(state, None)
-            st.error(str(exc))
-        else:
+            st.error(md_safe(str(exc)))
+        if made is not None:
+            plain, auth = made
+            notify_saved("code")
             st.session_state[state] = {
                 "id": auth.id,
                 "plain": plain,
@@ -511,11 +519,14 @@ def _register_or_explain(
             accepted = consent_block(business)
             go = st.form_submit_button("Crear mi tarjeta", type="primary", width="stretch")
         if go:
-            with st.spinner("Guardando…"):
+            result = None
+            with guard_save(), st.spinner("Guardando…"):
                 result = ctx.service.register_customer(name, phone, accepted)
-            if result.ok:
+            if result is not None and result.ok:
+                flash_saved("customer")
                 st.rerun()
-            st.error(result.message)
+            if result is not None:
+                st.error(result.message)
     if st.button("Cambiar número", key=f"change_{key}", width="stretch"):
         st.session_state.pop(state_key, None)
         st.rerun()
@@ -534,7 +545,7 @@ def customer_preview(ctx: Context, phone: str) -> Progress | None:
         progress = ctx.service.get_progress(phone)
     except LookupError as exc:
         _reraise_unless_not_found(exc)
-        st.info("Ese número no está registrado. Usa **Registrar cliente nuevo** más abajo.")
+        st.info("Ese número no está registrado. Regístralo en la pestaña **➕ Cliente nuevo**.")
         return None
     except ValueError as exc:
         st.warning(str(exc))

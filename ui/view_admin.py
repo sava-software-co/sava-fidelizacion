@@ -1,12 +1,20 @@
-"""Administración view: summary, customer code, business + rule + QR, customers."""
+"""Administración view: Resumen, Código, Ajustes and Clientes.
+
+«Ajustes» is split into five short sections picked at the top (only one is drawn at a time, so the
+phone screen stays short): Negocio, Regla del premio, Enlace y QR, Seguridad y PIN, and
+Google Wallet (Android). Each one opens with one plain sentence that says what it is for, and every
+save ends with the small «Cambio guardado» notice.
+"""
 
 from __future__ import annotations
+
+import dataclasses
 
 import streamlit as st
 
 import theme
 from sava_loyalty import html_blocks as blocks
-from sava_loyalty import reports
+from sava_loyalty import reports, wallet
 from sava_loyalty import stamp_value as sv
 from sava_loyalty.card import points_card_html, stamp_card_html
 from sava_loyalty.exports import all_data_zip
@@ -23,6 +31,29 @@ from ui.bootstrap import (
 )
 from ui.borrado import render_customer_deletion
 from ui.components import code_generator, md_safe
+from ui.feedback import flash_saved, guard_save
+from ui.wallet_button import IPHONE_TIP, wallet_section
+
+TABS = ["Resumen", "🎟️ Código", "⚙️ Ajustes", "Clientes"]
+SECTIONS = {
+    "negocio": "🏪 Negocio",
+    "regla": "🎁 Regla del premio",
+    "enlace": "🔗 Enlace y QR",
+    "seguridad": "🔒 Seguridad y PIN",
+    "wallet": "📱 Google Wallet",
+}
+SECTION_KEY = "admin_section"
+SECTION_HINT = {
+    "negocio": "Cómo te ven tus clientes: nombre, color, logo, WhatsApp y enlace de pago.",
+    "regla": "Cómo se gana el premio. Lo que tus clientes ya ganaron no cambia.",
+    "enlace": "Un solo enlace para todos. Grábalo en el chip NFC, imprime el QR o envíalo.",
+    "seguridad": "Quién entra a cada pantalla y cuánto dura el código del cliente.",
+    "wallet": "La tarjeta del cliente en la cartera de su celular Android.",
+}
+
+
+def _hint(key: str) -> None:
+    st.markdown(f'<p class="sava-note">{SECTION_HINT[key]}</p>', unsafe_allow_html=True)
 
 
 def render(ctx, business) -> None:
@@ -33,24 +64,27 @@ def render(ctx, business) -> None:
     stamps_df = reports.stamps_df(ctx.repo.list_stamps())
     red_df = reports.redemptions_df(ctx.repo.list_redemptions())
 
-    tab_home, tab_code, tab_biz, tab_clients = st.tabs(
-        ["Resumen", "🎟️ Código", "Negocio", "Clientes"]
-    )
-
-    def detected_base_url() -> str:
-        """Public address of this app as the browser sees it (empty when it cannot be known)."""
-        try:
-            return app_base_url(st.context.url) or ""
-        except Exception:  # noqa: BLE001 - st.context is unavailable outside a browser session
-            return ""
+    tab_home, tab_code, tab_settings, tab_clients = st.tabs(TABS)
 
     # ------------------------------------------------------------------ Resumen
     with tab_home:
         if business is None or rule is None:
             st.markdown(
-                '<div class="sava-panel soft"><div class="sava-h">Empieza por aquí</div>'
-                "En la pestaña <b>Negocio</b> guarda el nombre, el logo y la regla del premio. "
-                "Después verás aquí tus clientes, sellos y premios.</div>",
+                blocks.checklist_html(
+                    [
+                        (
+                            "Datos del negocio",
+                            "Ajustes → Negocio: nombre, color y logo.",
+                            business is not None,
+                        ),
+                        ("Regla del premio", "Ajustes → Regla del premio.", rule is not None),
+                        (
+                            "Enlace y QR",
+                            "Ajustes → Enlace y QR: compártelo con tus clientes.",
+                            False,
+                        ),
+                    ]
+                ),
                 unsafe_allow_html=True,
             )
         else:
@@ -72,7 +106,9 @@ def render(ctx, business) -> None:
     # ------------------------------------------------------------------ Código para el cliente
     with tab_code:
         if business is None or rule is None:
-            st.info("Primero guarda el negocio y la regla: después podrás generar códigos.")
+            st.info(
+                "Primero guarda el negocio y la regla en ⚙️ Ajustes: después podrás generar códigos."
+            )
         else:
             code_left, code_right = two_pane()
             with code_left:
@@ -80,169 +116,30 @@ def render(ctx, business) -> None:
             with code_right:
                 st.markdown(
                     '<div class="sava-panel soft"><div class="sava-h">Así lo usa el cliente</div>'
-                    '<p class="sava-note">1. Abre <b>Ver mis sellos</b> y escribe su celular.</p>'
+                    '<p class="sava-note">1. Abre <b>Ver mi tarjeta</b> y escribe su celular.</p>'
                     '<p class="sava-note">2. Escribe el código que le diste.</p>'
                     '<p class="sava-note">3. El sello aparece en su tarjeta al instante.</p></div>',
                     unsafe_allow_html=True,
                 )
 
-    # ------------------------------------------------------------------ Negocio
-    with tab_biz:
-        b = business
-        with st.form("business_form"):
-            name = st.text_input("Nombre del negocio", value=b.name if b else "", max_chars=60)
-            color = st.color_picker("Color principal", value=b.primary_color if b else theme.ACCENT)
-            logo = st.file_uploader("Logo (PNG o JPG, máx. 2 MB)", type=["png", "jpg", "jpeg"])
-            whatsapp = st.text_input(
-                "WhatsApp del negocio (opcional)", value=b.whatsapp if b else ""
-            )
-            payment_url = st.text_input(
-                "Enlace de pago (opcional, https://...)", value=b.payment_url if b else ""
-            )
-            policy_url = st.text_input(
-                "URL de la política de datos (opcional, https://...)",
-                value=b.data_policy_url if b else "",
-            )
-            ttl = st.number_input(
-                "Vigencia del código (minutos)", 1, 120, value=b.code_ttl_minutes if b else 10
-            )
-            saved = st.form_submit_button("Guardar negocio", type="primary", width="stretch")
-        if saved:
-            try:
-                logo_path = save_logo(ctx, logo.getvalue()) if logo else (b.logo_path if b else "")
-                new = Business(
-                    id=b.id if b else "negocio",
-                    name=name,
-                    logo_path=logo_path,
-                    primary_color=color,
-                    whatsapp=whatsapp.strip(),
-                    payment_url=payment_url.strip(),
-                    active_rule_id=b.active_rule_id if b else "",
-                    data_policy_url=policy_url.strip(),
-                    code_ttl_minutes=int(ttl),
-                )
-                svc.save_business(new)
-                st.success("Negocio guardado.")
-                st.rerun()
-            except ValueError as exc:
-                st.error(str(exc))
-
-        # ------------------------------------------------------------------ Regla (same tab)
-        section("Regla del premio")
-        if business is None:
-            st.info("Guarda primero los datos del negocio.")
+    # ------------------------------------------------------------------ Ajustes
+    with tab_settings, st.container(key="adminbox"):
+        chosen = _section_picker(business)
+        _hint(chosen)
+        if chosen == "negocio":
+            _business_section(ctx, business)
+        elif chosen == "regla":
+            _rule_section(ctx, business, rule)
+        elif chosen == "enlace":
+            _link_section(ctx)
+        elif chosen == "seguridad":
+            _security_section(ctx, business)
         else:
-            if rule is None:
-                st.caption("Aún no hay regla. Crea la primera.")
-            types = {
-                "Por visita (ej. corte de pelo)": "visit",
-                "Por compra (ej. perfumería)": "purchase",
-                "Puntos por compra, con premios por escalas": "points",
-                "Sellos según el valor de la compra": "stamp_value",
-            }
-            labels = list(types)
-            kind = "stamp_value" if rule is not None and rule.is_stamp_value else None
-            kind = kind or (rule.rule_type if rule else None)
-            current = labels.index(next(k for k, v in types.items() if v == kind)) if rule else 0
-            rule_label = st.radio("Tipo de regla", labels, index=current, horizontal=True)
-            rule_type = types[rule_label]
-            if rule_type == "stamp_value":
-                fields = _stamp_value_rule_form(rule)
-            elif rule_type == "points":
-                fields = _points_rule_form(rule)
-            else:
-                fields = _stamps_rule_form(rule, rule_type)
-            section("Así la verá tu cliente")
-            if rule_type == "stamp_value":
-                _stamp_value_preview(ctx, business, fields)
-            elif rule_type == "points":
-                st.markdown(
-                    points_card_html(
-                        fields["_preview_points"],
-                        fields["_preview_tiers"],
-                        business.primary_color,
-                        title=business.name,
-                        logo=logo_src(ctx, business),
-                    ),
-                    unsafe_allow_html=True,
-                )
-                st.caption(
-                    f"Cada {format_cop(int(fields['cop_per_point']))} de compra suma 1 punto."
-                )
-            else:
-                st.markdown(
-                    stamp_card_html(
-                        min(2, int(fields["stamps_required"])),
-                        int(fields["stamps_required"]),
-                        business.primary_color,
-                        fields["reward_description"] or "Premio",
-                        title=business.name,
-                        logo=logo_src(ctx, business),
-                    ),
-                    unsafe_allow_html=True,
-                )
-                if rule_type == "purchase":
-                    st.caption(
-                        f"Cada compra de {format_cop(int(fields['min_purchase_cop']))} o más "
-                        "suma un sello."
-                    )
-            if st.button("Guardar regla", type="primary", width="stretch"):
-                if fields.get("_error"):
-                    st.error(md_safe(fields["_error"]))
-                    st.stop()
-                fields = {k: v for k, v in fields.items() if not k.startswith("_")}
-                try:
-                    if rule is None:
-                        svc.create_rule(business, **fields)
-                    else:
-                        svc.edit_rule(**fields)
-                    st.success("Regla guardada. Lo que ya ganaron tus clientes no se modifica.")
-                    st.rerun()
-                except ValueError as exc:
-                    st.error(str(exc))
-
-        # ------------------------------------------------------------------ Enlaces (same tab)
-        section("Tu enlace y QR")
-        st.caption(
-            "Un solo enlace para todos: tus clientes, tu mostrador y tú. Grábalo en el chip NFC, "
-            "imprime el QR o envíalo por WhatsApp."
-        )
-        base = app_base_url(
-            st.text_input(
-                "Dirección de tu app",
-                value=detected_base_url(),
-                placeholder="https://tu-app.streamlit.app",
-                help="Se detecta sola. Si aparece vacía, pégala desde la barra del navegador.",
-            )
-        )
-        if base is None:
-            st.info("Escribe la dirección de tu app (empieza por https://) para generar el QR.")
-        else:
-            url = business_link(base, "" if ctx.tenant.is_default else ctx.tenant.slug)
-            svg = qr_svg(url)
-            st.code(url, language=None)
-            st.markdown(blocks.qr_html(svg, url), unsafe_allow_html=True)
-            st.download_button(
-                "Descargar QR (SVG)",
-                svg,
-                "qr-sava-fidelizacion.svg",
-                "image/svg+xml",
-                key="dl_qr",
-                width="stretch",
-            )
+            _wallet_section(ctx)
 
     # ------------------------------------------------------------------ Clientes
     with tab_clients:
-        if ctx.config.storage_backend == "github":
-            try:
-                private = ctx.repo.is_private()
-            except Exception:  # noqa: BLE001 - a failed check must not break the admin page
-                private = True
-            if not private:
-                st.error(
-                    "¡El repositorio de datos es PÚBLICO! Cámbialo a privado en GitHub "
-                    "(Settings → Danger Zone) antes de registrar clientes."
-                )
+        _private_repo_warning(ctx)
         section("Descargar tus datos")
         st.download_button(
             "Descargar todo (clientes y sellos)",
@@ -252,6 +149,261 @@ def render(ctx, business) -> None:
             width="stretch",
         )
         render_customer_deletion(ctx)
+
+
+def _section_picker(business) -> str:
+    """Segmented control of the five settings sections; the business comes first when missing."""
+    if business is None:
+        st.session_state[SECTION_KEY] = "negocio"
+    elif st.session_state.get(SECTION_KEY) not in SECTIONS:
+        st.session_state[SECTION_KEY] = st.session_state.get(f"{SECTION_KEY}_last", "negocio")
+    chosen = st.segmented_control(
+        "Sección de ajustes",
+        list(SECTIONS),
+        format_func=SECTIONS.get,
+        key=SECTION_KEY,
+        label_visibility="collapsed",
+        width="stretch",
+    )
+    if chosen not in SECTIONS:  # clicking the selected option again unselects it: keep it
+        chosen = st.session_state.get(f"{SECTION_KEY}_last", "negocio")
+    st.session_state[f"{SECTION_KEY}_last"] = chosen
+    return chosen
+
+
+def _detected_base_url() -> str:
+    """Public address of this app as the browser sees it (empty when it cannot be known)."""
+    try:
+        return app_base_url(st.context.url) or ""
+    except Exception:  # noqa: BLE001 - st.context is unavailable outside a browser session
+        return ""
+
+
+def _business_section(ctx, b: Business | None) -> None:
+    with st.form("business_form"):
+        name = st.text_input("Nombre del negocio", value=b.name if b else "", max_chars=60)
+        color = st.color_picker("Color principal", value=b.primary_color if b else theme.ACCENT)
+        logo = st.file_uploader("Logo (PNG o JPG, máx. 2 MB)", type=["png", "jpg", "jpeg"])
+        whatsapp = st.text_input(
+            "WhatsApp del negocio (opcional)",
+            value=b.whatsapp if b else "",
+            help="Con él, tus clientes ven el botón «Escríbenos».",
+        )
+        payment_url = st.text_input(
+            "Enlace de pago (opcional, https://...)",
+            value=b.payment_url if b else "",
+            help="Con él, tus clientes ven el botón «Pagar».",
+        )
+        policy_url = st.text_input(
+            "URL de la política de datos (opcional, https://...)",
+            value=b.data_policy_url if b else "",
+        )
+        saved = st.form_submit_button("Guardar negocio", type="primary", width="stretch")
+    if not saved:
+        return
+    with guard_save():
+        try:
+            logo_path = save_logo(ctx, logo.getvalue()) if logo else (b.logo_path if b else "")
+            new = Business(
+                id=b.id if b else "negocio",
+                name=name,
+                logo_path=logo_path,
+                primary_color=color,
+                whatsapp=whatsapp.strip(),
+                payment_url=payment_url.strip(),
+                active_rule_id=b.active_rule_id if b else "",
+                data_policy_url=policy_url.strip(),
+                code_ttl_minutes=b.code_ttl_minutes if b else 10,
+            )
+            ctx.service.save_business(new)
+        except ValueError as exc:
+            st.error(str(exc))
+        else:
+            flash_saved("business")
+            st.rerun()
+
+
+def _rule_section(ctx, business, rule) -> None:
+    svc = ctx.service
+    if business is None:
+        st.info("Guarda primero los datos del negocio.")
+        return
+    if rule is None:
+        st.caption("Aún no hay regla. Crea la primera.")
+    types = {
+        "Por visita (ej. corte de pelo)": "visit",
+        "Por compra (ej. perfumería)": "purchase",
+        "Puntos por compra, con premios por escalas": "points",
+        "Sellos según el valor de la compra": "stamp_value",
+    }
+    labels = list(types)
+    kind = "stamp_value" if rule is not None and rule.is_stamp_value else None
+    kind = kind or (rule.rule_type if rule else None)
+    current = labels.index(next(k for k, v in types.items() if v == kind)) if rule else 0
+    rule_label = st.radio("Tipo de regla", labels, index=current, horizontal=True)
+    rule_type = types[rule_label]
+    if rule_type == "stamp_value":
+        fields = _stamp_value_rule_form(rule)
+    elif rule_type == "points":
+        fields = _points_rule_form(rule)
+    else:
+        fields = _stamps_rule_form(rule, rule_type)
+    section("Así la verá tu cliente")
+    if rule_type == "stamp_value":
+        _stamp_value_preview(ctx, business, fields)
+    elif rule_type == "points":
+        st.markdown(
+            points_card_html(
+                fields["_preview_points"],
+                fields["_preview_tiers"],
+                business.primary_color,
+                title=business.name,
+                logo=logo_src(ctx, business),
+            ),
+            unsafe_allow_html=True,
+        )
+        st.caption(f"Cada {format_cop(int(fields['cop_per_point']))} de compra suma 1 punto.")
+    else:
+        st.markdown(
+            stamp_card_html(
+                min(2, int(fields["stamps_required"])),
+                int(fields["stamps_required"]),
+                business.primary_color,
+                fields["reward_description"] or "Premio",
+                title=business.name,
+                logo=logo_src(ctx, business),
+            ),
+            unsafe_allow_html=True,
+        )
+        if rule_type == "purchase":
+            st.caption(
+                f"Cada compra de {format_cop(int(fields['min_purchase_cop']))} o más suma un sello."
+            )
+    if st.button("Guardar regla", type="primary", width="stretch"):
+        if fields.get("_error"):
+            st.error(md_safe(fields["_error"]))
+            st.stop()
+        fields = {k: v for k, v in fields.items() if not k.startswith("_")}
+        with guard_save():
+            try:
+                if rule is None:
+                    svc.create_rule(business, **fields)
+                else:
+                    svc.edit_rule(**fields)
+            except ValueError as exc:
+                st.error(str(exc))
+            else:
+                flash_saved("rule")
+                st.rerun()
+
+
+def _link_section(ctx) -> None:
+    base = app_base_url(
+        st.text_input(
+            "Dirección de tu app",
+            value=_detected_base_url(),
+            placeholder="https://tu-app.streamlit.app",
+            help="Se detecta sola. Si aparece vacía, pégala desde la barra del navegador.",
+        )
+    )
+    if base is None:
+        st.info("Escribe la dirección de tu app (empieza por https://) para generar el QR.")
+        return
+    url = business_link(base, "" if ctx.tenant.is_default else ctx.tenant.slug)
+    svg = qr_svg(url)
+    st.code(url, language=None)
+    st.markdown(blocks.qr_html(svg, url), unsafe_allow_html=True)
+    st.download_button(
+        "Descargar QR (SVG)",
+        svg,
+        "qr-sava-fidelizacion.svg",
+        "image/svg+xml",
+        key="dl_qr",
+        width="stretch",
+    )
+
+
+def _private_repo_warning(ctx) -> bool:
+    """Red alert when the data repository is public. Returns True when it is private (or n/a)."""
+    if ctx.config.storage_backend != "github":
+        return True
+    try:
+        private = ctx.repo.is_private()
+    except Exception:  # noqa: BLE001 - a failed check must not break the admin page
+        private = True
+    if not private:
+        st.error(
+            "¡El repositorio de datos es PÚBLICO! Cámbialo a privado en GitHub "
+            "(Settings → Danger Zone) antes de registrar clientes."
+        )
+    return private
+
+
+def _security_section(ctx, b: Business | None) -> None:
+    hours = ctx.config.session_hours
+    hours_text = f"{int(hours)} horas" if float(hours).is_integer() else f"{hours} horas"
+    st.markdown(
+        blocks.facts_html(
+            [
+                ("Mostrador", "Entra con el PIN del mostrador (personal)"),
+                ("Administración", "Entra con el PIN de administración (dueño)"),
+                ("La sesión se cierra sola", f"A las {hours_text}, o al tocar «Salir»"),
+                ("Intentos fallidos", "Tras varios PIN errados, espera unos minutos"),
+            ]
+        ),
+        unsafe_allow_html=True,
+    )
+    st.caption(
+        "Los PIN no se muestran aquí ni se guardan a la vista. ¿Se perdió uno o lo sabe alguien "
+        "que ya no trabaja contigo? Pídele a SAVA unos PIN nuevos."
+    )
+    if _private_repo_warning(ctx) and ctx.config.storage_backend == "github":
+        st.markdown(
+            blocks.status_html("Tus datos están en privado", "Solo tu app puede leerlos.", ok=True),
+            unsafe_allow_html=True,
+        )
+    if b is None:
+        st.info("Guarda primero los datos del negocio.")
+        return
+    section("Código del cliente")
+    with st.form("security_form"):
+        ttl = st.number_input(
+            "Vigencia del código (minutos)",
+            1,
+            120,
+            value=b.code_ttl_minutes,
+            help="Cada código sirve una sola vez. Menos minutos = más seguro.",
+        )
+        saved = st.form_submit_button("Guardar seguridad", type="primary", width="stretch")
+    if saved:
+        with guard_save():
+            ctx.service.save_business(dataclasses.replace(b, code_ttl_minutes=int(ttl)))
+            flash_saved("security")
+            st.rerun()
+
+
+def _wallet_section(ctx) -> None:
+    """Google Wallet (Android): is it on? If not, the owner's four steps. Never shows a value."""
+    slug = "principal" if ctx.tenant.is_default else ctx.tenant.slug
+    status = wallet.setup_status(wallet_section(), slug)
+    title = "Google Wallet activo" if status.active else "Google Wallet todavía no está activo"
+    st.markdown(blocks.status_html(title, status.summary, ok=status.active), unsafe_allow_html=True)
+    if not status.active:
+        if status.missing:
+            st.caption("Falta en Secrets: " + ", ".join(status.missing) + ".")
+        section("Lo que te toca a ti (una sola vez)")
+        st.markdown(
+            blocks.checklist_html([(t, h, False) for t, h in wallet.SETUP_STEPS]),
+            unsafe_allow_html=True,
+        )
+        st.caption(
+            f"Guía completa, paso a paso: {wallet.SETUP_GUIDE} en el repositorio de la app. "
+            "Crear cuentas y aceptar términos de Google lo haces tú."
+        )
+    section("iPhone")
+    st.markdown(
+        f'<p class="sava-note">{IPHONE_TIP} No usamos Apple Wallet.</p>', unsafe_allow_html=True
+    )
 
 
 def _expiry_inputs(rule, noun: str) -> tuple[int | None, bool]:

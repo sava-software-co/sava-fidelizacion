@@ -6,6 +6,7 @@ import streamlit as st
 
 from sava_loyalty import html_blocks as blocks
 from ui.bootstrap import Context, section
+from ui.feedback import flash_saved, guard_save
 
 
 def _plural(n: int, one: str, many: str) -> str:
@@ -56,7 +57,11 @@ def render_customer_deletion(ctx: Context) -> None:
         width="stretch",
         key="delete_button",
     ):
-        result = ctx.service.delete_customer(phone)
+        result = None
+        with guard_save():
+            result = ctx.service.delete_customer(phone)
+        if result is None:
+            return
         if result.ok:
             st.session_state["deletion_done"] = (
                 f"Se borró a {result.name}: "
@@ -64,6 +69,7 @@ def render_customer_deletion(ctx: Context) -> None:
                 f"{_plural(result.redemptions_deleted, 'premio', 'premios')}."
             )
             st.session_state.pop("delete_phone", None)
+            flash_saved("delete")
             st.rerun()
         else:
             st.error(result.message)

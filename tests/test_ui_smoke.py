@@ -139,6 +139,9 @@ def test_pin_login_opens_counter(secrets) -> None:
     assert not at.exception
     assert len(at.tabs) == 3
     assert any(b.label == "Generar código" for b in at.button)
+    steps = [m.value for m in at.markdown if 'class="sava-stephead"' in m.value]
+    assert any("Busca al cliente por su celular" in v for v in steps)
+    assert any("Genera el código" in v for v in steps)
 
 
 def _login(page: str, pin: str, secrets: dict) -> AppTest:
@@ -159,7 +162,11 @@ def _redeem_form(at: AppTest, phone: str, pin: str) -> AppTest:
 
 def test_counter_has_no_pin_stamp_tab(secrets) -> None:
     at = _login("pages/2_Mostrador.py", "1111", secrets)
-    assert [t.label for t in at.tabs] == ["🎟️ Código", "🎁 Premio", "➕ Cliente nuevo"]
+    assert [t.label for t in at.tabs] == [
+        "🎟️ Sumar compra",
+        "🎁 Entregar premio",
+        "➕ Cliente nuevo",
+    ]
     assert not any(t.key == "stamp_pin" for t in at.text_input)
     assert not any(b.label == "Sumar sello" for b in at.button)
 
@@ -202,7 +209,17 @@ def test_counter_redeem_requires_reward_and_pin(secrets) -> None:
 
 def test_admin_has_four_tabs_summary_and_qr(secrets) -> None:
     at = _login("pages/3_Admin.py", "2222", secrets)
-    assert [t.label for t in at.tabs] == ["Resumen", "🎟️ Código", "Negocio", "Clientes"]
+    assert [t.label for t in at.tabs] == ["Resumen", "🎟️ Código", "⚙️ Ajustes", "Clientes"]
+    sections = at.button_group(key="admin_section")
+    assert list(sections.options) == [
+        "🏪 Negocio",
+        "🎁 Regla del premio",
+        "🔗 Enlace y QR",
+        "🔒 Seguridad y PIN",
+        "📱 Google Wallet",
+    ]
+    assert sections.value == "negocio"
+    sections.set_value("enlace").run()
     assert any('class="sava-kpis"' in m.value for m in at.markdown)
     assert not at.get("plotly_chart")
     labels = [b.proto.label for b in at.get("download_button")]
@@ -219,6 +236,7 @@ def test_admin_has_four_tabs_summary_and_qr(secrets) -> None:
 
 def test_admin_rejects_non_https_address(secrets) -> None:
     at = _login("pages/3_Admin.py", "2222", secrets)
+    at.button_group(key="admin_section").set_value("enlace").run()
     base = next(t for t in at.text_input if t.label == "Dirección de tu app")
     base.set_value("javascript:alert(1)").run()
     assert not any('class="sava-qr"' in m.value for m in at.markdown)
@@ -430,20 +448,21 @@ def _block(at: AppTest, cls: str) -> str:
     return next(m.value for m in at.markdown if f'class="{cls}"' in m.value)
 
 
-def test_customer_portal_tiles_steps_prizes_and_questions(secrets) -> None:
+def test_customer_portal_is_compact_with_three_questions(secrets) -> None:
     at = run("app.py", secrets)
     assert not at.exception
     tiles = _block(at, "sava-quick")
-    assert tiles.count('class="sava-qa"') == 4  # no payment link or WhatsApp: 4 in-page tiles
-    assert 'target="_blank"' not in tiles  # in-page tiles never open a new tab
+    assert 'data-layout="row"' in tiles  # one compact row of icon buttons
+    assert tiles.count('class="sava-qa"') == 3  # no payment link or WhatsApp: 3 in-page buttons
+    assert 'aria-label="Tarjeta: Tus sellos y premios"' in tiles  # accessible name kept
+    assert 'target="_blank"' not in tiles  # in-page buttons never open a new tab
     assert "?" not in tiles and "+57" not in tiles  # nothing about the customer in a link
     flow = _block(at, "sava-flow")
     assert "Visítanos" in flow and "Cada visita suma 1 sello." in flow
     assert 'data-state="now"' in flow and 'aria-valuenow="0"' in flow
     assert "5 sellos" in _block(at, "sava-prizes")
     labels = [e.label for e in at.expander]
-    assert labels[:3] == ["¿Cómo sumo?", "¿Cómo reclamo mi premio?", "¿El código vence?"]
-    assert "¿Mis sellos vencen?" in labels and "¿Puedo borrar mis datos?" in labels
+    assert labels == ["¿Cómo sumo?", "¿Cómo reclamo mi premio?", "¿Qué datos guardan?"]
     assert any("Cada sello dura 120 días" in m.value for m in at.markdown)
     assert _first_button(at).label == "Ver mi tarjeta"  # the phone box stays the first action
 

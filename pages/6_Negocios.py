@@ -13,6 +13,7 @@ from sava_loyalty.qr import app_base_url, business_link, qr_svg
 from sava_loyalty.tenants import Tenant, TenantError, created_label, suggest_slug
 from sava_loyalty.write_meter import LIMIT_AT, WARN_AT
 from ui.bootstrap import context_for, master_setup, render_footer, require_master, section
+from ui.feedback import flash_saved, guard_save
 
 NEW_PINS = "_sava_new_pins"
 
@@ -121,6 +122,7 @@ def create_business(
         "staff": made.staff_pin,
         "admin": made.admin_pin,
     }
+    flash_saved("tenant")
     st.rerun()
 
 
@@ -263,9 +265,12 @@ for tenant in directory.all():
                         "staff": made.staff_pin,
                         "admin": made.admin_pin,
                     }
+                    flash_saved()
                     st.rerun()
         label = "Pausar" if tenant.active else "Activar"
         if c2.button(label, key=f"active_{tenant.slug}", width="stretch"):
-            directory.set_active(tenant.slug, not tenant.active)
-            st.rerun()
+            with guard_save():
+                directory.set_active(tenant.slug, not tenant.active)
+                flash_saved()
+                st.rerun()
 render_footer()

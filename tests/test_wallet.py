@@ -342,3 +342,67 @@ def test_save_url_rejects_wrong_key(config, business, customer):
     url = wallet.save_url(config, None, obj, NOW_EPOCH)
     with pytest.raises(jwt.InvalidSignatureError):
         _decode(url, other_pem)
+
+
+# --------------------------------------------------------------------------- setup status
+def _section(keys, **extra):
+    base = {
+        "issuer_id": "3388000000012345678",
+        "service_account_email": EMAIL,
+        "private_key": keys[0].replace("\n", "\\n"),
+        "card_base_url": "https://sava-fidelizacion.streamlit.app",
+        "logo_url": LOGO_URL,
+    }
+    base.update(extra)
+    return base
+
+
+def test_setup_status_empty_lists_every_missing_field_by_name():
+    status = wallet.setup_status(None)
+    assert not status.active and "todavía no está configurado" in status.summary
+    assert len(status.missing) == 5 and status.missing[0].startswith("issuer_id")
+    assert len(wallet.SETUP_STEPS) == 4
+    assert wallet.SETUP_GUIDE == "docs/GOOGLE_WALLET.md"
+
+
+def test_setup_status_partial_says_what_is_missing_without_values(keys):
+    status = wallet.setup_status({"issuer_id": "3388000000012345678", "private_key": keys[0]})
+    assert not status.active and status.summary == "Inactivo: faltan datos en Secrets."
+    assert [m.split(" ")[0] for m in status.missing] == [
+        "service_account_email",
+        "card_base_url",
+        "logo_url",
+    ]
+    assert keys[0] not in repr(status) and "3388000000012345678" not in repr(status)
+
+
+def test_setup_status_active_and_per_business_logo(keys):
+    assert wallet.setup_status(_section(keys)).active
+    per_business = _section(keys, logo_url="", logos={"barberia": LOGO_URL})
+    assert wallet.setup_status(per_business, "barberia").active
+    assert not wallet.setup_status(per_business, "otro").active
+    assert wallet.pass_logo_url(per_business, "barberia") == LOGO_URL
+    assert wallet.pass_logo_url({"logo_url": "http://inseguro.co/l.png"}, "x") == ""
+    assert wallet.pass_logo_url({"logos": "roto"}, "x") == ""
+
+
+@pytest.mark.parametrize(
+    ("extra", "message"),
+    [
+        ({"issuer_id": "abc"}, "solo números"),
+        ({"card_base_url": "http://sava.co"}, "card_base_url"),
+        ({"logo_url": "http://sava.co/l.png"}, "logo debe ser"),
+    ],
+)
+def test_setup_status_explains_malformed_fields(keys, extra, message):
+    status = wallet.setup_status(_section(keys, **extra))
+    assert not status.active and message in status.summary
+    assert keys[0] not in status.summary
+
+
+def test_setup_status_survives_secrets_that_raise():
+    class Exploding:
+        def get(self, key):
+            raise KeyError(key)
+
+    assert not wallet.setup_status(Exploding()).active

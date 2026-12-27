@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.12.0 (2026-12-27)
+- **Portal del cliente compacto** (pensado para un celular de ~390 px):
+  - Arriba, **una sola fila de botones pequeños con ícono**: Tarjeta, Cómo sumo y Preguntas; **Pagar** y **Escríbenos** solo si el negocio los configuró. Cada botón conserva su nombre accesible y mide al menos 44 px.
+  - **Mis premios** pasa a la zona de la tarjeta («Tus premios», justo debajo), en líneas compactas.
+  - **Cómo sumo** en una franja corta de 3 pasos; menos relleno arriba y abajo, y el encabezado del negocio más bajo en el celular.
+  - **Preguntas frecuentes: solo 3** (cómo sumo, cómo reclamo mi premio y qué datos guardan; 2 si aún no hay regla). La duración del código, el vencimiento y cómo borrar los datos quedan dentro de esas respuestas.
+- **Mostrador paso a paso**: pestañas **🎟️ Sumar compra**, **🎁 Entregar premio** y **➕ Cliente nuevo**, cada una con pasos numerados (1 busca al cliente / valor de la compra, 2 genera el código o elige el premio, 3 díselo o confirma con tu PIN), botones grandes y resultados claros.
+- **Administración más clara**: la pestaña **⚙️ Ajustes** se divide en **Negocio**, **Regla del premio**, **Enlace y QR**, **Seguridad y PIN** y **Google Wallet**, con una frase que explica cada una; solo se dibuja la sección elegida. La vigencia del código pasa a **Seguridad y PIN**. Nada se quitó.
+- **«Cambio guardado»**: cada sello, premio, cliente nuevo o borrado, y cada cambio de negocio, regla, seguridad o negocios de SAVA muestra un aviso pequeño (`ui/feedback.py`, textos en `sava_loyalty/feedback.py`). Si falla, el aviso dice que el cambio **no** se guardó y la página sigue funcionando.
+- **Conexión con la base más firme**: las lecturas de GitHub se reintentan hasta 3 veces con espera creciente ante errores pasajeros (500/502/503/504, tiempo agotado o conexión cortada; `sava_loyalty/retry.py`). Un guardado nunca se envía dos veces a ciegas: tras un fallo la app mira el archivo y solo repite si sigue la versión anterior; si el guardado sí quedó, lo da por hecho, y si otra persona guardó en medio, se trata como conflicto y se aplica sobre los datos nuevos (como antes). El caché de lecturas de 15 s que ya existía se mantiene y se reemplaza en cada guardado.
+- **Botón Actualizar** con ícono que gira al pasar el mouse o con el foco del teclado (quieto si el celular pide menos movimiento).
+- **Google Wallet (Android)**: en **Ajustes → Google Wallet** se ve si está activo; si no, los 4 pasos que le tocan al dueño y la guía `docs/GOOGLE_WALLET.md`. Nunca se muestran los valores de los Secrets. Unos Secrets mal escritos ya no rompen la tarjeta del cliente (el botón simplemente no sale). iPhone sigue con el ícono en la pantalla de inicio.
+
 ## 0.11.0 (2026-12-27)
 - **Sellos según el valor de la compra**: nuevo tipo de regla para cualquier negocio. Cada compra del valor de un sello (por ejemplo $40.000) suma 1 sello y una compra mayor suma la parte que corresponde: $70.000 = 1,75 sellos. Por dentro son puntos (1 punto por cada $1.000, 40 puntos = 1 sello, premio de 3 sellos = 120 puntos), así lo que sobra pasa a la siguiente compra y no se pierde ningún peso.
   - Opcional: **máximo de sellos por compra** (por defecto sin límite).

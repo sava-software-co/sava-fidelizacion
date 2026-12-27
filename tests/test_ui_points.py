@@ -121,6 +121,7 @@ def test_admin_can_configure_points_rule(secrets) -> None:
     at.text_input[0].set_value("2222")
     _first_button(at).click().run()
     assert not at.exception
+    at.button_group(key="admin_section").set_value("regla").run()
     rule_radio = next(r for r in at.radio if r.label == "Tipo de regla")
     assert rule_radio.value.startswith("Puntos por compra")
     assert any(n.label == "Pesos de compra por cada punto (COP)" for n in at.number_input)
@@ -147,9 +148,9 @@ def test_customer_view_has_guide_and_quick_actions(secrets, tmp_path) -> None:
     qa = next(m.value for m in at.markdown if 'class="sava-quick"' in m.value)
     assert "Pagar" in qa and "Escríbenos" in qa and "wa.me/573222074527" in qa
     assert any("Cada $1.000 de compra suma 1 punto." in m.value for m in at.markdown)
-    for anchor in ("#mi-tarjeta", "#mis-premios", "#como-sumo", "#preguntas"):
-        assert f'href="{anchor}"' in qa  # 2 links of the business + 4 in-page tiles = 6
-    assert qa.count('class="sava-qa"') == 6
+    for anchor in ("#mi-tarjeta", "#como-sumo", "#preguntas"):
+        assert f'href="{anchor}"' in qa  # 2 links of the business + 3 in-page buttons = 5
+    assert qa.count('class="sava-qa"') == 5 and 'data-layout="row"' in qa
     for anchor in ("mi-tarjeta", "mis-premios", "como-sumo", "preguntas"):
         assert any(f'id="{anchor}"' in m.value for m in at.markdown)
     prizes = next(m.value for m in at.markdown if 'class="sava-prizes"' in m.value)

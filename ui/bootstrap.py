@@ -40,6 +40,7 @@ from sava_loyalty.tenants import (
 )
 from sava_loyalty.write_meter import WriteMeter
 from ui import brand
+from ui.feedback import show_flash
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -385,6 +386,7 @@ def _start(title: str) -> tuple[Context, Business | None]:
         theme.css(business.primary_color if business else theme.ACCENT, hide_sidebar=True),
         unsafe_allow_html=True,
     )
+    show_flash()  # the «Cambio guardado» left by a save that redrew the page
     ctx = load_context()
     return ctx, ctx.service.get_business()
 
@@ -534,7 +536,12 @@ def render_footer() -> None:
 def refresh_button(ctx: Context) -> None:
     """Small "Actualizar" pill in the top bar: re-reads the data and redraws the page."""
     with st.container(key="refreshbar"):
-        if st.button("↻ Actualizar", key="refresh_btn", help="Ver los cambios más recientes"):
+        if st.button(
+            "Actualizar",
+            key="refresh_btn",
+            icon=":material/refresh:",
+            help="Ver los cambios más recientes",
+        ):
             invalidate = getattr(ctx.repo, "invalidate", None)
             if callable(invalidate):
                 invalidate()
@@ -617,6 +624,7 @@ def master_setup(title: str) -> Shared:
         initial_sidebar_state="collapsed",
     )
     st.markdown(theme.css(theme.ACCENT, hide_sidebar=True), unsafe_allow_html=True)
+    show_flash()
     st.markdown(brand.topbar_html("Fidelización", "Negocios SAVA"), unsafe_allow_html=True)
     try:
         return shared()

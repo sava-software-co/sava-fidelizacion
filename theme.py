@@ -572,8 +572,11 @@ a.sava-footer-site:hover { color: #fff; text-decoration: underline; }
 .sava-codehead i { background: rgba(var(--accent-rgb),.16); }
 .st-key-refreshbar [data-testid^="stBaseButton"] { background: rgba(255,255,255,.85);
   border-color: rgba(var(--accent-rgb),.3); color: rgb(var(--accent-rgb)); }
-.st-key-refreshbar [data-testid^="stBaseButton"]:hover svg, .st-key-refreshbar [data-testid^="stBaseButton"]:hover span {
-  transition: transform .5s var(--ease); transform: rotate(180deg); }
+/* the refresh icon turns around when the pointer is over it (or it has keyboard focus) */
+.st-key-refreshbar [data-testid="stIconMaterial"] { display: inline-block; transition: transform .6s var(--ease); }
+.st-key-refreshbar [data-testid^="stBaseButton"]:is(:hover, :focus-visible) [data-testid="stIconMaterial"] {
+  transform: rotate(360deg); }
+.st-key-refreshbar [data-testid^="stBaseButton"]:active [data-testid="stIconMaterial"] { transform: rotate(540deg); }
 /* ---------- keyframes ---------- */
 @keyframes sava-land { 0% { opacity: 0; transform: translateY(-60px) scale(1.8) rotate(-25deg); }
   60% { opacity: 1; transform: translateY(4px) scale(.92) rotate(6deg); }
@@ -781,6 +784,76 @@ _SAVA = """
 .sava-code-wrap { background: #fff; }
 [data-testid="stTabs"] [role="tablist"] { background: #DDE2EB; }
 [data-testid^="stBaseButton-secondary"]:hover { background: #E9EDF5; }
+@media (max-width: 640px) {
+  .sava-hero-logo:not(.sava-bird-wrap):has(img[src*="sava-logo-blanco"]) { width: min(220px, 60vw); }
+}
+</style>
+"""
+
+# 0.12: compact customer portal, numbered staff steps, status lines and the refresh icon.
+_COMPACT = """
+<style>
+/* ---------- customer portal: one row of small icon buttons ---------- */
+.sava-quick[data-layout="row"] { grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: 8px; margin: 0 0 10px; }
+.sava-quick[data-layout="row"] .sava-qa { flex-direction: column; justify-content: center; gap: 4px; min-height: 64px;
+  padding: 8px 4px; border-radius: 14px; text-align: center; }
+.sava-quick[data-layout="row"] .sava-qa i { width: 36px; height: 36px; border-radius: 11px; }
+.sava-quick[data-layout="row"] .sava-qa svg { width: 19px; height: 19px; }
+.sava-quick[data-layout="row"] .sava-qa b { font-size: .8rem; line-height: 1.1; }
+/* ---------- "Cómo sumo" as a compact 3-step strip ---------- */
+.sava-flow { padding: 10px 10px 8px; margin: 2px 0 10px; }
+.sava-flow-bar { height: 6px; margin: 0 6px 8px; }
+.sava-flow-step { padding: 6px 4px; }
+.sava-flow-step i { width: 30px; height: 30px; margin: 0 auto 4px; font-size: .9rem; }
+.sava-flow-step b { font-size: .88rem; }
+.sava-flow-step small { font-size: .76rem; line-height: 1.3; margin-top: 2px; }
+/* ---------- prizes right under the card, one compact line each ---------- */
+.sava-prizes { gap: 6px; margin: 4px 0 10px; }
+.sava-prize { padding: 8px 12px; gap: 10px; }
+.sava-prize > i { width: 34px; height: 34px; border-radius: 11px; }
+.sava-section { margin: 12px 0 8px; }
+/* ---------- staff: numbered steps and big clear buttons ---------- */
+.sava-stephead { display: flex; align-items: center; gap: 12px; margin: 14px 0 8px; text-align: left; }
+.sava-stephead i { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%;
+  font-style: normal; font-weight: 800; background: rgb(var(--accent-rgb)); color: var(--accent-ink); }
+.sava-stephead[data-done="1"] i { background: var(--ok); color: #fff; }
+.sava-stephead b { display: block; color: var(--navy); font-size: 1.02rem; line-height: 1.25; }
+.sava-stephead span { display: block; margin-top: 2px; color: #334155; font-size: .86rem; line-height: 1.35; }
+.st-key-counter [data-testid^="stBaseButton-primary"], .st-key-adminbox [data-testid^="stBaseButton-primary"] {
+  min-height: 3.3rem; border-radius: 14px; }
+.st-key-counter [data-testid^="stBaseButton-primary"] p, .st-key-adminbox [data-testid^="stBaseButton-primary"] p {
+  font-size: 1.08rem; }
+/* ---------- status lines (Google Wallet, security) ---------- */
+.sava-status { display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; margin: 6px 0 10px; text-align: left;
+  border-radius: 14px; border: 1.5px solid #FCD34D; background: #FFFBEB; }
+.sava-status i { flex: none; width: 12px; height: 12px; margin-top: 6px; border-radius: 50%; background: var(--gold); }
+.sava-status[data-state="ok"] { border-color: #86EFAC; background: #F0FDF4; }
+.sava-status[data-state="ok"] i { background: var(--ok); }
+.sava-status b { display: block; color: var(--navy); }
+.sava-status span { display: block; margin-top: 2px; font-size: .88rem; color: #334155; }
+.st-key-refreshbar { margin-bottom: 10px; }
+@media (max-width: 640px) {
+  .sava-quick[data-layout="row"] { gap: 6px; }
+  .sava-quick[data-layout="row"] .sava-qa { min-height: 58px; padding: 6px 2px; gap: 3px; }
+  .sava-quick[data-layout="row"] .sava-qa b { font-size: .74rem; }
+  .sava-flow { padding: 8px 6px 6px; }
+  .sava-flow-step i { width: 28px; height: 28px; }
+  .sava-flow-step b { font-size: .8rem; }
+  .sava-flow-step small { font-size: .7rem; }
+  .sava-section { margin: 8px 0 6px; }
+  .sava-hero { padding: 14px 12px; margin: 4px 0 10px; }
+  .sava-hero-logo, .sava-hero-logo:not(.sava-bird-wrap) { width: 92px; height: 92px; }
+  .sava-hero h1 { font-size: 1.5rem; }
+  .sava-hero p { font-size: .92rem; }
+  .st-key-refreshbar { margin-bottom: 6px; }
+  .st-key-viewswitch { margin-bottom: 8px; }
+  .sava-stephead { margin: 10px 0 6px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .st-key-refreshbar [data-testid="stIconMaterial"],
+  .st-key-refreshbar [data-testid^="stBaseButton"]:is(:hover, :focus-visible, :active) [data-testid="stIconMaterial"] {
+    transition: none; transform: none; }
+}
 </style>
 """
 
@@ -811,4 +884,5 @@ def css(accent: str = ACCENT, *, hide_sidebar: bool = False) -> str:
     block += _CLIENT
     if color == ACCENT:  # SAVA itself: its own palette, no light-blue wash
         block += _SAVA
+    block += _COMPACT
     return block + (_HIDE_SIDEBAR if hide_sidebar else "")

@@ -83,6 +83,8 @@ logo_url = "https://sava-fidelizacion.streamlit.app/app/static/sava-icon.png"
 
 Pulsa **Save** y luego **Reboot app**. Si algo está mal escrito, la app te dice cuál campo revisar.
 
+**¿Quedó activo?** En la app: **⚙️ Administración → ⚙️ Ajustes → 📱 Google Wallet**. Dice «Google Wallet activo» o, si no, qué campo falta o está mal escrito (solo el nombre del campo, nunca su valor) y estos 4 pasos.
+
 ---
 
 ## Modo demo (Demo Mode) y cómo publicar

@@ -102,25 +102,24 @@ FAQ_ANCHOR = "preguntas"
 ANCHORS = (CARD_ANCHOR, PRIZES_ANCHOR, STEPS_ANCHOR, FAQ_ANCHOR)
 
 
-def portal_tiles(business: Business) -> list[QuickAction]:
-    """The tiles on top of the customer screen, in pairs (two per row on a phone).
+MAX_TILES = 5  # one compact row of icon buttons on a ~390 px phone
 
-    In-page tiles (card, prizes, how it works, questions) mix with the business's own shortcuts
-    (Pagar, WhatsApp). An odd count drops "Preguntas" so the grid stays even.
+
+def portal_tiles(business: Business) -> list[QuickAction]:
+    """The compact row of icon buttons on top of the customer screen (3 to 5 of them).
+
+    "Tarjeta" (with the prizes right under it), "Cómo sumo" and "Preguntas" jump within the page;
+    "Pagar" and "Escríbenos" appear only when the business set its payment link or WhatsApp.
     """
     outside = {a.key: a for a in quick_actions(business)}
     order = [
-        QuickAction("tarjeta", "Ver mi tarjeta", "Tus sellos y premios", f"#{CARD_ANCHOR}"),
+        QuickAction("tarjeta", "Tarjeta", "Tus sellos y premios", f"#{CARD_ANCHOR}"),
         outside.get("pagar"),
-        QuickAction("premios", "Mis premios", "Lo que puedes ganar", f"#{PRIZES_ANCHOR}"),
         outside.get("whatsapp"),
         QuickAction("como", "Cómo sumo", "Tres pasos y listo", f"#{STEPS_ANCHOR}"),
         QuickAction("preguntas", "Preguntas", "Dudas rápidas", f"#{FAQ_ANCHOR}"),
     ]
-    tiles = [t for t in order if t is not None]
-    if len(tiles) % 2:
-        tiles = [t for t in tiles if t.key != "preguntas"]
-    return tiles
+    return [t for t in order if t is not None][:MAX_TILES]
 
 
 def promise(rule: LoyaltyRule | None) -> str:
@@ -285,16 +284,47 @@ def prizes(rule: LoyaltyRule | None, progress: Progress | None = None) -> list[P
 
 
 def _bigger_purchase(rule: LoyaltyRule) -> str:
-    text = f"Suma la parte que corresponde: {points_line(rule)}. {earn_line(rule)}"
+    text = f"Una compra mayor suma la parte que corresponde: {points_line(rule)}."
     text += " Nada se pierde: lo que sobra cuenta para tu próxima compra."
     if rule.max_stamps_per_purchase:
         text += f" Cada compra suma máximo {_stamps_word(rule.max_stamps_per_purchase)}."
     return text
 
 
+MAX_FAQ = 3
+MIN_FAQ = 2
+
+
+def _expiry_text(rule: LoyaltyRule) -> str:
+    days = rule.stamp_expiry_days
+    if not days:
+        return ""
+    if rule.is_stamp_value:
+        return f"Lo que sumas en cada compra dura {days} días; lo más antiguo se usa primero."
+    if rule.is_points:
+        return f"Cada punto dura {days} días; los más antiguos se usan primero."
+    return f"Cada sello dura {days} días desde que lo sumas."
+
+
 def faq(rule: LoyaltyRule | None, business: Business) -> list[tuple[str, str]]:
-    """Short questions and answers for the customer, written for this program."""
-    items = [("¿Cómo sumo?", " ".join(how_it_works(rule, business.name)["Cómo sumo"]))]
+    """The 2 or 3 questions customers ask most, written for this program.
+
+    1. ¿Cómo sumo? (with how long the code lasts), 2. ¿Cómo reclamo mi premio? (with expiry, only
+    once there is a rule) and 3. ¿Qué datos guardan? (with how to delete them, Ley 1581).
+    Questions are fixed text (they become expander labels); answers are plain text.
+    """
+    minutes = int(business.code_ttl_minutes)
+    if rule is None:
+        earn = "El negocio está preparando su programa. Vuelve pronto."
+    elif rule.is_stamp_value:
+        earn = f"{earn_line(rule)} {_bigger_purchase(rule)}"
+    else:
+        earn = " ".join(how_it_works(rule, business.name)["Cómo sumo"])
+    earn += (
+        f" Pide tu código de 6 dígitos al pagar: dura {minutes} "
+        f"{'minuto' if minutes == 1 else 'minutos'} y sirve una sola vez."
+    )
+    items = [("¿Cómo sumo?", earn)]
     if rule is not None:
         if rule.is_stamp_value:
             redeem = (
@@ -313,44 +343,14 @@ def faq(rule: LoyaltyRule | None, business: Business) -> list[tuple[str, str]]:
                 f"Cuando completes {rule.stamps_required} sellos, dilo en el mostrador: "
                 f"te entregan {rule.reward_description} y tu tarjeta vuelve a empezar."
             )
-        items.append(("¿Cómo reclamo mi premio?", redeem))
-        if rule.is_stamp_value:
-            items.append(
-                (
-                    f"¿Y si compro más de {format_cop(rule.stamp_value_cop or 0)}?",
-                    _bigger_purchase(rule),
-                )
-            )
-    minutes = int(business.code_ttl_minutes)
+        expiry = _expiry_text(rule)
+        items.append(("¿Cómo reclamo mi premio?", f"{redeem} {expiry}".strip()))
     items.append(
         (
-            "¿El código vence?",
-            f"Sí. Dura {minutes} {'minuto' if minutes == 1 else 'minutos'} y sirve una sola "
-            "vez. Si se vence, pide otro.",
+            "¿Qué datos guardan?",
+            "Solo tu nombre y tu celular, para llevar tu tarjeta. "
+            f"Pídele a {business.name} que los corrija o los borre cuando quieras "
+            "(Ley 1581 de 2012). No necesitas descargar ninguna app.",
         )
     )
-    if rule is not None and rule.stamp_expiry_days:
-        days = rule.stamp_expiry_days
-        if rule.is_stamp_value:
-            text = (
-                f"Sí. Lo que sumas en cada compra dura {days} días. Lo más antiguo se usa primero."
-            )
-        elif rule.is_points:
-            text = f"Sí. Cada punto dura {days} días. Los más antiguos se usan primero."
-        else:
-            text = f"Sí. Cada sello dura {days} días desde que lo sumas."
-        unit = "puntos" if rule.is_points and not rule.is_stamp_value else "sellos"
-        items.append((f"¿Mis {unit} vencen?", text))
-    items += [
-        (
-            "¿Qué datos guardan?",
-            "Solo tu nombre y tu celular, para llevar tu tarjeta. No te pedimos nada más.",
-        ),
-        (
-            "¿Puedo borrar mis datos?",
-            f"Sí. Pídele a {business.name} que los corrija o los borre cuando quieras "
-            "(Ley 1581 de 2012).",
-        ),
-        ("¿Tengo que descargar una app?", "No. Todo funciona aquí, en el navegador de tu celular."),
-    ]
-    return items
+    return items[:MAX_FAQ]

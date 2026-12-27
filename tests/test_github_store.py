@@ -177,7 +177,7 @@ def http(monkeypatch):
         return Resp(item)
 
     monkeypatch.setattr(github_store.urllib.request, "urlopen", fake_urlopen)
-    client = HttpGitHubClient("SECRET-TOKEN", GitHubLocation("org/db"))
+    client = HttpGitHubClient("SECRET-TOKEN", GitHubLocation("org/db"), sleep=lambda _s: None)
     return client, queue, calls
 
 
@@ -208,20 +208,18 @@ def test_http_large_file_uses_blob_api_and_404(http) -> None:
 
 def test_http_errors_never_leak_token(http) -> None:
     client, queue, _ = http
-    for err, expected in [
-        (http_error(401), GitHubError),
-        (http_error(500), GitHubError),
-    ]:
-        queue.append(err)
-        with pytest.raises(expected) as info:
+    for errors in ([http_error(401)], [http_error(500)] * 3):
+        queue.extend(errors)
+        with pytest.raises(GitHubError) as info:
             client.get_file()
         assert "SECRET-TOKEN" not in str(info.value)
     queue.append(http_error(409))
     with pytest.raises(ConflictError):
         client.put_file(b"x", "s", "m")
-    queue.append(urllib.error.URLError("down"))
+    queue.extend([urllib.error.URLError("down")] * 3)
     with pytest.raises(GitHubError):
         client.get_file()
+    assert not queue
 
 
 def test_a_repo_out_of_reach_is_an_error_not_an_empty_database(http) -> None:
@@ -383,7 +381,10 @@ def test_delete_file_sends_the_sha_counts_as_a_write_and_reports_conflicts(http)
     _, queue, calls = http
     meter = WriteMeter(FrozenClock())
     client = HttpGitHubClient(
-        "SECRET-TOKEN", GitHubLocation("org/db", "negocios/a/operacion/2026-11.xlsx"), meter=meter
+        "SECRET-TOKEN",
+        GitHubLocation("org/db", "negocios/a/operacion/2026-11.xlsx"),
+        meter=meter,
+        sleep=lambda _s: None,
     )
     queue += [{"commit": {}}, http_error(409)]
     client.delete_file("s1", "limpia mes vacío")
@@ -393,3 +394,74 @@ def test_delete_file_sends_the_sha_counts_as_a_write_and_reports_conflicts(http)
     with pytest.raises(ConflictError):
         client.delete_file("s1", "otra vez")
     assert meter.last_hour("org/db") == 2
+
+
+# ------------------------------------------------------------------ short hiccups (retry.py)
+def test_reads_retry_short_hiccups_then_succeed(http) -> None:
+    client, queue, calls = http
+    queue += [http_error(502), TimeoutError("slow"), {"sha": "s1", "content": "aGk="}]
+    assert client.get_file() == (b"hi", "s1")
+    assert len(calls) == 3 and not queue
+
+
+def test_reads_do_not_retry_real_errors(http) -> None:
+    client, queue, calls = http
+    queue += [http_error(401), {"sha": "never"}]
+    with pytest.raises(GitHubError, match="token"):
+        client.get_file()
+    assert len(calls) == 1  # a bad token is reported at once, not hidden behind retries
+
+
+def test_a_save_that_failed_midway_is_not_sent_twice_when_it_landed(http) -> None:
+    client, queue, calls = http
+    landed = github_store.git_blob_sha(b"nuevo")
+    queue += [http_error(504), {"sha": landed}]  # PUT failed, but GitHub has the new version
+    assert client.put_file(b"nuevo", "s1", "m") == landed
+    assert [c[0] for c in calls] == ["PUT", "GET"]
+
+
+def test_a_save_that_did_not_land_is_sent_again(http) -> None:
+    client, queue, calls = http
+    queue += [ConnectionResetError("cut"), {"sha": "s1"}, {"content": {"sha": "s2"}}]
+    assert client.put_file(b"nuevo", "s1", "m") == "s2"
+    assert [c[0] for c in calls] == ["PUT", "GET", "PUT"]
+    queue += [http_error(503), http_error(404), {"content": {"sha": "s0"}}]  # new file
+    assert client.put_file(b"x", None, "init") == "s0"
+
+
+def test_a_save_raced_by_someone_else_is_a_conflict_not_an_overwrite(http) -> None:
+    client, queue, calls = http
+    queue += [http_error(500), {"sha": "otro"}]
+    with pytest.raises(ConflictError):
+        client.put_file(b"nuevo", "s1", "m")
+    assert [c[0] for c in calls] == ["PUT", "GET"]
+
+
+def test_a_save_gives_up_after_the_bounded_attempts(http) -> None:
+    client, queue, calls = http
+    queue += [http_error(503), {"sha": "s1"}] * 3
+    with pytest.raises(github_store.TransientGitHubError):
+        client.put_file(b"nuevo", "s1", "m")
+    assert [c[0] for c in calls].count("PUT") == 3 and not queue
+
+
+def test_a_save_whose_check_also_fails_stops_without_resending(http) -> None:
+    client, queue, calls = http
+    queue += [http_error(502)] + [http_error(502)] * 3
+    with pytest.raises(GitHubError):
+        client.put_file(b"nuevo", "s1", "m")
+    assert [c[0] for c in calls].count("PUT") == 1  # state unknown: never guess
+
+
+def test_a_delete_that_landed_or_not_is_handled(http) -> None:
+    client, queue, calls = http
+    queue += [http_error(500), http_error(404)]  # it was deleted despite the error
+    client.delete_file("s1", "m")
+    queue += [http_error(500), {"sha": "s1"}, {"commit": {}}]  # still there: delete again
+    client.delete_file("s1", "m")
+    assert [c[0] for c in calls] == ["DELETE", "GET", "DELETE", "GET", "DELETE"]
+
+
+def test_git_blob_sha_matches_git() -> None:
+    assert github_store.git_blob_sha(b"") == "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+    assert github_store.git_blob_sha(b"hello\n") == "ce013625030ba8dba906f756967f9e9ca394464a"

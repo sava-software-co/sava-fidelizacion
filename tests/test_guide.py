@@ -102,15 +102,17 @@ def _progress(rule: LoyaltyRule, earned: int) -> Progress:
 @pytest.mark.parametrize(
     ("whatsapp", "pay", "keys"),
     [
-        ("", "", ["tarjeta", "premios", "como", "preguntas"]),
-        ("3222074527", "", ["tarjeta", "premios", "whatsapp", "como"]),
-        ("", PAY, ["tarjeta", "pagar", "premios", "como"]),
-        ("3222074527", PAY, ["tarjeta", "pagar", "premios", "whatsapp", "como", "preguntas"]),
+        ("", "", ["tarjeta", "como", "preguntas"]),
+        ("3222074527", "", ["tarjeta", "whatsapp", "como", "preguntas"]),
+        ("", PAY, ["tarjeta", "pagar", "como", "preguntas"]),
+        ("3222074527", PAY, ["tarjeta", "pagar", "whatsapp", "como", "preguntas"]),
     ],
 )
-def test_portal_tiles_come_in_pairs(whatsapp, pay, keys) -> None:
+def test_portal_tiles_fit_one_compact_row(whatsapp, pay, keys) -> None:
     tiles = guide.portal_tiles(Business(id="b", name="Café", whatsapp=whatsapp, payment_url=pay))
     assert [t.key for t in tiles] == keys
+    assert len(tiles) <= guide.MAX_TILES
+    assert all(len(t.title) <= 10 for t in tiles)  # short labels fit a ~390 px phone row
     inside = [t.url for t in tiles if t.url.startswith("#")]
     assert all(u[1:] in guide.ANCHORS for u in inside)
 
@@ -174,22 +176,26 @@ def test_prizes_with_and_without_the_card() -> None:
     assert [p.ready for p in mine] == [True, False]
 
 
-def test_faq_is_written_for_the_program() -> None:
+def test_faq_keeps_two_or_three_questions_written_for_the_program() -> None:
     cafe = Business(id="b", name="Café <Ana>", code_ttl_minutes=1)
     plain = dict(guide.faq(None, cafe))
-    assert "¿Cómo reclamo mi premio?" not in plain
-    assert plain["¿El código vence?"].startswith("Sí. Dura 1 minuto y")
-    assert "Café <Ana>" in plain["¿Puedo borrar mis datos?"]  # plain text: the UI escapes it
+    assert list(plain) == ["¿Cómo sumo?", "¿Qué datos guardan?"]  # no rule yet: 2 questions
+    assert "dura 1 minuto y sirve una sola vez" in plain["¿Cómo sumo?"]
+    assert "Café <Ana>" in plain["¿Qué datos guardan?"]  # plain text: the UI escapes it
+    assert "Ley 1581" in plain["¿Qué datos guardan?"]
     visit = dict(guide.faq(_rule(stamp_expiry_days=90), Business(id="b", name="Café")))
+    assert list(visit) == ["¿Cómo sumo?", "¿Cómo reclamo mi premio?", "¿Qué datos guardan?"]
     assert "te entregan Corte gratis" in visit["¿Cómo reclamo mi premio?"]
-    assert visit["¿Mis sellos vencen?"] == "Sí. Cada sello dura 90 días desde que lo sumas."
-    assert "10 minutos" in visit["¿El código vence?"]
+    assert "Cada sello dura 90 días desde que lo sumas." in visit["¿Cómo reclamo mi premio?"]
+    assert "10 minutos" in visit["¿Cómo sumo?"]
     points = dict(guide.faq(_rule(stamp_expiry_days=30, **POINTS), Business(id="b", name="C")))
     assert "se descuentan esos puntos" in points["¿Cómo reclamo mi premio?"]
-    assert "Los más antiguos se usan primero" in points["¿Mis puntos vencen?"]
-    assert "¿Mis sellos vencen?" not in dict(guide.faq(_rule(), cafe))
-    for question, _ in guide.faq(_rule(stamp_expiry_days=9), cafe):
-        assert "Café" not in question  # questions are fixed text (expander labels)
+    assert "los más antiguos se usan primero" in points["¿Cómo reclamo mi premio?"]
+    assert "dura" not in dict(guide.faq(_rule(), cafe))["¿Cómo reclamo mi premio?"]
+    for rule in (None, _rule(), _rule(stamp_expiry_days=9), _rule(**POINTS)):
+        items = guide.faq(rule, cafe)
+        assert guide.MIN_FAQ <= len(items) <= guide.MAX_FAQ
+        assert all("Café" not in q for q, _ in items)  # questions are fixed (expander labels)
 
 
 def test_portal_blocks_escape_and_mark_state() -> None:

@@ -91,6 +91,7 @@ def test_counter_shows_what_the_purchase_gives(secrets) -> None:
 def test_admin_switches_purchase_stamps_to_value_mode(tmp_path) -> None:
     secrets = _setup(tmp_path, stamp_value=False)
     at = _login("pages/3_Admin.py", secrets, "2222")
+    at.button_group(key="admin_section").set_value("regla").run()
     radio = next(r for r in at.radio if r.label == "Tipo de regla")
     radio.set_value("Sellos según el valor de la compra").run()
     assert not at.exception
@@ -114,6 +115,7 @@ def test_admin_switches_purchase_stamps_to_value_mode(tmp_path) -> None:
 
 def test_admin_cap_and_invalid_values(secrets) -> None:
     at = _login("pages/3_Admin.py", secrets, "2222")
+    at.button_group(key="admin_section").set_value("regla").run()
     radio = next(r for r in at.radio if r.label == "Tipo de regla")
     assert radio.value == "Sellos según el valor de la compra"
     next(c for c in at.checkbox if c.label.startswith("Poner un máximo")).check().run()

@@ -305,9 +305,11 @@ def test_guide_texts(chips: LoyaltyService) -> None:
     prize = guide.prizes(rule, progress)[0]
     assert prize.status == "Te faltan 50 puntos (2 compras de $40.000 o 1 de $50.000)"
     faq = dict(guide.faq(rule, business))
-    assert "$70.000 suman 1,75 sellos" in faq["¿Y si compro más de $40.000?"]
+    assert len(faq) == 3
+    assert "$70.000 suman 1,75 sellos" in faq["¿Cómo sumo?"]
+    assert "lo que sobra cuenta para tu próxima compra" in faq["¿Cómo sumo?"]
     assert "se descuentan esos puntos" in faq["¿Cómo reclamo mi premio?"]
-    assert "¿Mis sellos vencen?" not in faq  # no expiry in this rule
+    assert "dura" not in faq["¿Cómo reclamo mi premio?"]  # no expiry in this rule
     _buy(chips, 70_000)
     ready = guide.next_reward(chips.get_progress(PHONE))
     assert ready.ready and ready.headline == "¡Tu premio está listo!"
@@ -321,8 +323,8 @@ def test_guide_texts_with_cap_and_expiry() -> None:
     assert earn["Cómo sumo"][-1] == "Máximo 1 sello por compra."
     assert earn["Mis premios"][-1] == "Tus sellos duran 90 días."
     faq = dict(guide.faq(rule, business))
-    assert faq["¿Mis sellos vencen?"].startswith("Sí. Lo que sumas en cada compra dura 90 días")
-    assert faq["¿Y si compro más de $40.000?"].endswith("Cada compra suma máximo 1 sello.")
+    assert "Lo que sumas en cada compra dura 90 días" in faq["¿Cómo reclamo mi premio?"]
+    assert "Cada compra suma máximo 1 sello." in faq["¿Cómo sumo?"]
     assert sv.purchase_text(rule, 120_000) == (
         "Esta compra suma 40 puntos = 1 sello (máximo 1 por compra)."
     )

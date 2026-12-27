@@ -297,3 +297,94 @@ def save_url(
 def fits_all_browsers(url: str) -> bool:
     """True when the save link is under the 1800-character limit Google's FAQ mentions."""
     return len(url) <= SAVE_URL_MAX_LEN
+
+
+# --------------------------------------------------------------------------- setup status
+SETUP_GUIDE = "docs/GOOGLE_WALLET.md"
+SETUP_STEPS = (
+    (
+        "Crea la cuenta de emisor",
+        "En Google Pay & Wallet Console, con la cuenta de Google de SAVA. Copia el Issuer ID.",
+    ),
+    (
+        "Crea la cuenta de servicio",
+        "En Google Cloud: activa la Google Wallet API, crea la cuenta de servicio y descarga su "
+        "llave JSON. Guárdala solo en tu computador.",
+    ),
+    (
+        "Dale permiso en Wallet",
+        "En la consola de Wallet, en Users, invita el correo de la cuenta de servicio como "
+        "Developer.",
+    ),
+    (
+        "Pega los datos en Secrets",
+        "En Streamlit: Settings, Secrets, agrega la sección [google_wallet] y pulsa Reboot app.",
+    ),
+)
+_FIELD_LABELS = {
+    "issuer_id": "issuer_id (número de la cuenta de emisor)",
+    "service_account_email": "service_account_email (correo de la cuenta de servicio)",
+    "private_key": "private_key (llave del archivo JSON)",
+    "card_base_url": "card_base_url (dirección https de la app)",
+    "logo_url": "logo_url (logo público https)",
+}
+
+
+@dataclass(frozen=True)
+class WalletStatus:
+    """Whether the «Guardar en Google Wallet» button shows, and what is missing (never values)."""
+
+    active: bool
+    summary: str
+    missing: tuple[str, ...] = ()
+
+
+def _text(m: Mapping[str, Any], key: str) -> str:
+    try:
+        value = m.get(key)
+    except Exception:  # noqa: BLE001 - secrets objects may raise on odd keys
+        return ""
+    return value.strip() if isinstance(value, str) else ""
+
+
+def pass_logo_url(section: Mapping[str, Any] | None, slug: str) -> str:
+    """Public https logo for the pass: per business (``logos.<enlace>``) or the default one."""
+    m = section or {}
+    try:
+        logos = dict(m.get("logos") or {})
+    except Exception:  # noqa: BLE001 - a malformed logos table counts as empty
+        logos = {}
+    url = str(logos.get(slug) or _text(m, "logo_url") or "").strip()
+    return url if urlsplit(url).scheme == "https" and is_http_url(url) else ""
+
+
+def setup_status(section: Mapping[str, Any] | None, slug: str = "principal") -> WalletStatus:
+    """Read the ``[google_wallet]`` secrets section and say, in plain words, if it is ready.
+
+    Only field *names* are reported; secret values are never copied into the answer.
+    """
+    m = section or {}
+    missing = [k for k in (*_REQUIRED_KEYS, "card_base_url") if not _text(m, k)]
+    if not pass_logo_url(m, slug) and not _text(m, "logo_url"):
+        missing.append("logo_url")
+    if missing:
+        names = tuple(_FIELD_LABELS[k] for k in missing)
+        summary = (
+            "Inactivo: todavía no está configurado. Tus clientes con Android no ven el botón."
+            if len(missing) >= len(_FIELD_LABELS)
+            else "Inactivo: faltan datos en Secrets."
+        )
+        return WalletStatus(False, summary, names)
+    try:
+        WalletConfig.from_mapping(m)
+    except ValueError as exc:
+        return WalletStatus(False, f"Inactivo: {exc}")
+    base = _text(m, "card_base_url")
+    if urlsplit(base).scheme != "https" or not is_http_url(base):
+        return WalletStatus(False, "Inactivo: card_base_url debe empezar por https://.")
+    if not pass_logo_url(m, slug):
+        return WalletStatus(False, "Inactivo: el logo debe ser una dirección https pública.")
+    return WalletStatus(
+        True,
+        "Activo: tus clientes con Android ven «Guardar en Google Wallet» bajo su tarjeta.",
+    )

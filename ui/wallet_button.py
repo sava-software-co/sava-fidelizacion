@@ -14,7 +14,6 @@ import streamlit as st
 from sava_loyalty import wallet
 from sava_loyalty.models import Business
 from sava_loyalty.qr import business_link
-from sava_loyalty.sanitize import is_http_url
 from sava_loyalty.services import Progress
 from ui.bootstrap import Context
 
@@ -24,26 +23,23 @@ IPHONE_TIP = (
 )
 
 
-def _section() -> dict:
+def wallet_section() -> dict:
+    """The ``[google_wallet]`` secrets section (empty when it is missing). Never displayed."""
     try:
         return dict(st.secrets.get(wallet.SECRETS_SECTION, {}))
     except Exception:  # noqa: BLE001 - no secrets file at all: the feature stays hidden
         return {}
 
 
-def _logo_url(section: dict, slug: str) -> str:
-    """Public https logo for the pass: per business (``logos.<enlace>``) or the default one."""
-    logos = section.get("logos") or {}
-    url = str(logos.get(slug) or section.get("logo_url") or "")
-    return url if url.startswith("https://") and is_http_url(url) else ""
-
-
 def render_wallet_options(ctx: Context, business: Business, progress: Progress) -> None:
-    section = _section()
-    config = wallet.WalletConfig.from_mapping(section)
+    section = wallet_section()
     slug = "" if ctx.tenant.is_default else ctx.tenant.slug
+    try:
+        config = wallet.WalletConfig.from_mapping(section)
+    except ValueError:  # malformed secrets: Administración explains it; customers see no button
+        config = None
     base = str(section.get("card_base_url") or "")
-    logo = _logo_url(section, slug or "principal")
+    logo = wallet.pass_logo_url(section, slug or "principal")
     if config is not None and logo and base.startswith("https://"):
         try:
             card_url = business_link(base, slug)

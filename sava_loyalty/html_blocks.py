@@ -170,23 +170,38 @@ def anchor_html(anchor: str) -> str:
     return f'<div class="sava-anchor" id="{escape(anchor)}"></div>'
 
 
-def quick_actions_html(actions: Sequence[tuple[str, str, str, str]]) -> str:
-    """Big tappable tiles: ``(key, title, detail, url)``.
+def quick_actions_html(
+    actions: Sequence[tuple[str, str, str, str]], *, compact: bool = False
+) -> str:
+    """Tappable tiles: ``(key, title, detail, url)``.
 
     ``#...`` links jump within the page; any other link opens outside the app in a new tab.
+    ``compact`` draws one row of small icon buttons (icon over a short label, at least 44 px
+    tall); the detail then goes to the accessible name and the tooltip instead of the screen.
     """
     tiles = []
     for key, title, detail, url in actions:
         inside = url.startswith("#")
         target = "" if inside else ' target="_blank" rel="noopener noreferrer"'
+        label = f"{title}: {detail}" if detail else title
+        named = f' aria-label="{escape(label)}" title="{escape(detail)}"' if compact else ""
+        text = (
+            f"<span><b>{escape(title)}</b></span>"
+            if compact
+            else f"<span><b>{escape(title)}</b><small>{escape(detail)}</small></span>"
+        )
         tiles.append(
             f'<a class="sava-qa" data-k="{escape(key)}" data-in="{1 if inside else 0}" '
-            f'href="{escape(url)}"{target}><i><svg viewBox="0 0 24 24" fill="none" '
+            f'href="{escape(url)}"{target}{named}><i><svg viewBox="0 0 24 24" fill="none" '
             f'stroke="currentColor" stroke-width="2.2" stroke-linecap="round" '
             f'stroke-linejoin="round" aria-hidden="true">{_QA_ICONS.get(key, "")}</svg></i>'
-            f"<span><b>{escape(title)}</b><small>{escape(detail)}</small></span></a>"
+            f"{text}</a>"
         )
-    return f'<div class="sava-quick">{"".join(tiles)}</div>' if tiles else ""
+    if not tiles:
+        return ""
+    layout = f' data-layout="row" style="--n:{len(tiles)}"' if compact else ""
+    role = ' role="navigation" aria-label="Accesos rápidos"' if compact else ""
+    return f'<div class="sava-quick"{layout}{role}>{"".join(tiles)}</div>'
 
 
 def flow_html(steps: Sequence[tuple[str, str]], done: int) -> str:
@@ -251,3 +266,23 @@ def answer_html(text: str) -> str:
 def bullets_html(items: Sequence[str]) -> str:
     lis = "".join(f"<li>{escape(i)}</li>" for i in items)
     return f'<ul class="sava-bullets">{lis}</ul>'
+
+
+def step_head_html(number: int, title: str, hint: str = "", *, done: bool = False) -> str:
+    """Numbered step title for staff screens: «1 · Busca al cliente» plus a one-line hint."""
+    mark = "✓" if done else str(int(number))
+    sub = f"<span>{escape(hint)}</span>" if hint else ""
+    return (
+        f'<div class="sava-stephead" data-done="{1 if done else 0}">'
+        f'<i aria-hidden="true">{mark}</i><div><b>{escape(title)}</b>{sub}</div></div>'
+    )
+
+
+def status_html(title: str, detail: str, *, ok: bool) -> str:
+    """A status line with a coloured dot: green when something works, amber when it waits."""
+    state = "ok" if ok else "wait"
+    return (
+        f'<div class="sava-status" data-state="{state}" role="status">'
+        f'<i aria-hidden="true"></i><div><b>{escape(title)}</b>'
+        f"<span>{escape(detail)}</span></div></div>"
+    )

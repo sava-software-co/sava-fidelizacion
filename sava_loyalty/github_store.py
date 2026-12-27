@@ -3,11 +3,18 @@ through the GitHub Contents API with a fine-grained token (Contents: read & writ
 
 Writes use optimistic locking: the file's blob ``sha`` must match, otherwise GitHub answers
 409/422 and the operation is retried on fresh data (no lost updates).
+
+Short hiccups (GitHub 500/502/503/504, a timeout, a dropped connection) are retried a few times
+with backoff (``retry.py``). A save is never sent twice blindly: after a failed save the client
+reads the file again and only repeats the save when the file still has the old version. If the
+save did land, its new version is returned; if somebody else saved in between, the usual conflict
+error is raised so the repository re-applies the change on fresh data.
 """
 
 from __future__ import annotations
 
 import base64
+import hashlib
 import io
 import json
 import re
@@ -27,6 +34,7 @@ from .repository import (
     data_to_workbook_bytes,
     workbook_to_data,
 )
+from .retry import DEFAULT_ATTEMPTS, TRANSIENT_STATUS, delay_for, retry_call
 from .tenants import StoreConflictError, backoff
 from .write_meter import WriteMeter
 
@@ -42,6 +50,19 @@ class GitHubError(RuntimeError):
 
 class ConflictError(GitHubError, StoreConflictError):
     """The file changed between read and write (sha mismatch)."""
+
+
+class TransientGitHubError(GitHubError):
+    """A short hiccup (5xx, timeout, dropped connection): worth trying again in a moment."""
+
+
+def _is_transient(exc: BaseException) -> bool:
+    return isinstance(exc, TransientGitHubError)
+
+
+def git_blob_sha(content: bytes) -> str:
+    """The ``sha`` GitHub gives a file with exactly these bytes (git blob hash)."""
+    return hashlib.sha1(b"blob %d\0" % len(content) + content).hexdigest()  # noqa: S324 - git id
 
 
 class GitHubClient(Protocol):
@@ -81,12 +102,17 @@ class HttpGitHubClient:
         location: GitHubLocation,
         timeout: float = 20,
         meter: WriteMeter | None = None,
+        *,
+        attempts: int = DEFAULT_ATTEMPTS,
+        sleep: Callable[[float], None] = time.sleep,
     ) -> None:
         if not token:
             raise ValueError("Falta el token de GitHub.")
         self._token = token
         self._loc = location
         self._timeout = timeout
+        self._attempts = max(1, int(attempts))
+        self._sleep = sleep
         self._meter = meter  # counts every write attempt (see write_meter.py)
         # Last file seen + its ETag: an unchanged file then costs a tiny 304 answer
         # instead of downloading the whole workbook again (and 304s don't spend rate limit).
@@ -141,9 +167,49 @@ class HttpGitHubClient:
                     "GitHub rechazó el token (revisa que no haya vencido y tenga permiso "
                     "'Contents: Read and write' sobre el repositorio de datos)."
                 ) from exc
+            if exc.code in TRANSIENT_STATUS:
+                raise TransientGitHubError(
+                    f"GitHub respondió {exc.code}. Intenta de nuevo en un momento."
+                ) from exc
             raise GitHubError(f"GitHub respondió {exc.code}.") from exc
-        except urllib.error.URLError as exc:
-            raise GitHubError("No se pudo conectar con GitHub.") from exc
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as exc:
+            raise TransientGitHubError("No se pudo conectar con GitHub.") from exc
+
+    def _get(self, url: str, *, etag: str | None = None, meta: dict[str, str] | None = None) -> Any:
+        """GET with a few retries on short hiccups (reading twice never changes anything)."""
+        return retry_call(
+            lambda: self._request("GET", url, etag=etag, meta=meta),
+            is_transient=_is_transient,
+            attempts=self._attempts,
+            sleep=self._sleep,
+        )
+
+    def _current_sha(self) -> str | None:
+        """Version of the file right now, read fresh (no cache); ``None`` when it is missing."""
+        meta = self._get(f"{self._contents_url()}?ref={self._loc.branch}")
+        return str(meta["sha"]) if isinstance(meta, dict) and meta.get("sha") else None
+
+    def _write(self, method: str, body: dict[str, Any], base_sha: str | None, landed: str | None):
+        """Send a PUT/DELETE; after a hiccup, look at the file before deciding to send it again.
+
+        ``landed`` is the version the file has once this write took effect (``None`` for a
+        delete). Returns the API answer, or ``None`` when the write is found to have landed.
+        """
+        for attempt in range(self._attempts):
+            if self._meter is not None:
+                self._meter.record(self._loc.repo, self._loc.path)
+            try:
+                return self._request(method, self._contents_url(), body)
+            except TransientGitHubError:
+                now = self._current_sha()  # a failure here propagates: state unknown, stop
+                if now == landed:
+                    return None  # it did land: never send it twice
+                if now != base_sha:
+                    raise ConflictError("El archivo cambió mientras se guardaba.") from None
+                if attempt == self._attempts - 1:
+                    raise
+                self._sleep(delay_for(attempt))
+        raise AssertionError("unreachable")  # pragma: no cover - the loop returns or raises
 
     def _contents_url(self) -> str:
         return f"{API}/repos/{self._loc.repo}/contents/{self._loc.path}"
@@ -151,9 +217,7 @@ class HttpGitHubClient:
     def get_file(self) -> tuple[bytes, str] | None:
         headers: dict[str, str] = {}
         etag = self._etag if self._last else None
-        meta = self._request(
-            "GET", f"{self._contents_url()}?ref={self._loc.branch}", etag=etag, meta=headers
-        )
+        meta = self._get(f"{self._contents_url()}?ref={self._loc.branch}", etag=etag, meta=headers)
         if meta is NOT_MODIFIED and self._last:
             return self._last
         if meta is None:
@@ -164,7 +228,7 @@ class HttpGitHubClient:
         if meta.get("content"):
             content = base64.b64decode(meta["content"])
         else:
-            blob = self._request("GET", f"{API}/repos/{self._loc.repo}/git/blobs/{sha}")
+            blob = self._get(f"{API}/repos/{self._loc.repo}/git/blobs/{sha}")
             if blob is None:
                 raise GitHubError("No se pudo leer el archivo de datos.")
             content = base64.b64decode(blob["content"])
@@ -180,18 +244,15 @@ class HttpGitHubClient:
         }
         if sha:
             body["sha"] = sha
-        if self._meter is not None:
-            self._meter.record(self._loc.repo, self._loc.path)
-        result = self._request("PUT", self._contents_url(), body)
-        return str(result["content"]["sha"])
+        new_sha = git_blob_sha(content)
+        result = self._write("PUT", body, sha, new_sha)
+        return new_sha if result is None else str(result["content"]["sha"])
 
     def list_folder(self) -> dict[str, str]:
         """Files directly inside this location's path (a folder) as ``{path: sha}``; a missing folder is empty."""
         headers: dict[str, str] = {}
         etag = self._list_etag if self._list_last is not None else None
-        meta = self._request(
-            "GET", f"{self._contents_url()}?ref={self._loc.branch}", etag=etag, meta=headers
-        )
+        meta = self._get(f"{self._contents_url()}?ref={self._loc.branch}", etag=etag, meta=headers)
         if meta is NOT_MODIFIED and self._list_last is not None:
             return dict(self._list_last)
         if meta is None:
@@ -207,16 +268,12 @@ class HttpGitHubClient:
 
     def delete_file(self, sha: str, message: str) -> None:
         """Delete this location's file (counts as a write)."""
-        if self._meter is not None:
-            self._meter.record(self._loc.repo, self._loc.path)
-        self._request(
-            "DELETE",
-            self._contents_url(),
-            {"message": message, "sha": sha, "branch": self._loc.branch},
+        self._write(
+            "DELETE", {"message": message, "sha": sha, "branch": self._loc.branch}, sha, None
         )
 
     def is_private(self) -> bool:
-        info = self._request("GET", f"{API}/repos/{self._loc.repo}")
+        info = self._get(f"{API}/repos/{self._loc.repo}")
         if info is None:
             raise GitHubError("No se encontró el repositorio de datos (¿nombre o permisos?).")
         return bool(info.get("private"))
