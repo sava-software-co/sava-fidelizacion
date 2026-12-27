@@ -258,6 +258,10 @@ a.sava-btn.ghost { background: #fff; border: 1px solid var(--line-strong); color
 .sava-reward { font-weight: 700; color: #fff; }
 .sava-card-sign { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .sava-stamp[data-state="empty"] { color: rgba(255,255,255,.55); font-size: .92rem; font-weight: 700; }
+.sava-stamp[data-state="partial"] { border: 2px solid rgba(255,255,255,.9); color: #fff;
+  font-size: .92rem; font-weight: 800; text-shadow: 0 1px 2px rgba(0,0,0,.45);
+  background: conic-gradient(var(--accent) var(--fill, 0%), rgba(255,255,255,.1) 0); }
+.sava-card-note { text-align: center; color: #E2E8F0; font-size: .88rem; margin: -6px 0 12px; }
 /* comfortable tap targets on any screen */
 [data-testid="stCheckbox"] label, [data-testid="stRadio"] label { min-height: 44px; align-items: center; }
 [data-testid="stExpander"] summary { min-height: 48px; }

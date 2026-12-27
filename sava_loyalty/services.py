@@ -34,7 +34,6 @@ from .phone import InvalidPhoneError, normalize_phone
 from .points import (
     PointsBalance,
     TierProgress,
-    points_for,
     tier_progress,
 )
 from .repository import CodeAlreadyUsedError, Repository
@@ -44,9 +43,11 @@ from .rules import (
     meets_minimum_purchase,
     next_allowed_at,
     points_balance_of,
+    points_earned,
     valid_stamps,
 )
 from .sanitize import clean_text
+from .stamp_value import format_stamps
 
 RECEIPT_DISCLAIMER = "Comprobante de fidelización, no es factura."
 PIN_AUTH = "pin"  # auth_code_id of stamps confirmed with the staff PIN instead of a one-time code
@@ -121,6 +122,10 @@ class Progress:
     @property
     def points(self) -> int:
         return self.valid_stamps if self.rule.is_points else 0
+
+    @property
+    def is_stamp_value(self) -> bool:
+        return self.rule.is_stamp_value
 
 
 @dataclass(frozen=True)
@@ -226,10 +231,14 @@ class LoyaltyService:
             "carry_over": current.carry_over,
             "cop_per_point": current.cop_per_point,
             "tiers": current.tiers,
+            "stamp_value_cop": current.stamp_value_cop,
+            "max_stamps_per_purchase": current.max_stamps_per_purchase,
         }
         base.update(changes)
         if base["rule_type"] != "points":  # stamps rules carry no points fields
             base["cop_per_point"], base["tiers"] = None, ""
+        if base["rule_type"] != "points" or base["stamp_value_cop"] is None:
+            base["stamp_value_cop"], base["max_stamps_per_purchase"] = None, None
         return self.create_rule(business, **base)
 
     def _require_business(self) -> Business:
@@ -417,7 +426,7 @@ class LoyaltyService:
                 auth_code_id=auth.id if auth is not None else PIN_AUTH,
                 amount_cop=amount_cop if rule.needs_amount else None,
                 staff_label=clean_text(staff_label, max_len=40),
-                points=points_for(amount_cop, rule.cop_per_point or 0) if rule.is_points else 0,
+                points=points_earned(rule, amount_cop),
             )
             if auth is None:
                 self._repo.add_stamp(stamp)
@@ -428,7 +437,14 @@ class LoyaltyService:
                 except CodeAlreadyUsedError:
                     return StampResult.fail(Reason.CODIGO_USADO)
             progress = self._progress(customer, rule, now)
-        if rule.is_points:
+        if rule.is_stamp_value:
+            pps = rule.points_per_stamp
+            receipt = (
+                f"Sumaste {stamp.points} puntos ({format_stamps(stamp.points, pps)}). "
+                f"Llevas {format_stamps(progress.points, pps)} ({progress.points} de "
+                f"{rule.stamps_required} puntos). {RECEIPT_DISCLAIMER}"
+            )
+        elif rule.is_points:
             receipt = (
                 f"Sumaste {stamp.points} puntos. Llevas {progress.points} puntos. "
                 f"{RECEIPT_DISCLAIMER}"
@@ -561,14 +577,19 @@ class LoyaltyService:
         )
         self._repo.add_redemption(redemption)
         progress = self._progress(customer, rule, now)
+        left = f"{progress.points} puntos"
+        if rule.is_stamp_value:
+            left += f" ({format_stamps(progress.points, rule.points_per_stamp)})"
         receipt = (
             f"Premio entregado: {chosen.reward} ({chosen.points} puntos). "
-            f"Le quedan {progress.points} puntos. {RECEIPT_DISCLAIMER}"
+            f"Le quedan {left}. {RECEIPT_DISCLAIMER}"
         )
         return RedemptionResult(ok=True, redemption=redemption, progress=progress, receipt=receipt)
 
 
 def _minimum_message(rule: LoyaltyRule) -> str:
+    if rule.is_stamp_value:
+        return f"La compra debe ser de {format_cop(rule.stamp_value_cop or 0)} o más para sumar sellos."
     if rule.is_points:
         floor = max(rule.min_purchase_cop or 0, rule.cop_per_point or 0)
         return f"La compra debe ser de {format_cop(floor)} o más para sumar puntos."

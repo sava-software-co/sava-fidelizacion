@@ -13,6 +13,7 @@ from urllib.parse import quote
 from .models import Business, LoyaltyRule
 from .money import format_cop
 from .sanitize import is_http_url
+from .stamp_value import earn_line, format_stamps, missing_hint, points_line, status_line
 
 if TYPE_CHECKING:  # services imports a lot; the guide only reads a Progress it is handed
     from .services import Progress
@@ -52,6 +53,18 @@ def how_it_works(rule: LoyaltyRule | None, business_name: str) -> dict[str, list
     if rule is None:
         earn = ["El negocio está preparando su programa. Vuelve pronto."]
         prizes = ["Pronto verás aquí los premios."]
+    elif rule.is_stamp_value:
+        earn = [
+            earn_line(rule),
+            f"Por dentro son puntos: {points_line(rule)}. Lo que sobra queda para la próxima.",
+            "Al pagar, pide tu código de 6 dígitos y escríbelo en tu tarjeta.",
+        ]
+        if rule.max_stamps_per_purchase:
+            earn.append(f"Máximo {_stamps_word(rule.max_stamps_per_purchase)} por compra.")
+        prizes = [
+            f"Con {_stamps_word(rule.reward_stamps)} ({rule.stamps_required} puntos) ganas: "
+            f"{rule.reward_description}."
+        ]
     elif rule.is_points:
         earn = [
             f"Cada {format_cop(rule.cop_per_point or 0)} de compra suma 1 punto.",
@@ -70,7 +83,7 @@ def how_it_works(rule: LoyaltyRule | None, business_name: str) -> dict[str, list
         earn = [first, "Pide tu código en el mostrador y escríbelo en tu tarjeta."]
         prizes = [f"Con {rule.stamps_required} sellos ganas: {rule.reward_description}."]
     if rule is not None and rule.stamp_expiry_days:
-        unit = "puntos" if rule.is_points else "sellos"
+        unit = "puntos" if rule.is_points and not rule.is_stamp_value else "sellos"
         prizes.append(f"Tus {unit} duran {rule.stamp_expiry_days} días.")
     data = [
         "Solo guardamos tu nombre y tu celular, para llevar tu tarjeta.",
@@ -114,6 +127,8 @@ def promise(rule: LoyaltyRule | None) -> str:
     """One line under the business name: what the customer gets ("" when there is no rule)."""
     if rule is None:
         return ""
+    if rule.is_stamp_value:
+        return f"Junta {_stamps_word(rule.reward_stamps)} y gana: {rule.reward_description}"
     if rule.is_points:
         return f"Suma puntos con cada compra y canjéalos desde {rule.stamps_required} puntos"
     return f"Junta {rule.stamps_required} sellos y gana: {rule.reward_description}"
@@ -133,6 +148,15 @@ def earn_steps(rule: LoyaltyRule | None) -> tuple[Step, Step, Step]:
             Step("Compra", "Muy pronto podrás sumar."),
             code,
             Step("Gana tu premio", "El negocio está preparando su premio."),
+        )
+    if rule.is_stamp_value:
+        return (
+            Step("Compra", earn_line(rule)),
+            code,
+            Step(
+                "Gana tu premio",
+                f"Con {_stamps_word(rule.reward_stamps)}: {rule.reward_description}.",
+            ),
         )
     if rule.is_points:
         return (
@@ -170,6 +194,8 @@ class Nudge:
 
 def next_reward(progress: Progress) -> Nudge:
     """What the customer is closest to, in one big line plus a short detail."""
+    if progress.is_stamp_value:
+        return _stamp_value_nudge(progress)
     if progress.is_points:
         pending = next((t for t in progress.tiers if not t.ready), None)
         if pending is None:
@@ -189,6 +215,27 @@ def next_reward(progress: Progress) -> Nudge:
     return Nudge(headline, detail, percent, False)
 
 
+def _stamps_word(n: int) -> str:
+    return f"{n} {'sello' if n == 1 else 'sellos'}"
+
+
+def _stamp_value_nudge(progress: Progress) -> Nudge:
+    rule = progress.rule
+    pps = rule.points_per_stamp
+    detail = status_line(rule, progress.points)
+    if progress.reward_available:
+        return Nudge("¡Tu premio está listo!", f"{rule.reward_description}. {detail}", 100, True)
+    missing = progress.remaining
+    headline = f"Te faltan {format_stamps(missing, pps)}"
+    percent = min(100, progress.points * 100 // max(rule.stamps_required, 1))
+    return Nudge(headline, f"Para {rule.reward_description}. {detail}", percent, False)
+
+
+def stamp_value_card_note(progress: Progress) -> str:
+    """The line under the stamp-value card (same text as the nudge detail)."""
+    return status_line(progress.rule, progress.points)
+
+
 @dataclass(frozen=True)
 class Prize:
     title: str
@@ -202,6 +249,18 @@ def prizes(rule: LoyaltyRule | None, progress: Progress | None = None) -> list[P
     """Every prize of the program; with the open card, how far the customer is from each."""
     if rule is None:
         return []
+    if rule.is_stamp_value:
+        cost = f"{_stamps_word(rule.reward_stamps)} · {rule.stamps_required} puntos"
+        if progress is None:
+            return [Prize(rule.reward_description, cost)]
+        missing = progress.remaining
+        status = (
+            "¡Listo para pedir!"
+            if progress.reward_available
+            else f"Te faltan {missing} puntos ({missing_hint(rule, missing)})"
+        )
+        pct = min(100, progress.points * 100 // max(rule.stamps_required, 1))
+        return [Prize(rule.reward_description, cost, status, pct, progress.reward_available)]
     if rule.is_points:
         if progress is None or not progress.tiers:
             return [Prize(t.reward, f"{t.points} puntos") for t in rule.tier_list]
@@ -225,11 +284,26 @@ def prizes(rule: LoyaltyRule | None, progress: Progress | None = None) -> list[P
     return [Prize(rule.reward_description, cost, status, pct, progress.reward_available)]
 
 
+def _bigger_purchase(rule: LoyaltyRule) -> str:
+    text = f"Suma la parte que corresponde: {points_line(rule)}. {earn_line(rule)}"
+    text += " Nada se pierde: lo que sobra cuenta para tu próxima compra."
+    if rule.max_stamps_per_purchase:
+        text += f" Cada compra suma máximo {_stamps_word(rule.max_stamps_per_purchase)}."
+    return text
+
+
 def faq(rule: LoyaltyRule | None, business: Business) -> list[tuple[str, str]]:
     """Short questions and answers for the customer, written for this program."""
     items = [("¿Cómo sumo?", " ".join(how_it_works(rule, business.name)["Cómo sumo"]))]
     if rule is not None:
-        if rule.is_points:
+        if rule.is_stamp_value:
+            redeem = (
+                f"Cuando completes {_stamps_word(rule.reward_stamps)} "
+                f"({rule.stamps_required} puntos), dilo en el mostrador: te entregan "
+                f"{rule.reward_description} y se descuentan esos puntos. Lo que sobre sigue "
+                "contando para el próximo."
+            )
+        elif rule.is_points:
             redeem = (
                 "En el mostrador eliges un premio que te alcance y se descuentan esos puntos. "
                 "Puedes canjear uno pronto o juntar para uno mejor."
@@ -240,6 +314,13 @@ def faq(rule: LoyaltyRule | None, business: Business) -> list[tuple[str, str]]:
                 f"te entregan {rule.reward_description} y tu tarjeta vuelve a empezar."
             )
         items.append(("¿Cómo reclamo mi premio?", redeem))
+        if rule.is_stamp_value:
+            items.append(
+                (
+                    f"¿Y si compro más de {format_cop(rule.stamp_value_cop or 0)}?",
+                    _bigger_purchase(rule),
+                )
+            )
     minutes = int(business.code_ttl_minutes)
     items.append(
         (
@@ -250,11 +331,16 @@ def faq(rule: LoyaltyRule | None, business: Business) -> list[tuple[str, str]]:
     )
     if rule is not None and rule.stamp_expiry_days:
         days = rule.stamp_expiry_days
-        if rule.is_points:
+        if rule.is_stamp_value:
+            text = (
+                f"Sí. Lo que sumas en cada compra dura {days} días. Lo más antiguo se usa primero."
+            )
+        elif rule.is_points:
             text = f"Sí. Cada punto dura {days} días. Los más antiguos se usan primero."
         else:
             text = f"Sí. Cada sello dura {days} días desde que lo sumas."
-        items.append((f"¿Mis {'puntos' if rule.is_points else 'sellos'} vencen?", text))
+        unit = "puntos" if rule.is_points and not rule.is_stamp_value else "sellos"
+        items.append((f"¿Mis {unit} vencen?", text))
     items += [
         (
             "¿Qué datos guardan?",

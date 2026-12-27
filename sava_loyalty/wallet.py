@@ -31,6 +31,7 @@ import jwt
 
 from .colors import safe_color
 from .sanitize import clean_text, is_http_url
+from .stamp_value import format_amount, stamp_hundredths, status_line
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
     from .models import Business
@@ -179,6 +180,8 @@ def build_loyalty_class(config: WalletConfig, business: Business, logo_url: str)
 def _next_reward_text(progress: Progress) -> str:
     """One friendly line about the next reward ("Te faltan X para …")."""
     rule = progress.rule
+    if rule.is_stamp_value:
+        return status_line(rule, progress.points)
     if rule.is_points:
         pending = [t for t in progress.tiers if not t.ready]
         ready = [t for t in progress.tiers if t.ready]
@@ -196,6 +199,10 @@ def _next_reward_text(progress: Progress) -> str:
 
 
 def _balance(progress: Progress) -> dict[str, Any]:
+    rule = progress.rule
+    if rule.is_stamp_value:
+        have = format_amount(stamp_hundredths(progress.points, rule.points_per_stamp))
+        return {"label": "Sellos", "balance": {"string": f"{have}/{rule.reward_stamps}"}}
     if progress.rule.is_points:
         return {"label": "Puntos", "balance": {"int": int(progress.points)}}
     return {

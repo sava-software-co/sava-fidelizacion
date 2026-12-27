@@ -14,6 +14,7 @@ from .clock import ensure_aware, from_iso, to_iso
 from .phone import normalize_phone
 from .points import MAX_COP_PER_POINT, Tier, format_tiers, parse_tiers
 from .sanitize import clean_text, is_http_url
+from .stamp_value import MAX_REWARD_STAMPS, MAX_STAMPS_PER_PURCHASE, points_per_stamp
 
 RuleType = Literal["visit", "purchase", "points"]
 RULE_TYPES: tuple[str, ...] = ("visit", "purchase", "points")
@@ -134,6 +135,10 @@ class LoyaltyRule(RowMixin):
     # ``reward_description`` mirror the cheapest tier so older screens keep making sense.
     cop_per_point: int | None = None
     tiers: str = ""
+    # Stamps worth the purchase value (a points rule with one reward): pesos one stamp is worth
+    # (also the minimum purchase) and an optional cap of stamps per purchase. ``None`` elsewhere.
+    stamp_value_cop: int | None = None
+    max_stamps_per_purchase: int | None = None
 
     def __post_init__(self) -> None:
         ensure_aware(self.created_at)
@@ -147,6 +152,8 @@ class LoyaltyRule(RowMixin):
             return
         if self.cop_per_point is not None or self.tiers:
             raise ValueError("Los puntos y las escalas solo aplican a reglas de puntos.")
+        if self.stamp_value_cop is not None or self.max_stamps_per_purchase is not None:
+            raise ValueError("El valor del sello solo aplica a sellos según el valor de la compra.")
         _check_int("stamps_required", self.stamps_required, 1, 50)
         if self.rule_type == "purchase":
             if self.min_purchase_cop is None:
@@ -169,10 +176,43 @@ class LoyaltyRule(RowMixin):
         object.__setattr__(self, "tiers", format_tiers(tiers))
         object.__setattr__(self, "stamps_required", tiers[0].points)
         object.__setattr__(self, "reward_description", tiers[0].reward)
+        if self.stamp_value_cop is None:
+            if self.max_stamps_per_purchase is not None:
+                raise ValueError("El máximo de sellos por compra solo aplica a sellos por valor.")
+            return
+        pps = points_per_stamp(self.stamp_value_cop, self.cop_per_point)
+        if len(tiers) != 1:
+            raise ValueError("Los sellos según el valor de la compra tienen un solo premio.")
+        if tiers[0].points % pps or not 1 <= tiers[0].points // pps <= MAX_REWARD_STAMPS:
+            raise ValueError(f"El premio debe costar de 1 a {MAX_REWARD_STAMPS} sellos enteros.")
+        if self.max_stamps_per_purchase is not None:
+            _check_int(
+                "max_stamps_per_purchase", self.max_stamps_per_purchase, 1, MAX_STAMPS_PER_PURCHASE
+            )
+        # One stamp is also the minimum purchase.
+        object.__setattr__(self, "min_purchase_cop", self.stamp_value_cop)
 
     @property
     def is_points(self) -> bool:
         return self.rule_type == "points"
+
+    @property
+    def is_stamp_value(self) -> bool:
+        """Points rule shown as stamps: each stamp is worth ``stamp_value_cop`` pesos."""
+        return self.is_points and self.stamp_value_cop is not None
+
+    @property
+    def points_per_stamp(self) -> int:
+        """Points one stamp is worth (0 unless :attr:`is_stamp_value`)."""
+        if not self.is_stamp_value:
+            return 0
+        return points_per_stamp(self.stamp_value_cop or 0, self.cop_per_point or 0)
+
+    @property
+    def reward_stamps(self) -> int:
+        """Stamps the reward needs (0 unless :attr:`is_stamp_value`)."""
+        pps = self.points_per_stamp
+        return self.stamps_required // pps if pps else 0
 
     @property
     def needs_amount(self) -> bool:

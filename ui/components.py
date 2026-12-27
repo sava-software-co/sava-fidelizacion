@@ -8,6 +8,7 @@ import streamlit as st
 
 from sava_loyalty import guide
 from sava_loyalty import html_blocks as blocks
+from sava_loyalty import stamp_value as sv
 from sava_loyalty.card import points_card_html, stamp_card_html
 from sava_loyalty.clock import format_bogota
 from sava_loyalty.models import Business
@@ -27,6 +28,11 @@ ACTIVE_PHONE = "customer_phone"  # shared by Inicio, Cliente and NFC: the card s
 JUST_STAMPED = "customer_just_stamped"
 
 
+def md_safe(text: str) -> str:
+    """Plain text for st.info/st.error: two "$" in one line would render as math (LaTeX)."""
+    return text.replace("$", "\\$")
+
+
 def _reraise_unless_not_found(exc: LookupError) -> None:
     """Match CustomerNotFoundError by name, not identity: after a redeploy Streamlit may hold
     a service built from an older copy of the module, whose class is a different object."""
@@ -42,6 +48,9 @@ def render_progress(
     logo: str | None = None,
 ) -> None:
     """The customer's card, reward state and the one next thing they should do."""
+    if progress.is_stamp_value:
+        _render_stamp_value(progress, business, logo=logo, just_added=new_index)
+        return
     if progress.is_points:
         _render_points(progress, business, logo=logo, just_added=new_index)
         return
@@ -127,6 +136,51 @@ def _render_points(
     )
 
 
+def _render_stamp_value(
+    progress: Progress, business: Business, *, logo: str | None, just_added: int | None
+) -> None:
+    """Stamps worth the purchase value: full stamps, the partial one and the points under it."""
+    rule = progress.rule
+    pps = rule.points_per_stamp
+    if just_added:
+        st.markdown(
+            f'<div class="sava-win">¡Sumaste {html.escape(sv.format_stamps(int(just_added), pps))}!'
+            f" 🎉<small>{int(just_added)} puntos</small></div>",
+            unsafe_allow_html=True,
+        )
+    hundredths = sv.stamp_hundredths(progress.points, pps)
+    total = rule.reward_stamps
+    st.markdown(
+        stamp_card_html(
+            hundredths // 100,
+            total,
+            business.primary_color,
+            rule.reward_description,
+            title=business.name,
+            holder=mask_name(progress.customer.first_name),
+            logo=logo,
+            partial=hundredths % 100,
+            count=f"{sv.format_amount(hundredths)}/{total}",
+            note=f"{progress.points} de {rule.stamps_required} puntos",
+        ),
+        unsafe_allow_html=True,
+    )
+    if progress.reward_available:
+        st.markdown(blocks.reward_banner_html(rule.reward_description), unsafe_allow_html=True)
+    else:
+        _render_nudge(progress)
+    notes = [sv.earn_line(rule), sv.points_line(rule) + "."]
+    if rule.max_stamps_per_purchase:
+        notes.append(f"Máximo {rule.max_stamps_per_purchase} por compra.")
+    if progress.next_expiry is not None:
+        notes.append(f"Lo más antiguo de tu tarjeta vence el {format_bogota(progress.next_expiry)}")
+    notes.append(RECEIPT_DISCLAIMER)
+    st.markdown(
+        "".join(f'<p class="sava-note">{html.escape(n)}</p>' for n in notes),
+        unsafe_allow_html=True,
+    )
+
+
 def _render_nudge(progress: Progress) -> None:
     """The next reward in big letters, so the customer sees at once how close they are."""
     nudge = guide.next_reward(progress)
@@ -138,6 +192,8 @@ def _render_nudge(progress: Progress) -> None:
 
 
 def _remaining_text(progress: Progress) -> str:
+    if progress.is_stamp_value:
+        return sv.status_line(progress.rule, progress.points)
     if progress.is_points:
         nxt = next((t for t in progress.tiers if not t.ready), None)
         if nxt is None:
@@ -156,7 +212,7 @@ def code_entry(ctx: Context, progress: Progress) -> None:
     6-digit codes cannot be guessed by brute force.
     """
     phone = progress.customer.phone_e164
-    noun = "compra" if progress.is_points else "sello"
+    noun = "compra" if progress.is_points and not progress.is_stamp_value else "sello"
     limit_keys = (f"code:{phone}", f"code-session:{_session_key()}")
     with st.container(key="codebox"):
         st.markdown(
@@ -187,7 +243,9 @@ def code_entry(ctx: Context, progress: Progress) -> None:
         st.session_state[JUST_STAMPED] = (
             result.stamp.points if result.progress.is_points else result.progress.filled - 1
         )
-        if result.progress.reward_available and not result.progress.is_points:
+        if result.progress.reward_available and (
+            not result.progress.is_points or result.progress.is_stamp_value
+        ):
             st.session_state[JUST_STAMPED + "_reward"] = True
         st.rerun()
     if result.reason is not None and result.reason.value in {"CODIGO_INVALIDO", "CODIGO_USADO"}:
@@ -203,7 +261,13 @@ def code_generator(ctx: Context, business: Business, staff_label: str, *, key: s
     state = f"last_code_{key}"
     rule = ctx.service.get_active_rule()
     minimum = ""
-    if rule is not None and rule.is_points:
+    if rule is not None and rule.is_stamp_value:
+        minimum = (
+            " Escribe aquí el valor de la compra: cada "
+            f"<b>{html.escape(format_cop(rule.stamp_value_cop or 0))}</b> es 1 sello y lo que pase "
+            "suma la parte que corresponde. El cliente no tiene que digitar ningún valor."
+        )
+    elif rule is not None and rule.is_points:
         minimum = (
             " Escribe aquí el valor de la compra: cada "
             f"<b>{html.escape(format_cop(rule.cop_per_point or 0))}</b> suma 1 punto y el cliente "
@@ -239,6 +303,8 @@ def code_generator(ctx: Context, business: Business, staff_label: str, *, key: s
             key=f"amount_{key}",
             help="Lo escribe solo el personal. El cliente nunca digita el valor.",
         )
+        if rule.is_stamp_value and amount is not None:
+            st.info(md_safe(sv.purchase_text(rule, int(amount))))
     if st.button("Generar código", type="primary", width="stretch", key=f"gen_{key}"):
         try:
             with st.spinner("Guardando…"):
@@ -297,6 +363,21 @@ def _session_key() -> str:
 
 def rule_facts(rule) -> list[tuple[str, str]]:
     """What a customer (or the staff) needs to know about the active rule, as label/value pairs."""
+    if rule.is_stamp_value:
+        facts = [
+            ("Cómo se gana", f"1 sello por cada {format_cop(rule.stamp_value_cop or 0)}"),
+            ("Puntos", sv.points_line(rule)),
+            ("Premio", rule.reward_description),
+            ("Sellos para el premio", f"{rule.reward_stamps} ({rule.stamps_required} puntos)"),
+        ]
+        if rule.max_stamps_per_purchase:
+            facts.append(("Máximo por compra", f"{rule.max_stamps_per_purchase} sellos"))
+        facts.append(
+            ("Vigencia", f"{rule.stamp_expiry_days} días")
+            if rule.stamp_expiry_days
+            else ("Vigencia", "No vencen")
+        )
+        return facts
     if rule.is_points:
         facts = [("Cómo se gana", f"1 punto por cada {format_cop(rule.cop_per_point or 0)}")]
         facts += [(f"Premio de {t.points} puntos", t.reward) for t in rule.tier_list]
@@ -460,7 +541,9 @@ def customer_preview(ctx: Context, phone: str) -> Progress | None:
         return None
     chip = "🎁 Premio listo" if progress.reward_available else ""
     detail = (
-        f"{progress.points} puntos"
+        sv.status_line(progress.rule, progress.points)
+        if progress.is_stamp_value
+        else f"{progress.points} puntos"
         if progress.is_points
         else f"{progress.filled} de {progress.stamps_required} sellos"
     )

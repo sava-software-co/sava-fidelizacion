@@ -44,6 +44,8 @@ TABLES: dict[str, list[str]] = {
         "carry_over",
         "cop_per_point",
         "tiers",
+        "stamp_value_cop",
+        "max_stamps_per_purchase",
     ],
     "customers": ["id", "name", "phone_e164", "created_at", "data_consent", "consent_at"],
     "stamps": [

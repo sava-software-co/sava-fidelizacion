@@ -5,6 +5,7 @@ from __future__ import annotations
 import streamlit as st
 
 from sava_loyalty import html_blocks as blocks
+from sava_loyalty import stamp_value as sv
 from sava_loyalty.services import RECEIPT_DISCLAIMER
 from ui.bootstrap import (
     desk_only,
@@ -12,7 +13,7 @@ from ui.bootstrap import (
     session_id,
     two_pane,
 )
-from ui.components import code_generator, customer_preview, rule_facts
+from ui.components import code_generator, customer_preview, md_safe, rule_facts
 
 
 def render(ctx, business) -> None:
@@ -64,7 +65,10 @@ def render(ctx, business) -> None:
             tier_index = None
             if rule.is_points and r_preview is not None:
                 affordable = [i for i, t in enumerate(r_preview.tiers) if t.ready]
-                if not affordable:
+                if not affordable and rule.is_stamp_value:
+                    line = sv.status_line(rule, r_preview.points)
+                    st.info(md_safe(f"Todavía no completa el premio: {line}."))
+                elif not affordable:
                     nxt = r_preview.tiers[0]
                     st.info(f"Todavía le faltan {nxt.missing} puntos para {nxt.tier.reward}.")
                 else:
@@ -116,7 +120,7 @@ def render(ctx, business) -> None:
         st.markdown(
             '<div class="sava-panel"><div class="sava-h">Así se usa</div>'
             '<p class="sava-note"><b>🎟️ Código:</b> escribe el valor de la compra, genera el código y '
-            "el cliente lo escribe en su celular.</p>"
+            "el cliente lo escribe en su celular. Antes de generarlo ves cuánto suma.</p>"
             '<p class="sava-note"><b>🎁 Premio:</b> cuando le alcance, elige el premio y '
             "entrégalo con tu PIN.</p>"
             '<p class="sava-note"><b>➕ Cliente nuevo:</b> regístralo tú si el cliente lo prefiere.'

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.11.0 (2026-12-27)
+- **Sellos según el valor de la compra**: nuevo tipo de regla para cualquier negocio. Cada compra del valor de un sello (por ejemplo $40.000) suma 1 sello y una compra mayor suma la parte que corresponde: $70.000 = 1,75 sellos. Por dentro son puntos (1 punto por cada $1.000, 40 puntos = 1 sello, premio de 3 sellos = 120 puntos), así lo que sobra pasa a la siguiente compra y no se pierde ningún peso.
+  - Opcional: **máximo de sellos por compra** (por defecto sin límite).
+  - **Administración**: vista previa en vivo con lo que dan $40.000, $70.000, $100.000 y $120.000 y «el premio sale con $X en compras». El valor del sello debe ser múltiplo de los pesos por punto.
+  - **Mostrador**: antes de generar el código muestra cuántos puntos y sellos da la compra.
+  - **Cliente**: la tarjeta llena los sellos completos y pinta la parte del siguiente, con «1,75 sellos · 70 de 120 puntos · te faltan 50 puntos (2 compras de $40.000 o 1 de $50.000)». Guía, preguntas frecuentes, recordatorios, Seguimiento y Google Wallet hablan en sellos.
+  - Los sellos que los clientes ya tenían con la regla de sellos por compra conservan su valor (1 sello = 40 puntos), con su fecha de vencimiento y solo si «siguen contando» está activo.
+  - Dos columnas nuevas en `rules` (`stamp_value_cop`, `max_stamps_per_purchase`); los libros anteriores cargan sin cambios. Las demás reglas funcionan igual.
+
 ## 0.10.0 (2026-12-27)
 - **Portal del cliente más interactivo** (pensado primero para el celular):
   - Arriba, cuadros grandes de dos en dos: **Ver mi tarjeta**, **Mis premios**, **Cómo sumo** y **Preguntas** llevan a su parte de la pantalla; **Pagar** y **Escríbenos** aparecen solo si el negocio puso su enlace de pago o su WhatsApp. Siempre queda un número par de cuadros.

@@ -53,6 +53,27 @@ Después, en **Negocios** → **Enlace y QR para el chip NFC** vuelves a ver el 
 - En el mostrador escribes el valor de la compra y generas el código, igual que antes. Al entregar un premio eliges cuál se lleva el cliente y confirmas con tu PIN.
 - El cliente ve sus puntos y una barra por cada premio con lo que le falta.
 
+## Sellos según el valor de la compra (administrador)
+Sirve cuando una compra grande debe valer más que un sello. Ejemplo: 1 sello por cada $40.000 y 3 sellos = premio.
+- En **Administración → Negocio → Regla del premio** elige «Sellos según el valor de la compra».
+- Escribe el **valor de un sello** (también es la compra mínima), los **sellos para el premio**, el **premio** y los **pesos por punto** (normalmente 1.000). El valor del sello debe ser múltiplo de los pesos por punto (40.000 ÷ 1.000 = 40 puntos por sello).
+- Por dentro son puntos: cada $1.000 es 1 punto y 40 puntos son 1 sello. Así:
+
+  | Compra | Puntos | Sellos |
+  |---|---|---|
+  | $39.000 | 0 | no suma |
+  | $40.000 | 40 | 1 |
+  | $70.000 | 70 | 1,75 |
+  | $100.000 | 100 | 2,5 |
+  | $120.000 | 120 | 3 (premio de una vez) |
+
+  El premio cuesta 120 puntos, o sea, sale con $120.000 en compras. Tres compras de $70.000 suman 210 puntos: se entrega el premio y quedan 90 puntos (2,25 sellos) para el siguiente. Nunca se pierde un peso.
+- **Máximo de sellos por compra** (opcional): por defecto no hay límite. Si lo activas (por ejemplo 2), una compra de $120.000 suma solo 80 puntos (2 sellos) y nadie completa el premio con una sola compra.
+- Debajo del formulario ves la tarjeta de ejemplo y una tabla con lo que dan $40.000, $70.000, $100.000 y $120.000 antes de guardar.
+- Si antes tenías sellos por compra, los sellos que tus clientes ya tienen siguen valiendo: cada uno cuenta como 1 sello entero (40 puntos) con su misma fecha de vencimiento. Para eso deja marcada «Los sellos de versiones anteriores siguen contando» (Opciones avanzadas).
+- **Mostrador**: al escribir el valor de la compra ves cuánto suma antes de generar el código («Esta compra suma 70 puntos = 1,75 sellos»). El premio se entrega igual que siempre, con tu PIN.
+- **Cliente**: la tarjeta llena los sellos completos y pinta la parte del siguiente, con una línea como «1,75 sellos · 70 de 120 puntos · te faltan 50 puntos (2 compras de $40.000 o 1 de $50.000)».
+
 ## Tarjeta en el celular
 - **Android**: si SAVA activó Google Wallet, bajo la tarjeta aparece «Guardar en Google Wallet».
 - **iPhone**: el cliente abre el enlace en Safari, toca Compartir y «Agregar a pantalla de inicio».

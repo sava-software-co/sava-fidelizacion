@@ -18,6 +18,7 @@ from .models import Customer, LoyaltyRule, Redemption, Stamp
 from .phone import format_phone
 from .points import almost_there, expiring_within
 from .rules import expires_at, points_balance_of, valid_stamps
+from .stamp_value import format_stamps, missing_hint, stamp_hundredths
 
 DEFAULT_EXPIRY_WINDOW_DAYS = 7
 _MONTHS = (
@@ -142,6 +143,8 @@ def _points_message(
     expiring: int,
     expiring_on: datetime | None,
 ) -> str:
+    if rule.is_stamp_value:
+        return _stamp_value_message(kind, hello, rule, balance, expiring, expiring_on)
     tiers = rule.tier_list
     ready = [t for t in tiers if t.points <= balance]
     if kind is ReminderKind.PREMIO_LISTO:
@@ -161,6 +164,33 @@ def _points_message(
     return (
         f"{hello} Llevas {balance} puntos: te faltan {max(nxt.points - balance, 0)} para "
         f"{nxt.reward}. ¡Te esperamos!"
+    )
+
+
+def _stamp_value_message(
+    kind: ReminderKind,
+    hello: str,
+    rule: LoyaltyRule,
+    balance: int,
+    expiring: int,
+    expiring_on: datetime | None,
+) -> str:
+    pps = rule.points_per_stamp
+    have = format_stamps(balance, pps)
+    reward = rule.reward_description
+    if kind is ReminderKind.PREMIO_LISTO:
+        return f"{hello} Ya tienes {have}: ¡tu premio {reward} está listo! Pásate a reclamarlo."
+    if kind is ReminderKind.SELLOS_POR_VENCER:
+        if expiring_on is None:
+            raise ValueError("expiring_on is required for SELLOS_POR_VENCER.")
+        verb = "vence" if stamp_hundredths(expiring, pps) == 100 else "vencen"
+        return (
+            f"{hello} {format_stamps(expiring, pps)} de tu tarjeta {verb} el "
+            f"{spanish_date(expiring_on)}. Llevas {have}. Ven antes de esa fecha para no perderlos."
+        )
+    missing = max(rule.stamps_required - balance, 0)
+    return (
+        f"{hello} Llevas {have}: con {missing_hint(rule, missing)} ganas {reward}. ¡Te esperamos!"
     )
 
 

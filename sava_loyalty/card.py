@@ -18,29 +18,42 @@ def stamp_card_html(
     holder: str = "",
     new_index: int | None = None,
     logo: str | None = None,
+    partial: int = 0,
+    count: str = "",
+    note: str = "",
 ) -> str:
     """A loyalty card: stamps (filled vs empty), progress meter and the reward label.
 
     Animation is pure CSS (stamps pop in one after another, the next stamp pulses); every
     dynamic piece of text is escaped. ``color`` is the business accent color and ``logo`` its image
     (the card carries only the business brand; SAVA signs the page footer).
+
+    Stamps worth the purchase value use the extras: ``partial`` (0-99) fills that share of the next
+    stamp, ``count`` replaces the "filled/total" label ("1,75/3") and ``note`` goes under the stamps.
     """
     total = max(total, 1)
     filled = max(0, min(filled, total))
     accent = safe_color(color)
     r, g, b = rgb_triplet(accent)
     first_empty = filled if filled < total else -1
+    partial = max(0, min(int(partial), 99)) if filled < total else 0
     stamps = []
     for i in range(total):
         state = "filled" if i < filled else "empty"
         nxt = ' data-next="1"' if i == first_empty else ""
+        if i == first_empty and partial:
+            stamps.append(
+                f'<div class="sava-stamp" data-state="partial" data-next="1" '
+                f'style="--i:{i};--fill:{partial}%">{i + 1}</div>'
+            )
+            continue
         if i == new_index and state == "filled":
             nxt = ' data-new="1"'  # the stamp the customer just earned: bounces in with a glow
         mark = "✓" if state == "filled" else str(i + 1)
         stamps.append(
             f'<div class="sava-stamp" data-state="{state}"{nxt} style="--i:{i}">{mark}</div>'
         )
-    pct = round(filled * 100 / total)
+    pct = min(100, round((filled * 100 + partial) / total))
     head_title = escape(title) if title else "Tarjeta de fidelización"
     holder_html = f'<span class="sava-card-holder">{escape(holder)}</span>' if holder else ""
     logo_html = f'<img class="sava-card-logo" src="{escape(logo)}" alt="">' if logo else ""
@@ -51,10 +64,11 @@ def stamp_card_html(
         '<div class="sava-card-shine"></div>'
         '<div class="sava-card-head">'
         f'<span class="sava-card-title">{logo_html}{head_title}</span>'
-        f'<span class="sava-card-count">{filled}/{total}</span>'
+        f'<span class="sava-card-count">{escape(count) if count else f"{filled}/{total}"}</span>'
         "</div>"
         f'<div class="sava-stamps">{"".join(stamps)}</div>'
-        f'<div class="sava-meter" role="progressbar" aria-valuemin="0" aria-valuemax="{total}" '
+        + (f'<p class="sava-card-note">{escape(note)}</p>' if note else "")
+        + f'<div class="sava-meter" role="progressbar" aria-valuemin="0" aria-valuemax="{total}" '
         f'aria-valuenow="{filled}"><span style="--pct:{pct}%"></span></div>'
         '<div class="sava-card-foot">'
         f'<span class="sava-reward">🎁 {escape(reward)}</span>'

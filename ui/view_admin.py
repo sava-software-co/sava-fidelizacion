@@ -7,6 +7,7 @@ import streamlit as st
 import theme
 from sava_loyalty import html_blocks as blocks
 from sava_loyalty import reports
+from sava_loyalty import stamp_value as sv
 from sava_loyalty.card import points_card_html, stamp_card_html
 from sava_loyalty.exports import all_data_zip
 from sava_loyalty.models import Business
@@ -21,7 +22,7 @@ from ui.bootstrap import (
     two_pane,
 )
 from ui.borrado import render_customer_deletion
-from ui.components import code_generator
+from ui.components import code_generator, md_safe
 
 
 def render(ctx, business) -> None:
@@ -137,21 +138,24 @@ def render(ctx, business) -> None:
                 "Por visita (ej. corte de pelo)": "visit",
                 "Por compra (ej. perfumería)": "purchase",
                 "Puntos por compra, con premios por escalas": "points",
+                "Sellos según el valor de la compra": "stamp_value",
             }
             labels = list(types)
-            current = (
-                labels.index(next(k for k, v in types.items() if v == rule.rule_type))
-                if rule
-                else 0
-            )
+            kind = "stamp_value" if rule is not None and rule.is_stamp_value else None
+            kind = kind or (rule.rule_type if rule else None)
+            current = labels.index(next(k for k, v in types.items() if v == kind)) if rule else 0
             rule_label = st.radio("Tipo de regla", labels, index=current, horizontal=True)
             rule_type = types[rule_label]
-            if rule_type == "points":
+            if rule_type == "stamp_value":
+                fields = _stamp_value_rule_form(rule)
+            elif rule_type == "points":
                 fields = _points_rule_form(rule)
             else:
                 fields = _stamps_rule_form(rule, rule_type)
             section("Así la verá tu cliente")
-            if rule_type == "points":
+            if rule_type == "stamp_value":
+                _stamp_value_preview(ctx, business, fields)
+            elif rule_type == "points":
                 st.markdown(
                     points_card_html(
                         fields["_preview_points"],
@@ -183,6 +187,9 @@ def render(ctx, business) -> None:
                         "suma un sello."
                     )
             if st.button("Guardar regla", type="primary", width="stretch"):
+                if fields.get("_error"):
+                    st.error(md_safe(fields["_error"]))
+                    st.stop()
                 fields = {k: v for k, v in fields.items() if not k.startswith("_")}
                 try:
                     if rule is None:
@@ -296,6 +303,8 @@ def _stamps_rule_form(rule, rule_type: str) -> dict:
         "carry_over": carry,
         "cop_per_point": None,
         "tiers": "",
+        "stamp_value_cop": None,
+        "max_stamps_per_purchase": None,
     }
 
 
@@ -355,6 +364,132 @@ def _points_rule_form(rule) -> dict:
         "carry_over": carry,
         "cop_per_point": int(cop_per_point),
         "tiers": tiers_text,
+        "stamp_value_cop": None,
+        "max_stamps_per_purchase": None,
         "_preview_points": preview_points,
         "_preview_tiers": filled or [(1, "Premio")],
     }
+
+
+def _stamp_value_rule_form(rule) -> dict:
+    """Stamps worth the purchase value: one stamp per X pesos, bigger purchases add a share."""
+    same = rule is not None and rule.is_stamp_value
+    stamps_rule = rule is not None and not rule.is_points
+    st.caption(
+        "Cada compra del valor de un sello suma 1 sello, y una compra mayor suma la parte que "
+        "corresponde: con $40.000 por sello, una compra de $70.000 suma 1,75 sellos. Por dentro "
+        "son puntos, así ningún peso se pierde para la próxima compra."
+    )
+    if same:
+        value_default = int(rule.stamp_value_cop)
+    elif rule is not None and rule.rule_type == "purchase" and rule.min_purchase_cop:
+        value_default = int(rule.min_purchase_cop)
+    else:
+        value_default = 40_000
+    stamp_value = st.number_input(
+        "Valor de un sello (COP), también es la compra mínima",
+        min_value=1,
+        max_value=sv.MAX_STAMP_VALUE_COP,
+        step=1000,
+        value=value_default,
+    )
+    required = st.number_input(
+        "Sellos para el premio",
+        1,
+        sv.MAX_REWARD_STAMPS,
+        value=rule.reward_stamps if same else (rule.stamps_required if stamps_rule else 3),
+    )
+    reward = st.text_input(
+        "Premio",
+        value=rule.reward_description if (same or stamps_rule) else "",
+        max_chars=80,
+        placeholder="Ej.: producto gratis",
+    )
+    cop_per_point = st.number_input(
+        "Pesos de compra por cada punto (COP)",
+        min_value=1,
+        max_value=1_000_000,
+        step=100,
+        value=int(rule.cop_per_point) if same and rule.cop_per_point else sv.DEFAULT_COP_PER_POINT,
+        help="Con 1.000, una compra de $70.000 suma 70 puntos. Debe caber exacto en el valor "
+        "del sello (40.000 ÷ 1.000 = 40 puntos por sello).",
+    )
+    limit = st.checkbox(
+        "Poner un máximo de sellos por compra",
+        value=same and rule.max_stamps_per_purchase is not None,
+        help="Sin máximo, una compra grande puede completar el premio de una sola vez.",
+    )
+    max_stamps = None
+    if limit:
+        max_stamps = int(
+            st.number_input(
+                "Máximo de sellos por compra",
+                1,
+                sv.MAX_STAMPS_PER_PURCHASE,
+                value=int(rule.max_stamps_per_purchase)
+                if same and rule.max_stamps_per_purchase
+                else max(1, int(required) - 1),
+            )
+        )
+    expiry, carry = _expiry_inputs(rule, "sellos")
+    if stamps_rule:
+        st.caption(
+            "Los sellos que tus clientes ya tienen siguen valiendo: cada uno cuenta como 1 sello "
+            "entero, con su misma fecha de vencimiento."
+        )
+    try:
+        fields = sv.rule_fields(
+            stamp_value_cop=int(stamp_value),
+            stamps_for_reward=int(required),
+            reward=reward,
+            cop_per_point=int(cop_per_point),
+            max_stamps_per_purchase=max_stamps,
+        )
+        preview = sv.preview(
+            stamp_value_cop=int(stamp_value),
+            stamps_for_reward=int(required),
+            cop_per_point=int(cop_per_point),
+            max_stamps=max_stamps,
+        )
+    except ValueError as exc:
+        return {"_error": str(exc)}
+    fields.update(
+        min_hours_between_stamps=int(rule.min_hours_between_stamps) if rule else 0,
+        stamp_expiry_days=expiry,
+        carry_over=carry,
+        _preview=preview,
+    )
+    return fields
+
+
+def _stamp_value_preview(ctx, business, fields: dict) -> None:
+    """Live card and table: what 40.000 / 70.000 / 100.000 / 120.000 give."""
+    if fields.get("_error"):
+        st.warning(md_safe(fields["_error"]))
+        return
+    preview = fields["_preview"]
+    pps = preview.points_per_stamp
+    total = preview.reward_points // pps
+    sample = min(pps * 7 // 4, preview.reward_points)  # about 1,75 stamps
+    hundredths = sv.stamp_hundredths(sample, pps)
+    st.markdown(
+        stamp_card_html(
+            hundredths // 100,
+            total,
+            business.primary_color,
+            fields["reward_description"],
+            title=business.name,
+            logo=logo_src(ctx, business),
+            partial=hundredths % 100,
+            count=f"{sv.format_amount(hundredths)}/{total}",
+            note=f"{sample} de {preview.reward_points} puntos",
+        ),
+        unsafe_allow_html=True,
+    )
+    rows = [
+        (f"Compra de {format_cop(r.amount_cop)}", f"{r.points} puntos · {r.stamps}")
+        for r in preview.rows
+    ]
+    rows.append((f"Premio ({total} sellos)", f"{preview.reward_points} puntos"))
+    st.markdown(blocks.facts_html(rows), unsafe_allow_html=True)
+    st.caption(f"{preview.summary} Lo que sobra de cada compra queda para la siguiente.")

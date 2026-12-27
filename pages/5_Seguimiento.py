@@ -8,6 +8,7 @@ import streamlit as st
 
 from sava_loyalty import html_blocks as blocks
 from sava_loyalty import reminders
+from sava_loyalty import stamp_value as sv
 from ui.bootstrap import ADMIN, page_setup, render_footer, require_role
 
 PAGE_SIZE = 20
@@ -49,7 +50,7 @@ if rule is None:
 else:
     window = reminders.DEFAULT_EXPIRY_WINDOW_DAYS
     labels = reminders.POINTS_KIND_LABELS if rule.is_points else reminders.KIND_LABELS
-    unit = "puntos" if rule.is_points else "sellos"
+    unit = "puntos" if rule.is_points and not rule.is_stamp_value else "sellos"
     if rule.stamp_expiry_days is not None:
         window = st.select_slider(
             f"Avisar de {unit} que vencen en los próximos",
@@ -84,7 +85,10 @@ else:
         for r in visible[:shown]:
             key = f"{r.customer_id}:{r.kind}"
             detail = (
-                f"{r.phone_display} · {r.valid_stamps} puntos"
+                f"{r.phone_display} · "
+                f"{sv.format_stamps(r.valid_stamps, rule.points_per_stamp)} ({r.valid_stamps} puntos)"
+                if rule.is_stamp_value
+                else f"{r.phone_display} · {r.valid_stamps} puntos"
                 if r.is_points
                 else f"{r.phone_display} · {r.valid_stamps} de {r.stamps_required} sellos"
             )

@@ -7,6 +7,7 @@ from datetime import datetime, timedelta
 
 from .models import LoyaltyRule, Redemption, Stamp
 from .points import PointsBalance, points_for, replay_balance
+from .stamp_value import purchase_points
 
 
 def expires_at(stamp: Stamp, rule: LoyaltyRule) -> datetime | None:
@@ -63,9 +64,40 @@ def is_too_soon(last_stamp_at: datetime | None, rule: LoyaltyRule, now: datetime
     return allowed is not None and now < allowed
 
 
+def points_earned(rule: LoyaltyRule, amount_cop: int | None) -> int:
+    """Points a purchase earns under ``rule`` (0 for stamp rules, which count stamps instead)."""
+    if rule.is_stamp_value:
+        return purchase_points(
+            amount_cop,
+            cop_per_point=rule.cop_per_point or 0,
+            stamp_value_cop=rule.stamp_value_cop or 0,
+            max_stamps=rule.max_stamps_per_purchase,
+        )
+    if rule.is_points:
+        return points_for(amount_cop, rule.cop_per_point or 0)
+    return 0
+
+
 def eligible_point_stamps(stamps: Iterable[Stamp], rule: LoyaltyRule) -> list[Stamp]:
     """Stamps whose points count for ``rule`` (same version unless carry-over is on)."""
     return [s for s in stamps if s.points > 0 and (rule.carry_over or s.rule_id == rule.id)]
+
+
+def legacy_stamps(
+    stamps: Iterable[Stamp], redemptions: Iterable[Redemption], rule: LoyaltyRule
+) -> list[Stamp]:
+    """Stamps earned under an earlier stamps rule (no points) that no reward used yet.
+
+    When a business moves to stamps worth the purchase value, each of them keeps its value: one
+    stamp = ``rule.points_per_stamp`` points, from the day it was earned (so expiry still counts
+    from then). They only count when carry-over is on, like any earlier version.
+    """
+    consumed = {sid for r in redemptions for sid in r.stamp_id_list}
+    return [
+        s
+        for s in stamps
+        if s.points == 0 and s.id not in consumed and (rule.carry_over or s.rule_id == rule.id)
+    ]
 
 
 def points_balance_of(
@@ -75,6 +107,13 @@ def points_balance_of(
     now: datetime,
 ) -> PointsBalance:
     """Points balance of one customer under ``rule`` (shared by services, reminders, reports)."""
+    stamps = list(stamps)
+    redemptions = list(redemptions)
     earned = [(s.created_at, s.id, s.points) for s in eligible_point_stamps(stamps, rule)]
+    if rule.is_stamp_value:
+        earned += [
+            (s.created_at, s.id, rule.points_per_stamp)
+            for s in legacy_stamps(stamps, redemptions, rule)
+        ]
     spent = [(r.created_at, r.id, r.points_consumed) for r in redemptions if r.points_consumed > 0]
     return replay_balance(earned, spent, now, rule.stamp_expiry_days)
