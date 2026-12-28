@@ -156,11 +156,15 @@ def validate_pin(pin: str, label: str) -> str:
 
 
 def choose_pins(staff_pin: str | None = None, admin_pin: str | None = None) -> tuple[str, str]:
-    """The (staff, admin) pair: the ones given (validated), random for the rest; never equal."""
+    """The (staff, admin) pair: the ones given (validated), random for the rest.
+
+    SAVA may type the same PIN for both roles when a client asks for it. A generated PIN
+    never equals the other one.
+    """
     staff = validate_pin(staff_pin, "del mostrador") if staff_pin else None
     admin = validate_pin(admin_pin, "de administración") if admin_pin else None
-    if staff and admin and staff == admin:
-        raise TenantError("El PIN del mostrador y el de administración deben ser distintos.")
+    if staff and admin:
+        return staff, admin
     while True:
         staff_final = staff or generate_pin(STAFF_PIN_DIGITS)
         admin_final = admin or generate_pin(ADMIN_PIN_DIGITS)

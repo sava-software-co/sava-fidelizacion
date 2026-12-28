@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.13.1 (2026-12-28)
+- **Mismo PIN para los dos perfiles**: en «Negocios» (crear negocio o **Nuevos PIN**) SAVA puede escribir el mismo PIN para Mostrador y Administración cuando el cliente lo pida. Quien lo tenga entra a los dos. Si se deja alguno vacío, el generado sigue siendo distinto. No cambia los PIN ya guardados ni los del negocio principal (Secrets).
+
 ## 0.13.0 (2026-12-27)
 - **Sesión de 6 horas por perfil**: al entrar con el PIN, **Mostrador** y **Administración** quedan abiertos **6 horas** en ese dispositivo, aunque se recargue la página o se cierre la pestaña (antes una recarga pedía el PIN otra vez). Las 6 horas cuentan desde que se escribió el PIN, así que también es el máximo sin uso. La constante es `STAFF_SESSION_HOURS` en `sava_loyalty/staff_session.py`; el secret `session_hours` ya no se usa (si sigue en los Secrets, se ignora). La página «Negocios» de SAVA sigue en 2 horas y no se guarda al recargar.
 - **Seguridad de la sesión**: el navegador guarda solo una ficha firmada (HMAC-SHA256 con una llave sacada de `code_pepper`) con el enlace del negocio, el perfil, la hora de entrada y un número al azar; nunca el PIN ni un secreto, y nunca en la dirección. La firma está atada al PIN vigente (huella con llave), así que **cambiar el PIN, apagar el negocio o pedir PIN nuevos cierra las sesiones abiertas**. Una ficha de un negocio no abre otro y una de Mostrador no abre Administración. Cookie `SameSite=Lax`, `Secure` en https, `path=/` y `max-age` igual a la vida que le queda; tamaño y caracteres revisados antes de leerla; comparación en tiempo constante.

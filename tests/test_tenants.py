@@ -105,8 +105,6 @@ def test_chosen_pins_are_validated(directory: TenantDirectory) -> None:
             directory.create("Uno", "uno-1", staff_pin=bad)
     with pytest.raises(TenantError, match="administración"):
         directory.create("Uno", "uno-1", admin_pin="1234")
-    with pytest.raises(TenantError, match="distintos"):
-        directory.create("Uno", "uno-1", staff_pin="482913", admin_pin="482913")
     assert directory.others() == []  # nothing was created by the failed attempts
 
 
@@ -117,6 +115,15 @@ def test_generated_pin_never_equals_the_chosen_one(directory: TenantDirectory, m
     values = iter(["48291370", "71940362"])
     monkeypatch.setattr(tenants, "generate_pin", lambda digits: next(values))
     assert tenants.choose_pins(staff_pin="48291370") == ("48291370", "71940362")
+
+
+def test_same_pin_for_both_roles_when_typed_twice(directory: TenantDirectory) -> None:
+    made = directory.create("Uno", "uno-1", staff_pin="482913", admin_pin="482913")
+    assert made.staff_pin == made.admin_pin == "482913"
+    directory.reset_pins("uno-1", staff_pin="593018", admin_pin="593018")
+    for role in ("staff", "admin"):
+        assert directory.check_pin("uno-1", role, "593018")
+        assert not directory.check_pin("uno-1", role, "482913")
 
 
 def test_reset_with_chosen_pins(directory: TenantDirectory) -> None:

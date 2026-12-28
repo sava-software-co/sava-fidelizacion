@@ -152,7 +152,7 @@ for demo_kind, (demo_name, demo_slug) in DEMO_PRESETS.items():
                 key=f"preset_admin_{demo_kind}",
                 max_chars=12,
                 placeholder="Vacío = automático",
-                help="Solo números, de 6 a 12 dígitos. Distinto al del mostrador.",
+                help="Solo números, de 6 a 12 dígitos. Puede ser igual al del mostrador.",
             )
             if st.form_submit_button(f"Crear {demo_name}", type="primary", width="stretch"):
                 create_business(demo_name, demo_slug, demo_kind, preset_staff, preset_admin)
@@ -184,7 +184,7 @@ with st.form("new_business", clear_on_submit=False):
         "PIN de administración (opcional)",
         max_chars=12,
         placeholder="Vacío = automático",
-        help="Solo números, de 6 a 12 dígitos. Distinto al del mostrador.",
+        help="Solo números, de 6 a 12 dígitos. Puede ser igual al del mostrador.",
     )
     create = st.form_submit_button("Crear negocio", type="primary", width="stretch")
 if create:
