@@ -15,12 +15,7 @@ import streamlit as st
 from sava_loyalty import html_blocks as blocks
 from sava_loyalty import stamp_value as sv
 from sava_loyalty.services import RECEIPT_DISCLAIMER
-from ui.bootstrap import (
-    desk_only,
-    render_footer,
-    session_id,
-    two_pane,
-)
+from ui.bootstrap import render_footer, session_id
 from ui.components import code_generator, customer_preview, md_safe, rule_facts
 from ui.feedback import guard_save, notify_saved
 
@@ -38,8 +33,7 @@ def render(ctx, business) -> None:
         render_footer()
         st.stop()
 
-    main, side = two_pane()
-    with main, st.container(key="counter"):
+    with st.container(key="counter"):
         staff_label = st.text_input(
             "¿Quién atiende?",
             max_chars=40,
@@ -53,39 +47,19 @@ def render(ctx, business) -> None:
             _redeem(ctx, rule, staff_label)
         with tab_new:
             _new_customer(ctx)
-
-    with side, desk_only("mostrador"):
-        st.markdown(
-            '<div class="sava-panel soft"><div class="sava-h">Regla activa</div>'
-            f"{blocks.facts_html(rule_facts(rule))}</div>",
-            unsafe_allow_html=True,
-        )
-        st.markdown(
-            '<div class="sava-panel"><div class="sava-h">Así se usa</div>'
-            '<p class="sava-note"><b>🎟️ Sumar compra:</b> escribe el valor, genera el código y '
-            "díselo al cliente. Él lo escribe en su celular y la compra queda en su tarjeta.</p>"
-            '<p class="sava-note"><b>🎁 Entregar premio:</b> busca al cliente por su celular, '
-            "elige el premio y confírmalo con tu PIN.</p>"
-            '<p class="sava-note"><b>➕ Cliente nuevo:</b> regístralo tú si el cliente lo prefiere.'
-            '</p><p class="sava-note">Cada vez que algo se guarda sale el aviso '
-            "<b>«Cambio guardado»</b>.</p></div>",
-            unsafe_allow_html=True,
-        )
+        with st.expander("Regla activa"):
+            st.markdown(blocks.facts_html(rule_facts(rule)), unsafe_allow_html=True)
 
 
 def _earn(ctx, business, rule, staff_label: str) -> None:
     """🎟️ Sumar compra: the amount (if the rule uses it), the code, and what to tell the customer."""
     if rule.needs_amount:
-        _step(
-            1, "Escribe el valor de la compra", "Lo escribes tú; el cliente nunca digita el valor."
-        )
+        _step(1, "Escribe el valor de la compra", "Lo escribe solo el personal.")
     else:
-        _step(1, "Atiende al cliente", "Cada visita o compra suma 1 sello con un código nuevo.")
-    _step(2, "Genera el código", "Toca «Generar código»: sale grande y con su tiempo.")
+        _step(1, "Atiende al cliente", "Cada visita o compra suma 1 sello.")
+    _step(2, "Genera el código")
     code_generator(ctx, business, staff_label, key="mostrador")
-    _step(
-        3, "Díselo al cliente", "Lo escribe en su celular, en «Ver mi tarjeta», y suma al instante."
-    )
+    _step(3, "Díselo al cliente", "Lo escribe en «Ver mi tarjeta» y suma al instante.")
 
 
 def _redeem(ctx, rule, staff_label: str) -> None:

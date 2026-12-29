@@ -267,28 +267,17 @@ def code_generator(ctx: Context, business: Business, staff_label: str, *, key: s
     rule = ctx.service.get_active_rule()
     minimum = ""
     if rule is not None and rule.is_stamp_value:
-        minimum = (
-            " Escribe aquí el valor de la compra: cada "
-            f"<b>{html.escape(format_cop(rule.stamp_value_cop or 0))}</b> es 1 sello y lo que pase "
-            "suma la parte que corresponde. El cliente no tiene que digitar ningún valor."
-        )
+        value = html.escape(format_cop(rule.stamp_value_cop or 0))
+        minimum = f" Cada <b>{value}</b> es 1 sello; lo que pase suma su parte."
     elif rule is not None and rule.is_points:
-        minimum = (
-            " Escribe aquí el valor de la compra: cada "
-            f"<b>{html.escape(format_cop(rule.cop_per_point or 0))}</b> suma 1 punto y el cliente "
-            "no tiene que digitar ningún valor."
-        )
+        value = html.escape(format_cop(rule.cop_per_point or 0))
+        minimum = f" Cada <b>{value}</b> suma 1 punto."
     elif rule is not None and rule.rule_type == "purchase":
-        minimum = (
-            " Escribe aquí el valor de la compra: el código solo sale si es de "
-            f"<b>{html.escape(format_cop(rule.min_purchase_cop or 0))}</b> o más, y el cliente "
-            "no tiene que digitar ningún valor."
-        )
+        value = html.escape(format_cop(rule.min_purchase_cop or 0))
+        minimum = f" Solo sale si la compra es de <b>{value}</b> o más."
     st.markdown(
-        '<div class="sava-panel"><div class="sava-h">El cliente suma su sello desde su celular</div>'
-        f"Genera el código y díselo al cliente: lo escribe en <b>Ver mi tarjeta</b> y el sello "
-        f"cae al instante. Dura {int(business.code_ttl_minutes)} minutos y sirve una sola vez."
-        f"{minimum}</div>",
+        f'<p class="sava-note">El código dura {int(business.code_ttl_minutes)} minutos y sirve '
+        f"una sola vez.{minimum}</p>",
         unsafe_allow_html=True,
     )
     amount = None
@@ -411,29 +400,6 @@ def rule_facts(rule) -> list[tuple[str, str]]:
         else ("Vigencia de cada sello", "No vencen")
     )
     return facts
-
-
-def program_panel(ctx: Context, business: Business) -> None:
-    """Side panel for customers: the program in four facts and how to reach the business."""
-    rule = ctx.service.get_active_rule()
-    if rule is not None:
-        st.markdown(
-            '<div class="sava-panel soft"><div class="sava-h">Tu programa de fidelización</div>'
-            f"{blocks.facts_html(rule_facts(rule))}"
-            '<p class="sava-note" style="margin-top:10px">Pide tu código en el mostrador cada vez '
-            "que compres o te atiendan.</p></div>",
-            unsafe_allow_html=True,
-        )
-    contact_links(business)
-
-
-def contact_links(business: Business) -> None:
-    if business.whatsapp:
-        st.link_button(
-            "Escríbenos por WhatsApp",
-            f"https://wa.me/{business.whatsapp.lstrip('+')}",
-            width="stretch",
-        )
 
 
 def consent_block(business: Business) -> bool:

@@ -31,7 +31,9 @@ MAX_ACCENT_LUMINANCE = 0.6
 
 _BASE = """
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+/* Inter ships with the app (static/, OFL): no third-party request holds back the first paint */
+@font-face { font-family: 'Inter'; font-style: normal; font-weight: 100 900; font-display: swap;
+  src: url('app/static/inter-latin.woff2') format('woff2'); }
 :root {
   --bg: #FFFFFF; --soft: #F6F8FB; --text: #0F172A; --muted: #475569; --navy: #0D1117;
   --graphite: #1E232B; --blue-d: #1E40AF; --blue-l: #F1F4F9; --blue-s: #22C55E;
@@ -859,6 +861,78 @@ _COMPACT = """
 </style>
 """
 
+# 0.14: one centered column, calm and fast. Last block on purpose: it wins over the older ones.
+_SIMPLE = """
+<style>
+/* ---------- one centered column on computers and phones ---------- */
+[data-testid="stMainBlockContainer"] { max-width: 760px; margin: 0 auto; padding-left: 1rem;
+  padding-right: 1rem; animation: none; }
+/* ---------- nothing slides in: the page is readable as soon as it arrives ---------- */
+.sava-hero, .sava-hero-logo, .sava-panel, .sava-step, .sava-flow, .sava-flow-step, .sava-flow-bar span,
+.sava-qa, .sava-card, .sava-card-shine, .sava-meter span, .sava-nudge, .sava-nudge-bar span, .sava-prize,
+.sava-prize-bar span, .sava-person, .sava-kpi, .sava-footer, .sava-topbar-pill::before,
+.sava-stamp[data-state="filled"], .st-key-codebox, [data-testid="stTabs"] [role="tabpanel"],
+.st-key-viewswitch button[aria-checked="true"] { animation: none; }
+.sava-card-shine, .sava-hero::after { display: none; }
+.sava-panel:hover, .sava-step:hover, [data-testid="stMetric"]:hover { transform: none; }
+.sava-topbar, .st-key-viewswitch [data-testid="stButtonGroup"] > div {
+  backdrop-filter: none; -webkit-backdrop-filter: none; }
+/* ---------- compact headers ---------- */
+.sava-hero { padding: 20px 16px; gap: 8px; margin: 0 0 12px; }
+.sava-hero-logo, .sava-hero-logo:not(.sava-bird-wrap) { width: 104px; height: 104px; }
+.sava-hero-logo i { font-size: 2.2rem; }
+.sava-hero h1 { font-size: 1.9rem; }
+.sava-hero p { margin-top: .2rem; font-size: 1rem; }
+.sava-clientbar { padding: 12px 56px; margin: 0 0 10px; gap: 14px; }
+.sava-clientbar img, .sava-clientbar i { width: 54px; height: 54px; }
+.sava-clientbar i { font-size: 1.2rem; }
+.sava-clientbar b { font-size: 1.3rem; }
+/* "Actualizar": a round icon on the header's corner, so it takes no row of its own */
+[data-testid="stMainBlockContainer"] { position: relative; }
+[data-testid="stLayoutWrapper"]:has(> .st-key-refreshbar) { height: 0; margin-top: -1rem; }
+.st-key-refreshbar { position: absolute; top: 1.85rem; right: 1.85rem; width: auto; margin: 0; z-index: 5; }
+.st-key-refreshbar [data-testid^="stBaseButton"] { width: 36px; min-height: 36px; padding: 0; }
+.st-key-refreshbar [data-testid^="stBaseButton"] p { font-size: 0; }
+.st-key-refreshbar [data-testid="stIconMaterial"] { font-size: 1.25rem; margin: 0; }
+/* ---------- selector, session and tabs: centered, never cut off ---------- */
+.st-key-viewswitch { max-width: 100%; margin: 0 auto 10px; }
+[data-testid="stLayoutWrapper"]:has(> .st-key-sava_cookie) { display: none; }
+.st-key-viewswitch button { min-width: 0; padding-left: 4px; padding-right: 4px; }
+.st-key-sessionbar [data-testid="stHorizontalBlock"] { justify-content: center; align-items: center; gap: 12px; }
+.st-key-sessionbar [data-testid="stColumn"] { flex: 0 0 auto !important; width: auto !important; }
+.st-key-sessionbar [data-testid^="stBaseButton"] { min-height: 2.4rem; min-width: 6rem; }
+[data-testid="stTabs"] [role="tablist"] { flex-wrap: nowrap; overflow: visible; gap: 4px; }
+[data-testid="stTab"] { flex: 1 1 0; min-width: 0; padding: 8px 4px; }
+[data-testid="stTab"] p { white-space: normal; line-height: 1.2; text-align: center; }
+/* ---------- "Cómo sumo": three equal steps, inside the card ---------- */
+.sava-flow-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 0; }
+[data-testid="stMarkdownContainer"] ol.sava-flow-steps li { margin: 0; padding: 6px 4px; }
+/* ---------- smaller signature card ---------- */
+.sava-footer { margin-top: 18px; }
+.sava-brandcard { padding: 18px 18px 16px; gap: 16px; }
+.sava-brand-logo { width: 118px; }
+.sava-brand-name { font-size: 1.25rem; }
+.sava-footer-lema { font-size: .9rem; margin-top: 4px; }
+.sava-footer-links a.sava-btn { min-height: 44px; }
+@media (max-width: 640px) {
+  [data-testid="stMainBlockContainer"] { padding: .6rem .7rem 1.6rem; }
+  .sava-hero { padding: 14px 12px; margin-bottom: 10px; }
+  .sava-hero-logo, .sava-hero-logo:not(.sava-bird-wrap) { width: 80px; height: 80px; }
+  .sava-hero h1 { font-size: 1.45rem; }
+  .sava-hero p { font-size: .9rem; }
+  .sava-clientbar { padding: 10px 48px; }
+  .sava-clientbar img, .sava-clientbar i { width: 44px; height: 44px; }
+  .sava-clientbar b { font-size: 1.1rem; }
+  .st-key-refreshbar { top: 1.35rem; right: 1.35rem; }
+  .st-key-viewswitch button p { font-size: .86rem; }
+  [data-testid="stTab"] p { font-size: .84rem; white-space: normal; }
+  .sava-brandcard { padding: 18px 14px 14px; gap: 10px; align-items: center; text-align: center; }
+  .sava-brand-id { align-items: center; gap: 8px; }
+  .sava-footer-links { grid-template-columns: 1fr 1fr; gap: 8px; }
+}
+</style>
+"""
+
 _HIDE_SIDEBAR = """
 <style>
 [data-testid="stSidebar"], [data-testid="stSidebarCollapsedControl"],
@@ -886,5 +960,5 @@ def css(accent: str = ACCENT, *, hide_sidebar: bool = False) -> str:
     block += _CLIENT
     if color == ACCENT:  # SAVA itself: its own palette, no light-blue wash
         block += _SAVA
-    block += _COMPACT
+    block += _COMPACT + _SIMPLE
     return block + (_HIDE_SIDEBAR if hide_sidebar else "")

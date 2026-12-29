@@ -1,4 +1,4 @@
-"""Cliente view, compact for a ~390 px phone: one row of icon buttons, the card with its prizes
+"""Cliente view, one centered column, compact for a ~390 px phone: one row of icon buttons, the card with its prizes
 right under it, «Cómo sumo» as a three-step strip and only the 2-3 questions people ask most.
 
 Every text comes from ``sava_loyalty.guide`` (pure, tested); this module only lays it out. The
@@ -12,37 +12,30 @@ import streamlit as st
 
 from sava_loyalty import guide
 from sava_loyalty import html_blocks as blocks
-from ui.bootstrap import desk_only, section, two_pane
-from ui.components import phone_lookup, program_panel
+from ui.bootstrap import section
+from ui.components import phone_lookup
 
 
 def render(ctx, business) -> None:
     rule = ctx.service.get_active_rule()
-    main, side = two_pane()
-    with main:
-        tiles = guide.portal_tiles(business)
-        st.markdown(
-            blocks.quick_actions_html(
-                [(t.key, t.title, t.detail, t.url) for t in tiles], compact=True
-            ),
-            unsafe_allow_html=True,
-        )
-        _anchor(guide.CARD_ANCHOR)
-        progress = phone_lookup(ctx, business, key="inicio")
-        _anchor(guide.PRIZES_ANCHOR)
-        _prizes(rule, progress)
-    with side:
-        _anchor(guide.STEPS_ANCHOR)
-        section("Cómo sumo")
-        steps = [(s.title, s.detail) for s in guide.earn_steps(rule)]
-        st.markdown(blocks.flow_html(steps, guide.steps_done(progress)), unsafe_allow_html=True)
-        _anchor(guide.FAQ_ANCHOR)
-        section("Preguntas")
-        for question, answer in guide.faq(rule, business):
-            with st.expander(question):
-                st.markdown(blocks.answer_html(answer), unsafe_allow_html=True)
-        with desk_only("programa"):  # phones already have all of this above: keep them short
-            program_panel(ctx, business)
+    tiles = guide.portal_tiles(business)
+    st.markdown(
+        blocks.quick_actions_html([(t.key, t.title, t.detail, t.url) for t in tiles], compact=True),
+        unsafe_allow_html=True,
+    )
+    _anchor(guide.CARD_ANCHOR)
+    progress = phone_lookup(ctx, business, key="inicio")
+    _anchor(guide.PRIZES_ANCHOR)
+    _prizes(rule, progress)
+    _anchor(guide.STEPS_ANCHOR)
+    section("Cómo sumo")
+    steps = [(s.title, s.detail) for s in guide.earn_steps(rule)]
+    st.markdown(blocks.flow_html(steps, guide.steps_done(progress)), unsafe_allow_html=True)
+    _anchor(guide.FAQ_ANCHOR)
+    section("Preguntas")
+    for question, answer in guide.faq(rule, business):
+        with st.expander(question):
+            st.markdown(blocks.answer_html(answer), unsafe_allow_html=True)
 
 
 def _prizes(rule, progress) -> None:

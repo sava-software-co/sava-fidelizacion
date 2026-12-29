@@ -40,7 +40,8 @@ def test_brand_card_takes_a_readable_tone_of_the_business_color() -> None:
 def test_palette_and_type_follow_the_sava_website() -> None:
     css = theme.css()
     assert theme.NAVY == "#0D1117" and theme.ACCENT == "#1D4ED8"
-    assert "family=Inter" in css and "Poppins" not in css
+    assert "app/static/inter-latin.woff2" in css and "Poppins" not in css
+    assert "fonts.googleapis" not in css  # no third-party request before the first paint
     assert "#0D1117" in css and "#1E232B" in css and "#0B1F44" not in css
     assert "html { font-size: 17.5px; }" in css
 

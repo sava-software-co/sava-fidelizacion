@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.14.0 (2026-12-29)
+- **Google Wallet oculto en los negocios clientes**: ni el botón de la tarjeta ni la sección de Ajustes. Solo lo ve el programa propio de SAVA. El código y los datos no cambian.
+- **Una sola columna centrada** en computador y celular. Se quitan los paneles que repetían lo mismo («Tu programa de fidelización», «Así se usa», «Así lo usa el cliente»); la regla activa queda en el Mostrador dentro de un desplegable.
+- **Celular sin cortes**: los botones Cliente, Mostrador y Administración (ahora sin emoji), las pestañas y los tres pasos de «Cómo sumo» se ven completos.
+- **Más compacto**: encabezados y tarjeta de SAVA más pequeños, «Actualizar» es un botón redondo en la esquina y los textos del mostrador y del PIN son más cortos.
+- **Más ágil**: sin animaciones de entrada y con la letra Inter incluida en la app (`static/inter-latin.woff2`, licencia OFL), sin pedirla a Google Fonts.
+
 ## 0.13.1 (2026-12-28)
 - **Mismo PIN para los dos perfiles**: en «Negocios» (crear negocio o **Nuevos PIN**) SAVA puede escribir el mismo PIN para Mostrador y Administración cuando el cliente lo pida. Quien lo tenga entra a los dos. Si se deja alguno vacío, el generado sigue siendo distinto. No cambia los PIN ya guardados ni los del negocio principal (Secrets).
 
