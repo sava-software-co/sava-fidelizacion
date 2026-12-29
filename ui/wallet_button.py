@@ -1,6 +1,6 @@
 """ "Save to Google Wallet" button and the iPhone home-screen tip under the customer's card.
 
-The button only shows when the owner has set up the ``[google_wallet]`` section of the Streamlit
+The button only shows in SAVA's own program (never in a client business) when the owner has set up the ``[google_wallet]`` section of the Streamlit
 secrets (issuer account, service account and a public logo). Without it nothing is shown, so the
 app keeps working exactly as before.
 """
@@ -31,8 +31,13 @@ def wallet_section() -> dict:
         return {}
 
 
+def wallet_offered(ctx: Context) -> bool:
+    """Google Wallet is shown only in SAVA's own program, never to a client business."""
+    return ctx.tenant.is_default
+
+
 def render_wallet_options(ctx: Context, business: Business, progress: Progress) -> None:
-    section = wallet_section()
+    section = wallet_section() if wallet_offered(ctx) else {}
     slug = "" if ctx.tenant.is_default else ctx.tenant.slug
     try:
         config = wallet.WalletConfig.from_mapping(section)

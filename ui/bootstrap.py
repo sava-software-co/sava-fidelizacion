@@ -455,16 +455,6 @@ def render_brand(
     )
 
 
-def two_pane(ratio: tuple[float, float] = (1, 1)):
-    """Two equal, symmetric columns on computers; on phones Streamlit stacks them (main first)."""
-    return st.columns(ratio, gap="large")
-
-
-def desk_only(name: str):
-    """Container shown on computers and hidden on phones (keeps the phone view short)."""
-    return st.container(key=f"desk_only_{name}")
-
-
 def section(title: str) -> None:
     """Section title with the SAVA blue accent bar."""
     st.markdown(f'<div class="sava-section">{html.escape(title)}</div>', unsafe_allow_html=True)
@@ -491,7 +481,7 @@ def render_staff_nav() -> None:
 
 
 VIEW_PARAM = "vista"
-VIEWS = {"cliente": "👤 Cliente", "mostrador": "🧾 Mostrador", "admin": "⚙️ Administración"}
+VIEWS = {"cliente": "Cliente", "mostrador": "Mostrador", "admin": "Administración"}
 _NEXT_VIEW = "_next_view"
 
 
@@ -738,11 +728,7 @@ def require_role(ctx: Context, role: str, label: str) -> None:
         session_hours=staff_session.STAFF_SESSION_HOURS,
         check=lambda pin: ctx.check_pin(role, pin),
         limiter=ctx.pins,
-        hint=(
-            "Escribe tu PIN. La sesión queda abierta "
-            f"{staff_session.STAFF_SESSION_HOURS} horas en este dispositivo. "
-            "Si no tienes el PIN, pídelo a quien administra el negocio."
-        ),
+        hint=f"La sesión queda abierta {staff_session.STAFF_SESSION_HOURS} horas.",
         persist=_StaffCookie(
             slug, role, lambda signing: ctx.directory.session_fingerprint(slug, role, signing)
         ),

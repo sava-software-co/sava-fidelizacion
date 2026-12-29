@@ -14,6 +14,7 @@ from sava_loyalty.models import Business
 from sava_loyalty.repository import ExcelRepository
 from sava_loyalty.services import LoyaltyService
 from sava_loyalty.tenants import DEFAULT_SLUG, LocalBlobStore, Tenant, TenantDirectory
+from tests.test_ui_compact import _wallet, wallet_keys  # noqa: F401, F811 - fixture reused here
 
 ROOT = Path(__file__).resolve().parent.parent
 SECRETS = {"staff_pin": "1111", "admin_pin": "2222", "code_pepper": "pepper"}
@@ -290,3 +291,25 @@ def test_partition_is_off_by_default_and_never_applies_to_the_main_business(monk
     )  # main business: one file, as always
     client = bootstrap._build_repo(on, "data/negocios/a.xlsx")
     assert isinstance(client, PartitionedClient) and client.folder == "data/negocios/a"
+
+
+def test_client_business_never_shows_google_wallet(env, wallet_keys) -> None:  # noqa: F811
+    repo = ExcelRepository(env["dir"] / "negocios" / "tienda-dos.xlsx")
+    service = LoyaltyService(repo, system_clock, staff_pin="x", code_pepper="pepper")
+    service.create_rule(
+        repo.get_business(), rule_type="visit", stamps_required=5, reward_description="Regalo"
+    )
+    assert service.register_customer("Ana", "3009998877", True).ok
+    env["secrets"].update(_wallet(wallet_keys[0]))  # configured, and still hidden for clients
+    st.cache_resource.clear()
+
+    card = run("app.py", env, "tienda-dos")
+    card.text_input[0].set_value("3009998877")
+    next(b for b in card.button if b.key != "refresh_btn").click().run()
+    assert not card.exception
+    assert 'class="sava-card"' in _texts(card)
+    assert not any("Wallet" in e.proto.label for e in card.get("link_button"))
+
+    admin = _submit(run("pages/3_Admin.py", env, "tienda-dos"), env["made"].admin_pin)
+    options = list(admin.button_group(key="admin_section").options)
+    assert len(options) == 4 and not any("Wallet" in option for option in options)

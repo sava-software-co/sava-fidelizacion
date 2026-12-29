@@ -1,9 +1,9 @@
 """Administración view: Resumen, Código, Ajustes and Clientes.
 
-«Ajustes» is split into five short sections picked at the top (only one is drawn at a time, so the
+«Ajustes» is split into short sections picked at the top (only one is drawn at a time, so the
 phone screen stays short): Negocio, Regla del premio, Enlace y QR, Seguridad y PIN, and
-Google Wallet (Android). Each one opens with one plain sentence that says what it is for, and every
-save ends with the small «Cambio guardado» notice.
+Google Wallet (Android, only in SAVA's own program). Each one opens with one plain sentence that
+says what it is for, and every save ends with the small «Cambio guardado» notice.
 """
 
 from __future__ import annotations
@@ -28,12 +28,11 @@ from ui.bootstrap import (
     safe_page_link,
     save_logo,
     section,
-    two_pane,
 )
 from ui.borrado import render_customer_deletion
 from ui.components import code_generator, md_safe
 from ui.feedback import flash_saved, guard_save
-from ui.wallet_button import IPHONE_TIP, wallet_section
+from ui.wallet_button import IPHONE_TIP, wallet_offered, wallet_section
 
 TABS = ["Resumen", "🎟️ Código", "⚙️ Ajustes", "Clientes"]
 SECTIONS = {
@@ -111,21 +110,11 @@ def render(ctx, business) -> None:
                 "Primero guarda el negocio y la regla en ⚙️ Ajustes: después podrás generar códigos."
             )
         else:
-            code_left, code_right = two_pane()
-            with code_left:
-                code_generator(ctx, business, "Admin", key="admin")
-            with code_right:
-                st.markdown(
-                    '<div class="sava-panel soft"><div class="sava-h">Así lo usa el cliente</div>'
-                    '<p class="sava-note">1. Abre <b>Ver mi tarjeta</b> y escribe su celular.</p>'
-                    '<p class="sava-note">2. Escribe el código que le diste.</p>'
-                    '<p class="sava-note">3. El sello aparece en su tarjeta al instante.</p></div>',
-                    unsafe_allow_html=True,
-                )
+            code_generator(ctx, business, "Admin", key="admin")
 
     # ------------------------------------------------------------------ Ajustes
     with tab_settings, st.container(key="adminbox"):
-        chosen = _section_picker(business)
+        chosen = _section_picker(ctx, business)
         _hint(chosen)
         if chosen == "negocio":
             _business_section(ctx, business)
@@ -152,21 +141,24 @@ def render(ctx, business) -> None:
         render_customer_deletion(ctx)
 
 
-def _section_picker(business) -> str:
-    """Segmented control of the five settings sections; the business comes first when missing."""
+def _section_picker(ctx, business) -> str:
+    """Segmented control of the settings sections; the business comes first when missing."""
+    sections = dict(SECTIONS)
+    if not wallet_offered(ctx):
+        del sections["wallet"]
     if business is None:
         st.session_state[SECTION_KEY] = "negocio"
-    elif st.session_state.get(SECTION_KEY) not in SECTIONS:
+    elif st.session_state.get(SECTION_KEY) not in sections:
         st.session_state[SECTION_KEY] = st.session_state.get(f"{SECTION_KEY}_last", "negocio")
     chosen = st.segmented_control(
         "Sección de ajustes",
-        list(SECTIONS),
-        format_func=SECTIONS.get,
+        list(sections),
+        format_func=sections.get,
         key=SECTION_KEY,
         label_visibility="collapsed",
         width="stretch",
     )
-    if chosen not in SECTIONS:  # clicking the selected option again unselects it: keep it
+    if chosen not in sections:  # clicking the selected option again unselects it: keep it
         chosen = st.session_state.get(f"{SECTION_KEY}_last", "negocio")
     st.session_state[f"{SECTION_KEY}_last"] = chosen
     return chosen

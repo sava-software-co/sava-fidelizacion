@@ -432,7 +432,7 @@ def test_every_route_shows_the_view_selector(page, secrets) -> None:
     assert not at.exception
     selectors = [g for g in at.button_group if str(g.key).startswith("view_switch_")]
     assert len(selectors) == 1
-    assert list(selectors[0].options) == ["👤 Cliente", "🧾 Mostrador", "⚙️ Administración"]
+    assert list(selectors[0].options) == ["Cliente", "Mostrador", "Administración"]
 
 
 def test_nfc_route_can_switch_to_admin_and_asks_for_the_pin(secrets) -> None:
