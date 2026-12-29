@@ -27,7 +27,7 @@ class AppConfig:
     github_repo: str = ""
     github_path: str = "data/loyalty.xlsx"
     github_branch: str = "main"
-    master_pin: str = ""  # SAVA's own PIN for the "Negocios" page; defaults to admin_pin
+    master_pin: str = ""  # SAVA's own PIN for the "Negocios" page; empty keeps that page closed
     # Opt-in: businesses created with "Negocios" keep their data in monthly files (negocios/<slug>/) instead of
     # one workbook. The main business is never split. See docs/ARQUITECTURA_MULTINEGOCIO.md.
     github_partitioned: bool = False
@@ -72,9 +72,10 @@ class AppConfig:
         staff_pin, admin_pin = req("staff_pin"), req("admin_pin")
         if staff_pin == admin_pin:
             raise ConfigError("staff_pin y admin_pin deben ser distintos.")
-        master_pin = str(secrets.get("sava_master_pin", "") or "").strip() or admin_pin
-        if master_pin == staff_pin:
-            raise ConfigError("sava_master_pin no puede ser igual a staff_pin.")
+        master_pin = str(secrets.get("sava_master_pin", "") or "").strip()
+        if master_pin in (staff_pin, admin_pin):
+            # The demos share those PINs: with either of them anyone could change every client's PINs.
+            master_pin = ""
         return cls(
             staff_pin=staff_pin,
             admin_pin=admin_pin,

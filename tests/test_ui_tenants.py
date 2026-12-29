@@ -17,7 +17,12 @@ from sava_loyalty.tenants import DEFAULT_SLUG, LocalBlobStore, Tenant, TenantDir
 from tests.test_ui_compact import _wallet, wallet_keys  # noqa: F401, F811 - fixture reused here
 
 ROOT = Path(__file__).resolve().parent.parent
-SECRETS = {"staff_pin": "1111", "admin_pin": "2222", "code_pepper": "pepper"}
+SECRETS = {
+    "staff_pin": "1111",
+    "admin_pin": "2222",
+    "sava_master_pin": "9999",
+    "code_pepper": "pepper",
+}
 
 
 @pytest.fixture
@@ -114,7 +119,7 @@ def test_paused_business_is_closed(env) -> None:
 def test_negocios_page_is_for_sava_only_and_creates_a_business(env) -> None:
     at = _submit(run("pages/6_Negocios.py", env), "1111")  # staff PIN is not enough
     assert "PIN incorrecto" in _texts(at)
-    at = _submit(run("pages/6_Negocios.py", env), "2222")
+    at = _submit(run("pages/6_Negocios.py", env), "9999")
     assert not at.exception
     form = {t.label: t for t in at.text_input}
     form["Nombre del negocio"].set_value("Café Tres")
@@ -137,8 +142,18 @@ def _fill(at: AppTest, **fields: str) -> None:
         by_label[label].set_value(value)
 
 
-def test_negocios_creates_a_demo_with_chosen_pins(env) -> None:
+def test_negocios_rejects_the_admin_pin_and_stays_closed_without_its_own(env) -> None:
+    """The demos share the admin PIN: it must never open the page that changes every client's PINs."""
     at = _submit(run("pages/6_Negocios.py", env), "2222")
+    assert "PIN incorrecto" in _texts(at)
+    env["secrets"].pop("sava_master_pin", None)
+    st.cache_resource.clear()
+    at = run("pages/6_Negocios.py", env)
+    assert not at.text_input and "sava_master_pin" in _texts(at)
+
+
+def test_negocios_creates_a_demo_with_chosen_pins(env) -> None:
+    at = _submit(run("pages/6_Negocios.py", env), "9999")
     _fill(
         at,
         **{
@@ -168,7 +183,7 @@ def _preset_button(at: AppTest, label: str):
 
 
 def test_preset_buttons_create_the_two_named_demos(env) -> None:
-    at = _submit(run("pages/6_Negocios.py", env), "2222")
+    at = _submit(run("pages/6_Negocios.py", env), "9999")
     assert {b.label for b in at.button} >= {"Crear Perfumes Demo", "Crear Celulares Demo"}
     by_key = {t.key: t for t in at.text_input if t.key}
     by_key["preset_staff_perfumeria"].set_value("482913")
@@ -201,7 +216,7 @@ def test_preset_buttons_create_the_two_named_demos(env) -> None:
 
 
 def test_preset_cannot_be_created_twice(env) -> None:
-    at = _submit(run("pages/6_Negocios.py", env), "2222")
+    at = _submit(run("pages/6_Negocios.py", env), "9999")
     _preset_button(at, "Crear Perfumes Demo").click().run()
     next(b for b in at.button if b.label == "Ya los anoté").click().run()
     assert "Crear Perfumes Demo" not in {b.label for b in at.button}
@@ -210,7 +225,7 @@ def test_preset_cannot_be_created_twice(env) -> None:
 
 
 def test_negocios_creates_celulares_demo_and_rejects_weak_pins(env) -> None:
-    at = _submit(run("pages/6_Negocios.py", env), "2222")
+    at = _submit(run("pages/6_Negocios.py", env), "9999")
     _fill(at, **{"Nombre del negocio": "Tecno Plus", "PIN del mostrador (opcional)": "123456"})
     next(b for b in at.button if b.label == "Crear negocio").click().run()
     assert any("fácil de adivinar" in e.value for e in at.error)
@@ -233,7 +248,7 @@ def test_deep_links_open_the_right_business(env) -> None:
 
 
 def test_negocios_page_shows_one_link_per_business(env) -> None:
-    at = _submit(run("pages/6_Negocios.py", env), "2222")
+    at = _submit(run("pages/6_Negocios.py", env), "9999")
     address = next(t for t in at.text_input if t.label == "Dirección de la app")
     address.set_value("https://sava-fidelizacion.streamlit.app").run()
     assert not at.exception
@@ -243,7 +258,7 @@ def test_negocios_page_shows_one_link_per_business(env) -> None:
 
 
 def test_negocios_shows_github_capacity_and_warns_near_the_limit(env) -> None:
-    at = _submit(run("pages/6_Negocios.py", env), "2222")
+    at = _submit(run("pages/6_Negocios.py", env), "9999")
     assert any("Sin escrituras" in c.value for c in at.caption)
     from sava_loyalty.write_meter import WARN_AT
     from ui import bootstrap

@@ -18,7 +18,7 @@ from sava_loyalty.clock import (
 from sava_loyalty.config import AppConfig, ConfigError
 from sava_loyalty.money import format_cop
 from sava_loyalty.phone import InvalidPhoneError, format_phone, mask_phone, normalize_phone
-from sava_loyalty.sanitize import clean_text, csv_safe, is_http_url
+from sava_loyalty.sanitize import clean_text, csv_safe, is_http_url, is_payment_url
 from tests.conftest import FrozenClock
 
 
@@ -176,6 +176,32 @@ def test_config_defaults_and_flags() -> None:
 def test_config_errors(secrets: dict) -> None:
     with pytest.raises(ConfigError):
         AppConfig.from_mapping(secrets)
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"), [("", ""), ("2222", ""), ("1111", ""), (" 9999 ", "9999")]
+)
+def test_master_pin_never_falls_back_to_a_shared_pin(value: str, expected: str) -> None:
+    assert AppConfig.from_mapping({**GOOD, "sava_master_pin": value}).master_pin == expected
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "",
+        "http://savasoftware.streamlit.app/~/+/app/static/pagar.html",
+        "https://savasoftware.streamlit.app.evil.co/pagar.html",
+        "https://savasoftware.streamlit.app@evil.co/pagar.html",
+        "https://evil.co\\@savasoftware.streamlit.app/pagar.html",
+        "https://savasoftware.streamlit.app:8443/pagar.html",
+        "https://pagos-falsos.co/bre-b",
+    ],
+)
+def test_payment_link_only_to_pages_made_by_sava(url: str) -> None:
+    assert not is_payment_url(url)
+    assert is_payment_url(
+        "https://savasoftware.streamlit.app/~/+/app/static/pagar-aromaimperial.html"
+    )
 
 
 def test_config_accepts_pasted_json_key() -> None:

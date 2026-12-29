@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from urllib.parse import urlsplit
 
 _FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
 
@@ -26,6 +27,24 @@ def csv_safe(value: object) -> object:
 def is_http_url(value: str) -> bool:
     """True for plain http(s) URLs only (blocks javascript:, data:, etc.)."""
     return bool(re.fullmatch(r"https?://[^\s<>\"']+", value.strip(), flags=re.IGNORECASE))
+
+
+PAYMENT_HOSTS = frozenset({"savasoftware.streamlit.app", "olatata.streamlit.app"})
+
+
+def is_payment_url(value: str) -> bool:
+    """True only for a payment page published by SAVA, over https.
+
+    A business admin can edit this link; any other address could send customers' money elsewhere.
+    """
+    if not is_http_url(value) or "\\" in value:
+        return False
+    try:
+        parts = urlsplit(value.strip())
+        port = parts.port
+    except ValueError:
+        return False
+    return parts.scheme == "https" and parts.netloc.lower() in PAYMENT_HOSTS and port is None
 
 
 def mask_name(name: str) -> str:

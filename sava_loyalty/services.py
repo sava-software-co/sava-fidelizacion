@@ -46,7 +46,7 @@ from .rules import (
     points_earned,
     valid_stamps,
 )
-from .sanitize import clean_text
+from .sanitize import clean_text, is_payment_url
 from .stamp_value import format_stamps
 
 RECEIPT_DISCLAIMER = "Comprobante de fidelización, no es factura."
@@ -197,6 +197,10 @@ class LoyaltyService:
         return self._repo.get_rule(business.active_rule_id)
 
     def save_business(self, business: Business) -> None:
+        if business.payment_url and not is_payment_url(business.payment_url):
+            raise ValueError(
+                "El enlace de pago debe ser una página de pago hecha por SAVA. Pídela a SAVA Software."
+            )
         with self._lock:
             self._repo.save_business(business)
 

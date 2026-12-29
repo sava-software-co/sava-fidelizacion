@@ -760,7 +760,14 @@ def master_setup(title: str) -> Shared:
 
 
 def require_master(sh: Shared) -> None:
-    """Gate of the "Negocios" page: only SAVA (sava_master_pin, or admin_pin when unset)."""
+    """Gate of the "Negocios" page: only SAVA, with its own ``sava_master_pin`` (closed without it)."""
+    if not sh.config.master_pin:
+        st.error(
+            "Esta pantalla necesita su propio PIN maestro. En Streamlit: Manage app, Settings, Secrets, "
+            "agrega `sava_master_pin` con un PIN distinto al de mostrador y al de administración."
+        )
+        render_footer()
+        st.stop()
     _pin_gate(
         key="auth_master_at",
         role=MASTER,

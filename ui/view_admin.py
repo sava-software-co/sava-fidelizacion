@@ -185,7 +185,7 @@ def _business_section(ctx, b: Business | None) -> None:
         payment_url = st.text_input(
             "Enlace de pago (opcional, https://...)",
             value=b.payment_url if b else "",
-            help="Con él, tus clientes ven el botón «Pagar».",
+            help="Tu página de pago hecha por SAVA. Con ella, tus clientes ven el botón «Pagar».",
         )
         policy_url = st.text_input(
             "URL de la política de datos (opcional, https://...)",

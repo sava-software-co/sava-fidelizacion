@@ -12,7 +12,7 @@ from urllib.parse import quote
 
 from .models import Business, LoyaltyRule
 from .money import format_cop
-from .sanitize import is_http_url
+from .sanitize import is_payment_url
 from .stamp_value import earn_line, format_stamps, missing_hint, points_line, status_line
 
 if TYPE_CHECKING:  # services imports a lot; the guide only reads a Progress it is handed
@@ -30,7 +30,7 @@ class QuickAction:
 def quick_actions(business: Business) -> list[QuickAction]:
     """Shortcuts that this business has configured (payment link and WhatsApp), in that order."""
     actions: list[QuickAction] = []
-    if business.payment_url and is_http_url(business.payment_url):
+    if is_payment_url(business.payment_url):
         actions.append(QuickAction("pagar", "Pagar", "Con Bre-B en segundos", business.payment_url))
     if business.whatsapp:
         text = quote(f"Hola {business.name}, tengo una pregunta sobre mi tarjeta.", safe="")

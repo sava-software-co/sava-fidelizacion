@@ -93,6 +93,7 @@ Se hace una sola vez por cliente:
 ```toml
 staff_pin = "tu-pin-de-mostrador"
 admin_pin = "tu-pin-de-admin"            # distinto al anterior
+sava_master_pin = "pin-solo-de-sava"     # abre «Negocios»; distinto a los dos anteriores
 code_pepper = "una-frase-larga-y-aleatoria"
 storage_backend = "github"
 nfc_enabled = true
