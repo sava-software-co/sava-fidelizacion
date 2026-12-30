@@ -178,11 +178,10 @@ def test_config_errors(secrets: dict) -> None:
         AppConfig.from_mapping(secrets)
 
 
-@pytest.mark.parametrize(
-    ("value", "expected"), [("", ""), ("2222", ""), ("1111", ""), (" 9999 ", "9999")]
-)
-def test_master_pin_never_falls_back_to_a_shared_pin(value: str, expected: str) -> None:
-    assert AppConfig.from_mapping({**GOOD, "sava_master_pin": value}).master_pin == expected
+def test_old_master_pin_secret_is_ignored() -> None:
+    """Businesses and PINs are managed in SAVA Master; a leftover secret must not break the app."""
+    config = AppConfig.from_mapping({**GOOD, "sava_master_pin": "1111"})
+    assert not hasattr(config, "master_pin")
 
 
 @pytest.mark.parametrize(

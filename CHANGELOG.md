@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.15.0 (2026-12-29)
+- **Todo se administra desde SAVA Master**: se quita la pantalla «Negocios» y su PIN maestro. Crear negocios, cambiar PIN y pausar se hace en Master, sobre el mismo registro. Antes, quien supiera el PIN de administración de los demos podía cambiar los PIN de los clientes. Si el secret `sava_master_pin` existe, se ignora.
+- **Enlace de pago solo a páginas de SAVA**: el botón «Pagar» acepta únicamente `https` de `savasoftware.streamlit.app` y `olatata.streamlit.app`.
+- El nombre del negocio sale ya escrito la primera vez que se abre Administración.
+
 ## 0.14.0 (2026-12-29)
 - **Google Wallet oculto en los negocios clientes**: ni el botón de la tarjeta ni la sección de Ajustes. Solo lo ve el programa propio de SAVA. El código y los datos no cambian.
 - **Una sola columna centrada** en computador y celular. Se quitan los paneles que repetían lo mismo («Tu programa de fidelización», «Así se usa», «Así lo usa el cliente»); la regla activa queda en el Mostrador dentro de un desplegable.

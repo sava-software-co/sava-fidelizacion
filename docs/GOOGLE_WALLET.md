@@ -78,7 +78,7 @@ logo_url = "https://sava-fidelizacion.streamlit.app/app/static/sava-icon.png"
 - `origins`: la dirección de la app, solo `https://dominio`, sin rutas.
 - `card_base_url`: la misma dirección; con ella el pase lleva un QR y un enlace a la tarjeta del cliente.
 - `logo_url` y `[google_wallet.logos]`: Google exige un logo en una dirección pública `https`. El logo
-  que subes en «Negocios» vive en el repositorio privado y Google no lo puede leer, así que aquí va una
+  que subes en Administración vive en el repositorio privado y Google no lo puede leer, así que aquí va una
   dirección pública (por ejemplo, la imagen del negocio en la carpeta `static/` de la app).
 
 Pulsa **Save** y luego **Reboot app**. Si algo está mal escrito, la app te dice cuál campo revisar.

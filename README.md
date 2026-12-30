@@ -48,7 +48,7 @@ Ver `.streamlit/secrets.example.toml`. Obligatorios: `staff_pin`, `admin_pin` (d
 
 1. **Admin → Ajustes → Negocio**: nombre, logo, color, WhatsApp, enlace de pago (`https://…`) y URL de la política de datos. La vigencia del código está en **Ajustes → Seguridad y PIN**.
 2. **Admin → Ajustes → Regla del premio**: tipo (visita/compra), sellos requeridos, premio, compra mínima en COP, horas mínimas entre sellos, vigencia de sellos y si los sellos de versiones anteriores siguen contando.
-3. (Opcional) Para una demo, en la página **Negocios** (PIN maestro) crea el negocio eligiendo **Datos de ejemplo**: Barbería, Perfumería o Celulares y tecnología. Carga la regla, el premio y 6 clientes ficticios (`+573000000001`…). También puedes escribir los PIN del mostrador y de administración (solo números, 6 a 12 dígitos); si los dejas vacíos se generan solos. `scripts/seed_demo.py` hace lo mismo desde la terminal para desarrolladores.
+3. Crear negocios, cambiar los PIN y pausar se hace en **SAVA Master**. Los datos de ejemplo de una demo los carga `scripts/seed_demo.py`.
 
 ## Reglas de negocio
 
@@ -93,7 +93,6 @@ Se hace una sola vez por cliente:
 ```toml
 staff_pin = "tu-pin-de-mostrador"
 admin_pin = "tu-pin-de-admin"            # distinto al anterior
-sava_master_pin = "pin-solo-de-sava"     # abre «Negocios»; distinto a los dos anteriores
 code_pepper = "una-frase-larga-y-aleatoria"
 storage_backend = "github"
 nfc_enabled = true
