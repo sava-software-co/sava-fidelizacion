@@ -39,6 +39,12 @@ def test_bottle_fills_with_every_stamp(filled, pct):
     assert f'data-full="{1 if pct == 100 else 0}"' in card
 
 
+@pytest.mark.parametrize("total, cols", [(4, 4), (5, 5), (8, 4), (10, 5), (7, 5)])
+def test_seals_make_even_rows(total, cols):
+    card = bottle_card_html(1, total, "Perfume")
+    assert f"--cols:{cols}" in card and card.count("<li ") == total
+
+
 def test_card_extras_and_escaping():
     card = bottle_card_html(
         1,

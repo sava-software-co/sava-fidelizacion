@@ -116,6 +116,7 @@ def bottle_card_html(
         seals.append(
             f'<li data-state="{state}"{new} style="--i:{i}">{"✓" if i < filled else i + 1}</li>'
         )
+    per_row = 4 if total % 4 == 0 else 5  # full rows for 4, 5, 8, 10, 12...
     who = f'<span class="fr-holder">{escape(holder)}</span>' if holder else ""
     small = f"<small>{escape(note)}</small>" if note else ""
     return (
@@ -123,7 +124,7 @@ def bottle_card_html(
         f'<div class="fr-top">{_bottle_html(pct, logo)}<div class="fr-info">{who}'
         f'<b class="fr-count">{escape(count) if count else f"{filled}/{total}"}</b>'
         f'<span class="fr-unit">sellos</span>{small}</div></div>'
-        f'<ol class="fr-seals" role="progressbar" aria-valuemin="0" aria-valuemax="{total}" '
+        f'<ol class="fr-seals" style="--cols:{per_row}" role="progressbar" aria-valuemin="0" aria-valuemax="{total}" '
         f'aria-valuenow="{filled}">{"".join(seals)}</ol>'
         f'<p class="fr-reward"><span>Tu premio</span>{escape(reward)}</p></div>'
     )

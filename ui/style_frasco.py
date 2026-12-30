@@ -169,7 +169,7 @@ FRASCO = """
 .fr-holder { font-size: .95rem; font-weight: 600; color: var(--fr-mut); }
 .fr-count { font-size: 4.2rem; line-height: 1; font-weight: 800; }
 .fr-unit { font-size: .82rem; font-weight: 700; letter-spacing: .26em; text-transform: uppercase; }
-[data-testid="stMarkdownContainer"] ol.fr-seals, .fr-seals { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin: 20px 0 16px;
+[data-testid="stMarkdownContainer"] ol.fr-seals, .fr-seals { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; max-width: calc(var(--cols, 5) * 66px); margin: 20px auto 16px;
   padding: 0; list-style: none; }
 [data-testid="stMarkdownContainer"] ol.fr-seals li, .fr-seals li { display: grid; place-items: center; width: 54px; height: 54px; margin: 0;
   padding: 0; border: 2px dashed #8A8A91; border-radius: 50%; font-weight: 800; color: #6B6B72; }
