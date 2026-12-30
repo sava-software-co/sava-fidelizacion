@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.17.0 (2026-12-29)
+- **Estilo «frasco» con filos dorados y relieve**: borde dorado fino en el nombre, el logo, los botones, los sellos, el frasco y el tiquete del premio; sombras suaves y brillo de vidrio para que no se vea plano. El dorado va solo en líneas y en la tapa del frasco, nunca como fondo. La estructura, los textos y los demás negocios no cambian.
+
 ## 0.16.0 (2026-12-29)
 - **Estilo propio por negocio** (campo `style` del negocio, vacío = el de siempre). Primer estilo: **«frasco»**, para perfumerías: blanco y negro, títulos con serifa, tarjeta en forma de frasco de perfume que se llena con cada sello, pasos en vertical y premio como tiquete. Vive en `ui/style_frasco.py`; los negocios sin estilo no cambian en nada.
 

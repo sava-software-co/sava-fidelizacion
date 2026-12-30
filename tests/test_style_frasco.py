@@ -66,6 +66,7 @@ def test_only_this_look_changes_the_page():
     assert "fr-bottle" in theme.css("#0B0B0C", style=STYLE_BOTTLE)
     for color in ("#D3A840", "#1D4ED8"):
         assert "fr-bottle" not in theme.css(color)
+        assert "--fr-foil" not in theme.css(color)
         assert theme.css(color) == theme.css(color, style="")
     assert ".st-emotion-cache" not in theme.css(style=STYLE_BOTTLE)
     assert "__" not in theme.css(style=STYLE_BOTTLE)

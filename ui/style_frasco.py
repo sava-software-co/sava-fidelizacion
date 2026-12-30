@@ -1,5 +1,6 @@
 """Look "frasco" (perfume shops): black and white, serif titles and a bottle that fills up.
 
+Thin gold edges (letters, buttons, bottle) and soft shadows give it depth; gold never fills a surface.
 Goes on top of the shared layout (``theme.css``), so it only says what is different: a white label
 under a black band instead of a dark header, a text selector, round line icons, the stamp card drawn
 as a perfume bottle, a vertical list of steps and the prize as a ticket. Native selectors only.
@@ -34,7 +35,7 @@ FRASCO = """
 
 /* ---------- header: the logo hangs from a black band over a white label ---------- */
 .sava-hero { padding: 26px 18px 22px; gap: 14px; border: 1.5px solid var(--fr-ink); border-radius: 26px;
-  color: var(--fr-ink); background: linear-gradient(var(--fr-ink) 0 122px, #fff 122px); box-shadow: 0 14px 30px rgba(0,0,0,.09); }
+  color: var(--fr-ink); box-shadow: 0 14px 30px rgba(0,0,0,.09); }
 .sava-hero::before { content: ""; position: absolute; left: calc(50% - 4px); top: 100px; width: 8px; height: 8px; opacity: 0;
   border-radius: 50%; color: rgba(255,255,255,.75); animation: fr-mist 5s ease-out 1s infinite;
   background: none; box-shadow: -92px -22px 0 0, -112px -44px 0 2px, -128px -10px 0 1px, -146px -34px 0 -1px, -160px -56px 0 1px,
@@ -182,6 +183,84 @@ FRASCO = """
   text-align: center; font-weight: 700; color: var(--fr-ink); }
 .fr-reward span { display: block; margin-bottom: 2px; font-size: .76rem; letter-spacing: .22em; text-transform: uppercase; color: var(--fr-mut); }
 
+/* ---------- gold edges and depth: thin lines only, never a gold surface ---------- */
+[data-testid="stApp"] { --fr-gold: #B8892B;
+  --fr-foil: linear-gradient(115deg, #8A6A1F, #E9CF86 28%, #B8892B 50%, #F6E7B4 72%, #A67C22);
+  --fr-lift: 0 1px 2px rgba(0,0,0,.08), 0 8px 18px rgba(0,0,0,.08), 0 22px 44px rgba(0,0,0,.09);
+  background: radial-gradient(900px 520px at 50% -120px, #EFEDE8, transparent 70%), linear-gradient(#FCFBF9, #F4F3F0); }
+.sava-hero { --band: 122px; border: 0; box-shadow: var(--fr-lift), inset 0 0 0 1px rgba(0,0,0,.12);
+  background: var(--fr-foil) 0 var(--band) / 100% 2px no-repeat, linear-gradient(transparent var(--band), #fff 0),
+    radial-gradient(260px 120px at 50% 74px, #4A4A50, transparent 75%), linear-gradient(120deg, #0B0B0C, #232327 50%, #0B0B0C); }
+.sava-hero .sava-hero-logo { isolation: isolate; overflow: visible; }
+.sava-hero-logo img { border-radius: 50%; }
+.sava-hero .sava-hero-logo::before { content: ""; position: absolute; inset: -9px; z-index: -1; border-radius: 50%;
+  background: conic-gradient(#8A6A1F, #F6E7B4 12%, #B8892B 25%, #8A6A1F 40%, #F6E7B4 55%, #B8892B 70%, #E9CF86 85%, #8A6A1F);
+  animation: fr-turn 14s linear infinite; }
+.sava-hero-logo, .sava-hero-logo:not(.sava-bird-wrap) { box-shadow: 0 18px 34px rgba(0,0,0,.34); }
+.sava-hero .sava-eyebrow::before, .sava-hero .sava-eyebrow::after { height: 2px; background: var(--fr-foil); }
+[data-testid="stApp"] :is(.sava-hero h1, .fr-count) { -webkit-text-stroke: 1.8px #C79A3B; paint-order: stroke fill;
+  text-shadow: 0 3px 8px rgba(138,106,31,.28); }
+.sava-clientbar { border: 0; box-shadow: var(--fr-lift), inset 0 -2px 0 #C79A3B; }
+.sava-clientbar img, .sava-clientbar i { border: 2px solid #C79A3B; }
+
+.st-key-viewswitch button[aria-checked="true"] { position: relative; box-shadow: none; }
+.st-key-viewswitch button[aria-checked="true"]::after { content: ""; position: absolute; left: 12%; right: 12%; bottom: 0; height: 3px;
+  border-radius: 3px; background: var(--fr-foil); }
+.sava-quick[data-layout="row"] .sava-qa i, .sava-qa[data-k="whatsapp"] i, .sava-qa[data-in="1"] i { border-color: transparent;
+  background: linear-gradient(#fff, #F3F2EF) padding-box, linear-gradient(#D9D6CE, #A9A69D) border-box; box-shadow: 0 6px 14px rgba(0,0,0,.12); }
+.sava-quick[data-layout="row"] .sava-qa[data-k="pagar"] i, .sava-quick[data-layout="row"] .sava-qa:is(:hover, :focus-visible, :active) i {
+  border: 2px solid transparent; background: linear-gradient(160deg, #3A3A3E, #0B0B0C) padding-box, var(--fr-foil) border-box; }
+.sava-section::after { height: 2px; background: linear-gradient(90deg, #C79A3B, #EBD9A8 45%, transparent); }
+
+.sava-panel, [data-testid="stForm"], [data-testid="stMetric"], .sava-step, .sava-person, .sava-kpi, .sava-check-item,
+.sava-rank-item, .sava-qr, .sava-nudge { border: 1px solid #E2DFD8; background: linear-gradient(#fff, #FBFAF8); box-shadow: var(--fr-lift); }
+[data-testid="stTextInputRootElement"], [data-testid="stNumberInputContainer"] { border: 1.5px solid #8A8780 !important;
+  box-shadow: inset 0 2px 5px rgba(0,0,0,.07); }
+[data-testid="stTextInputRootElement"]:focus-within, [data-testid="stNumberInputContainer"]:focus-within {
+  border-color: var(--fr-gold) !important; box-shadow: 0 0 0 3px rgba(199,154,59,.22); }
+[data-testid^="stBaseButton-primary"], [data-testid^="stBaseButton-primary"]:hover { border: 2px solid transparent;
+  background: linear-gradient(180deg, #3A3A3E, #141416 46%, #0B0B0C) padding-box, var(--fr-foil) border-box;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 10px 22px rgba(0,0,0,.28); }
+[data-testid^="stBaseButton-primary"]::after { background: linear-gradient(115deg, transparent 34%, rgba(246,231,180,.42) 50%, transparent 66%); }
+[data-testid="stFormSubmitButton"] [data-testid^="stBaseButton-primary"] { animation: none; }
+[data-testid^="stBaseButton-secondary"] { border: 1.5px solid #8A8780; box-shadow: 0 4px 10px rgba(0,0,0,.07); }
+[data-testid^="stBaseButton-secondary"]:hover { border-color: #C79A3B; }
+.st-key-refreshbar [data-testid^="stBaseButton"] { border: 1.5px solid #C79A3B; }
+.st-key-codebox { border: 1.5px dashed #C79A3B; background: #fff; box-shadow: var(--fr-lift); }
+.sava-code-wrap { border: 2px solid transparent; background: linear-gradient(#fff, #fff) padding-box, var(--fr-foil) border-box; box-shadow: var(--fr-lift); }
+[data-testid="stTab"][aria-selected="true"] { box-shadow: inset 0 -3px 0 #C79A3B; }
+
+.sava-flow-step:not(:last-child)::before { background: linear-gradient(#C79A3B, #EBD9A8); }
+.sava-flow-step i, .sava-flow-step[data-state] i { border-color: #A9A69D; box-shadow: 0 6px 14px rgba(0,0,0,.1); }
+.sava-flow-step[data-state="now"] i, .sava-flow-step[data-state="done"] i { border: 2px solid transparent;
+  background: linear-gradient(160deg, #3A3A3E, #0B0B0C) padding-box, var(--fr-foil) border-box; }
+.sava-prize, .sava-prize[data-ready="1"] { position: relative; filter: drop-shadow(0 12px 18px rgba(0,0,0,.24)); }
+.sava-prize::after { content: ""; position: absolute; inset: 7px 20px; border: 1px solid rgba(233,207,134,.75); border-radius: 12px; pointer-events: none; }
+.sava-win, .sava-banner { border: 1.5px solid transparent;
+  background: radial-gradient(320px 120px at 50% 0, #3A3A3E, #0B0B0C 80%) padding-box, var(--fr-foil) border-box; }
+.sava-confetti i:nth-child(3n) { background: #E9CF86; }
+.sava-nudge-bar { box-shadow: inset 0 1px 3px rgba(0,0,0,.18); }
+.sava-nudge-bar span { background: linear-gradient(90deg, #0B0B0C 70%, #C79A3B); }
+
+.fr-cap { position: relative; box-shadow: inset 0 0 0 1px rgba(0,0,0,.35);
+  background: linear-gradient(90deg, #7A5C17, #F6E7B4 32%, #C79A3B 55%, #8A6A1F); }
+.fr-neck { border-color: #0B0B0C; background: linear-gradient(90deg, #DAD8D2, #fff 40%, #C9C6BE); }
+.fr-glass { border: 3px solid #0B0B0C; background: linear-gradient(100deg, #E9E7E2, #fff 38%, #DEDBD4);
+  box-shadow: 0 0 0 1.5px #C79A3B, 0 20px 30px rgba(0,0,0,.26), inset 0 -10px 18px rgba(0,0,0,.12); }
+.fr-glass::after { content: ""; position: absolute; left: 9px; top: 12px; bottom: 16px; width: 10px; border-radius: 10px;
+  background: linear-gradient(rgba(255,255,255,.75), rgba(255,255,255,.12)); }
+.fr-liquid { background: linear-gradient(90deg, #0B0B0C, #3A3A3E 40%, #0B0B0C); }
+.fr-liquid::before { background: #3A3A3E; box-shadow: 0 -2px 0 #E9CF86; }
+.fr-glass img { box-shadow: 0 0 0 2px #C79A3B, 0 6px 14px rgba(0,0,0,.35); }
+.fr-puff { color: #D9BB6C; }
+.fr-card { border: 0; background: linear-gradient(#fff, #FAF9F6); box-shadow: inset 0 0 0 7px #fff, inset 0 0 0 8px #DDBF78, var(--fr-lift); }
+[data-testid="stMarkdownContainer"] ol.fr-seals li { box-shadow: inset 0 2px 5px rgba(0,0,0,.08); }
+[data-testid="stMarkdownContainer"] ol.fr-seals li[data-state="next"] { border-color: #C79A3B; }
+[data-testid="stMarkdownContainer"] ol.fr-seals li[data-state="filled"] { border-color: transparent; box-shadow: 0 6px 12px rgba(0,0,0,.24);
+  background: __WHITE__ center / 28px no-repeat, linear-gradient(160deg, #3A3A3E, #0B0B0C) padding-box, var(--fr-foil) border-box; }
+.fr-reward, [data-testid="stMarkdownContainer"] p.fr-reward { border-top-color: #C79A3B; }
+@keyframes fr-turn { to { transform: rotate(360deg); } }
+
 @keyframes fr-fill { from { height: 0; } }
 @keyframes fr-demo { 0%, 8% { height: 6%; } 22%, 28% { height: 28%; } 42%, 48% { height: 52%; } 62%, 68% { height: 76%; }
   82%, 94% { height: 100%; } 100% { height: 6%; } }
@@ -192,7 +271,7 @@ FRASCO = """
 @keyframes fr-stamp { from { opacity: 0; transform: scale(2.1) rotate(-28deg); } }
 
 @media (max-width: 640px) {
-  .sava-hero { padding: 20px 14px 18px; background: linear-gradient(var(--fr-ink) 0 104px, #fff 104px); }
+  .sava-hero { padding: 20px 14px 18px; --band: 104px; }
   .sava-hero::before { top: 86px; }
   .sava-hero-logo, .sava-hero-logo:not(.sava-bird-wrap) { width: 152px; height: 152px; }
   .sava-hero h1 { font-size: 1.75rem; }
