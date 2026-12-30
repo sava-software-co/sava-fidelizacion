@@ -11,6 +11,7 @@ from PIL import Image
 
 MAX_BYTES = 2_000_000
 MAX_SIZE = (512, 512)
+SEAL_SIZE = (168, 168)
 FORMATS = ("PNG", "JPEG")
 STORED = "datos:"  # ``Business.logo_path`` = "datos:<version>": the image is in the data storage
 
@@ -43,6 +44,15 @@ def is_stored(logo_path: str) -> bool:
 def file_for(data_path: str) -> str:
     """``data/negocios/ana.xlsx`` -> ``data/negocios/ana-logo.png`` (each business only its own)."""
     return f"{data_path.removesuffix('.xlsx')}-logo.png"
+
+
+def seal(png: bytes) -> bytes:
+    """The logo at stamp size (sharp on a phone), light enough to travel with every card."""
+    img = Image.open(io.BytesIO(png), formats=("PNG",)).convert("RGBA")
+    img.thumbnail(SEAL_SIZE, Image.Resampling.LANCZOS)
+    out = io.BytesIO()
+    img.save(out, "PNG", optimize=True)
+    return out.getvalue()
 
 
 def data_uri(png: bytes) -> str:

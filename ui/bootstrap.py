@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import contextlib
 import dataclasses
 import hmac
@@ -156,6 +157,22 @@ def logo_src(ctx: Context, business: Business | None) -> str | None:
         return brand.image_src(brand.LOGO_WHITE) if src == brand.image_src(brand.ICON) else src
     with contextlib.suppress(Exception):
         return _stored_logo(source_fingerprint(), ctx.tenant.data_path, business.logo_path)
+    return None
+
+
+@st.cache_resource(show_spinner=False, max_entries=64)
+def _stored_seal(code_version: str, data_path: str, reference: str) -> str:
+    """The stored logo at stamp size, made once per version."""
+    uri = _stored_logo(code_version, data_path, reference)
+    return logos.data_uri(logos.seal(base64.b64decode(uri.partition(",")[2])))
+
+
+def seal_src(ctx: Context, business: Business | None) -> str | None:
+    """Logo for the stamps: only a business with its own logo has one; the others keep the check."""
+    if business is None or not logos.is_stored(business.logo_path or ""):
+        return None
+    with contextlib.suppress(Exception):
+        return _stored_seal(source_fingerprint(), ctx.tenant.data_path, business.logo_path)
     return None
 
 

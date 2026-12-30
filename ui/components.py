@@ -21,7 +21,7 @@ from sava_loyalty.money import format_cop
 from sava_loyalty.phone import InvalidPhoneError, normalize_phone
 from sava_loyalty.sanitize import is_http_url, mask_name
 from sava_loyalty.services import RECEIPT_DISCLAIMER, Progress
-from ui.bootstrap import Context, logo_src, session_id
+from ui.bootstrap import Context, logo_src, seal_src, session_id
 from ui.feedback import flash_saved, guard_save, notify_saved
 
 CONSENT_TEXT = (
@@ -61,10 +61,11 @@ def render_progress(
     *,
     new_index: int | None = None,
     logo: str | None = None,
+    seal: str | None = None,
 ) -> None:
     """The customer's card, reward state and the one next thing they should do."""
     if progress.is_stamp_value:
-        _render_stamp_value(progress, business, logo=logo, just_added=new_index)
+        _render_stamp_value(progress, business, logo=logo, seal=seal, just_added=new_index)
         return
     if progress.is_points:
         _render_points(progress, business, logo=logo, just_added=new_index)
@@ -85,6 +86,7 @@ def render_progress(
             holder=mask_name(progress.customer.first_name),
             new_index=new_index,
             logo=logo,
+            seal=seal,
         ),
         unsafe_allow_html=True,
     )
@@ -151,7 +153,12 @@ def _render_points(
 
 
 def _render_stamp_value(
-    progress: Progress, business: Business, *, logo: str | None, just_added: int | None
+    progress: Progress,
+    business: Business,
+    *,
+    logo: str | None,
+    seal: str | None,
+    just_added: int | None,
 ) -> None:
     """Stamps worth the purchase value: full stamps, the partial one and the points under it."""
     rule = progress.rule
@@ -172,6 +179,7 @@ def _render_stamp_value(
             rule.reward_description,
             holder=mask_name(progress.customer.first_name),
             logo=logo,
+            seal=seal,
             partial=hundredths % 100,
             count=f"{sv.format_amount(hundredths)}/{total}",
             note=f"{progress.points} de {rule.stamps_required} puntos",
@@ -479,7 +487,13 @@ def phone_lookup(
     new_index = st.session_state.pop(JUST_STAMPED, None)
     if st.session_state.pop(JUST_STAMPED + "_reward", False):
         st.balloons()
-    render_progress(progress, business, new_index=new_index, logo=logo_src(ctx, business))
+    render_progress(
+        progress,
+        business,
+        new_index=new_index,
+        logo=logo_src(ctx, business),
+        seal=seal_src(ctx, business),
+    )
     if progress.is_points or not progress.reward_available:
         code_entry(ctx, progress)
     from ui.wallet_button import render_wallet_options  # local import: avoids an import cycle

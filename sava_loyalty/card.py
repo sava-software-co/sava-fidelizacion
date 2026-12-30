@@ -8,6 +8,11 @@ from html import escape
 from .colors import ink_for, rgb_triplet, safe_color
 
 
+def _seal_style(seal: str | None) -> tuple[str, str]:
+    """Attribute and CSS variable that turn the earned stamps into the logo (sent only once)."""
+    return (' data-seal="1"', f"--seal:url('{escape(seal)}');") if seal else ("", "")
+
+
 def stamp_card_html(
     filled: int,
     total: int,
@@ -18,6 +23,7 @@ def stamp_card_html(
     holder: str = "",
     new_index: int | None = None,
     logo: str | None = None,
+    seal: str | None = None,
     partial: int = 0,
     count: str = "",
     note: str = "",
@@ -27,6 +33,8 @@ def stamp_card_html(
     Animation is pure CSS (stamps pop in one after another, the next stamp pulses); every
     dynamic piece of text is escaped. ``color`` is the business accent color and ``logo`` its image
     (the card carries only the business brand; SAVA signs the page footer).
+
+    ``seal`` is the logo at stamp size: with it, every earned stamp is the business logo.
 
     Stamps worth the purchase value use the extras: ``partial`` (0-99) fills that share of the next
     stamp, ``count`` replaces the "filled/total" label ("1,75/3") and ``note`` goes under the stamps.
@@ -59,6 +67,7 @@ def stamp_card_html(
     logo_html = f'<img class="sava-card-logo" src="{escape(logo)}" alt="">' if logo else ""
     size = 54 if total <= 10 else 42 if total <= 20 else 32
     style = f"--accent:{accent};--accent-rgb:{r}, {g}, {b};--accent-ink:{ink_for(accent)};--sz:{size}px;"
+    sealed, seal_css = _seal_style(seal)
     return (
         f'<div class="sava-card" style="{style}">'
         '<div class="sava-card-shine"></div>'
@@ -66,7 +75,7 @@ def stamp_card_html(
         f'<span class="sava-card-title">{logo_html}{head_title}</span>'
         f'<span class="sava-card-count">{escape(count) if count else f"{filled}/{total}"}</span>'
         "</div>"
-        f'<div class="sava-stamps">{"".join(stamps)}</div>'
+        f'<div class="sava-stamps"{sealed} style="{seal_css}">{"".join(stamps)}</div>'
         + (f'<p class="sava-card-note">{escape(note)}</p>' if note else "")
         + f'<div class="sava-meter" role="progressbar" aria-valuemin="0" aria-valuemax="{total}" '
         f'aria-valuenow="{filled}"><span style="--pct:{pct}%"></span></div>'
@@ -97,6 +106,7 @@ def bottle_card_html(
     holder: str = "",
     new_index: int | None = None,
     logo: str | None = None,
+    seal: str | None = None,
     partial: int = 0,
     count: str = "",
     note: str = "",
@@ -116,6 +126,7 @@ def bottle_card_html(
         seals.append(
             f'<li data-state="{state}"{new} style="--i:{i}">{"✓" if i < filled else i + 1}</li>'
         )
+    sealed, seal_css = _seal_style(seal)
     per_row = 4 if total % 4 == 0 else 5  # full rows for 4, 5, 8, 10, 12...
     who = f'<span class="fr-holder">{escape(holder)}</span>' if holder else ""
     small = f"<small>{escape(note)}</small>" if note else ""
@@ -124,7 +135,7 @@ def bottle_card_html(
         f'<div class="fr-top">{_bottle_html(pct, logo)}<div class="fr-info">{who}'
         f'<b class="fr-count">{escape(count) if count else f"{filled}/{total}"}</b>'
         f'<span class="fr-unit">sellos</span>{small}</div></div>'
-        f'<ol class="fr-seals" style="--cols:{per_row}" role="progressbar" aria-valuemin="0" aria-valuemax="{total}" '
+        f'<ol class="fr-seals"{sealed} style="{seal_css}--cols:{per_row}" role="progressbar" aria-valuemin="0" aria-valuemax="{total}" '
         f'aria-valuenow="{filled}">{"".join(seals)}</ol>'
         f'<p class="fr-reward"><span>Tu premio</span>{escape(reward)}</p></div>'
     )

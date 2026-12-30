@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.18.0 (2026-12-29)
+- **Sellos con el logo del negocio**: cada sello ganado muestra el logo que el negocio subió. Quien no tiene logo propio sigue con el chulo de siempre. La imagen viaja una sola vez por tarjeta, en tamaño de sello.
+- **Estilo «frasco» en negro, blanco y dorado**: portada toda negra con letras doradas y blancas, títulos, botones, sellos y perfume dorados. Los títulos sobre blanco usan un dorado más oscuro para que se lean bien.
+
 ## 0.17.0 (2026-12-29)
 - **Estilo «frasco» con filos dorados y relieve**: borde dorado fino en el nombre, el logo, los botones, los sellos, el frasco y el tiquete del premio; sombras suaves y brillo de vidrio para que no se vea plano. El dorado va solo en líneas y en la tapa del frasco, nunca como fondo. La estructura, los textos y los demás negocios no cambian.
 

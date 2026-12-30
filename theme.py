@@ -468,6 +468,10 @@ a.sava-footer-site:hover { color: #fff; text-decoration: underline; }
 .sava-footer-links a.sava-btn.wa { color: #06301A; }
 .sava-footer-links a.sava-btn.ig { background: linear-gradient(120deg, #6D28D9, #BE185D 60%, #C2410C); }
 
+/* ---------- stamps with the business logo (businesses with their own logo) ---------- */
+.sava-stamps[data-seal] .sava-stamp { width: calc(var(--sz, 54px) * 1.2); height: calc(var(--sz, 54px) * 1.2); }
+.sava-stamps[data-seal] .sava-stamp[data-state="filled"] { font-size: 0; border: 2px solid rgb(var(--accent-rgb));
+  background: var(--seal) center / cover no-repeat, #fff; }
 /* ---------- the stamp the customer just earned ---------- */
 .sava-stamp[data-new="1"] { border: 3px solid #FDE68A;
   background: radial-gradient(circle at 30% 25%, rgba(255,255,255,.6), transparent 45%), #F59E0B;

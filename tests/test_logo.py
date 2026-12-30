@@ -10,6 +10,7 @@ import streamlit as st
 from PIL import Image
 
 from sava_loyalty import logo as logos
+from sava_loyalty.card import bottle_card_html, stamp_card_html
 from sava_loyalty.models import Business
 from sava_loyalty.repository import ExcelRepository
 from tests.test_ui_tenants import _submit, env, run  # noqa: F401 - env is a fixture
@@ -68,3 +69,20 @@ def test_missing_logo_never_closes_the_page(env, monkeypatch) -> None:  # noqa: 
     st.cache_resource.clear()
     at = run("app.py", env, "tienda-dos")
     assert not at.exception and any("Tienda Dos" in m.value for m in at.markdown)
+
+
+def test_seal_is_a_light_copy_of_the_logo() -> None:
+    small = logos.seal(logos.prepare(_image(size=(900, 600))))
+    assert Image.open(io.BytesIO(small)).size == (168, 112)
+
+
+def test_earned_stamps_carry_the_logo_and_the_image_travels_once() -> None:
+    uri = "data:image/png;base64,QUJD"
+    for card in (
+        stamp_card_html(2, 4, "#D3A840", "Premio", seal=uri),
+        bottle_card_html(2, 4, "Premio", seal=uri),
+    ):
+        assert card.count(uri) == 1 and 'data-seal="1"' in card
+    for card in (stamp_card_html(2, 4, "#D3A840", "Premio"), bottle_card_html(2, 4, "Premio")):
+        assert "data-seal" not in card and "--seal" not in card
+    assert "x')" not in stamp_card_html(1, 4, "#D3A840", "Premio", seal="x')")

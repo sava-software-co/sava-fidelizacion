@@ -27,6 +27,7 @@ from ui.bootstrap import (
     logo_src,
     safe_page_link,
     save_logo,
+    seal_src,
     section,
 )
 from ui.borrado import render_customer_deletion
@@ -268,6 +269,7 @@ def _rule_section(ctx, business, rule) -> None:
                 fields["reward_description"] or "Premio",
                 title=business.name,
                 logo=logo_src(ctx, business),
+                seal=seal_src(ctx, business),
             ),
             unsafe_allow_html=True,
         )
@@ -630,6 +632,7 @@ def _stamp_value_preview(ctx, business, fields: dict) -> None:
             fields["reward_description"],
             title=business.name,
             logo=logo_src(ctx, business),
+            seal=seal_src(ctx, business),
             partial=hundredths % 100,
             count=f"{sv.format_amount(hundredths)}/{total}",
             note=f"{sample} de {preview.reward_points} puntos",

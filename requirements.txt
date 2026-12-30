@@ -7,4 +7,4 @@ pillow==13.0.0
 tzdata==2026.6
 segno==1.6.6
 PyJWT[crypto]==2.15.1
-# Reinicio de la app en Streamlit: 2026-12-29, filos dorados del estilo frasco
+# Reinicio de la app en Streamlit: 2026-12-29, sellos con logo y portada negra del estilo frasco
