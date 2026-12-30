@@ -209,6 +209,7 @@ def _business_section(ctx, b: Business | None) -> None:
                 active_rule_id=b.active_rule_id if b else "",
                 data_policy_url=policy_url.strip(),
                 code_ttl_minutes=b.code_ttl_minutes if b else 10,
+                style=b.style if b else "",
             )
             ctx.service.save_business(new)
         except ValueError as exc:

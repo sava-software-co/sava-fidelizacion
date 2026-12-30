@@ -384,7 +384,11 @@ def _start(title: str) -> tuple[Context, Business | None]:
         initial_sidebar_state="collapsed",
     )
     st.markdown(
-        theme.css(business.primary_color if business else theme.ACCENT, hide_sidebar=True),
+        theme.css(
+            business.primary_color if business else theme.ACCENT,
+            hide_sidebar=True,
+            style=business.style if business else "",
+        ),
         unsafe_allow_html=True,
     )
     show_flash()  # the «Cambio guardado» left by a save that redrew the page
@@ -412,7 +416,7 @@ def _chrome(
                 business,
                 logo=logo_src(ctx, business),
                 tagline=tagline or _rule_tagline(ctx),
-                eyebrow=eyebrow or "Programa de fidelidad",
+                eyebrow=eyebrow or guide.eyebrow(business),
                 slot=header,
             )
         elif require_business:

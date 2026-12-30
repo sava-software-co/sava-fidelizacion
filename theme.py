@@ -14,6 +14,7 @@ All animation is CSS-only and switched off under ``prefers-reduced-motion``.
 from __future__ import annotations
 
 from sava_loyalty.colors import ink_for, on_dark, relative_luminance, rgb_triplet, safe_color
+from ui.style_frasco import FRASCO
 
 BG = "#FFFFFF"
 SURFACE = "#F6F8FB"
@@ -947,8 +948,13 @@ def chrome_accent(accent: str) -> str:
     return ACCENT if relative_luminance(color) > MAX_ACCENT_LUMINANCE else color
 
 
-def css(accent: str = ACCENT, *, hide_sidebar: bool = False) -> str:
-    """Full style block for a page. ``accent`` tints the stamps and primary actions."""
+# Own look of a business (``Business.style``), on top of the shared layout.
+_STYLES = {"frasco": FRASCO}
+
+
+def css(accent: str = ACCENT, *, hide_sidebar: bool = False, style: str = "") -> str:
+    """Full style block for a page. ``accent`` tints the stamps and primary actions; ``style`` is
+    the business's own look (empty: the standard one)."""
     color = chrome_accent(accent)
     r, g, b = rgb_triplet(color)
     block = (
@@ -960,5 +966,5 @@ def css(accent: str = ACCENT, *, hide_sidebar: bool = False) -> str:
     block += _CLIENT
     if color == ACCENT:  # SAVA itself: its own palette, no light-blue wash
         block += _SAVA
-    block += _COMPACT + _SIMPLE
+    block += _COMPACT + _SIMPLE + _STYLES.get(style, "")
     return block + (_HIDE_SIDEBAR if hide_sidebar else "")

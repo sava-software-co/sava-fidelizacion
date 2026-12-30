@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 from urllib.parse import quote
 
-from .models import Business, LoyaltyRule
+from .models import STYLE_BOTTLE, Business, LoyaltyRule
 from .money import format_cop
 from .sanitize import is_payment_url
 from .stamp_value import earn_line, format_stamps, missing_hint, points_line, status_line
@@ -43,6 +43,19 @@ def quick_actions(business: Business) -> list[QuickAction]:
             )
         )
     return actions
+
+
+def eyebrow(business: Business) -> str:
+    """Short line over the business name on the customer screen."""
+    return "Llena Tu Frasco" if business.style == STYLE_BOTTLE else "Programa de fidelidad"
+
+
+def bottle_line(rule: LoyaltyRule | None) -> str:
+    """What the bottle means, before the customer opens the card (empty: this rule has no stamps)."""
+    if rule is None or (rule.is_points and not rule.is_stamp_value):
+        return ""
+    total = rule.reward_stamps if rule.is_stamp_value else rule.stamps_required
+    return f"Cada sello llena tu frasco. Con {_stamps_word(total)}, reclamas tu premio."
 
 
 TOPICS = ("Cómo sumo", "Mis premios", "Mis datos")

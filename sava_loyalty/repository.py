@@ -29,6 +29,7 @@ TABLES: dict[str, list[str]] = {
         "active_rule_id",
         "data_policy_url",
         "code_ttl_minutes",
+        "style",
     ],
     "rules": [
         "id",

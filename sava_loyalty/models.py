@@ -19,6 +19,9 @@ from .stamp_value import MAX_REWARD_STAMPS, MAX_STAMPS_PER_PURCHASE, points_per_
 RuleType = Literal["visit", "purchase", "points"]
 RULE_TYPES: tuple[str, ...] = ("visit", "purchase", "points")
 HEX_COLOR_LEN = 7
+# Looks of the program besides the standard one (""). Each has its own stylesheet and card.
+STYLE_BOTTLE = "frasco"  # perfume shops: the card is a bottle that fills up with every stamp
+STYLES: tuple[str, ...] = ("", STYLE_BOTTLE)
 
 
 def new_id(prefix: str) -> str:
@@ -92,8 +95,11 @@ class Business(RowMixin):
     active_rule_id: str = ""
     data_policy_url: str = ""
     code_ttl_minutes: int = 10
+    style: str = ""
 
     def __post_init__(self) -> None:
+        if self.style not in STYLES:  # an unknown look never breaks the page: standard one
+            object.__setattr__(self, "style", "")
         name = clean_text(self.name, max_len=60)
         if not name:
             raise ValueError("El nombre del negocio es obligatorio.")

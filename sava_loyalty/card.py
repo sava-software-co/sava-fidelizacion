@@ -78,6 +78,62 @@ def stamp_card_html(
     )
 
 
+def _bottle_html(percent: int, logo: str | None) -> str:
+    """A perfume bottle filled up to ``percent``, with the business logo as its label (CSS only)."""
+    label = f'<img src="{escape(logo)}" alt="">' if logo else ""
+    return (
+        '<div class="fr-bottle" aria-hidden="true"><span class="fr-puff"></span>'
+        '<span class="fr-cap"></span><span class="fr-neck"></span>'
+        f'<div class="fr-glass"><span class="fr-liquid" style="--pct:{percent}%"></span>{label}</div>'
+        "</div>"
+    )
+
+
+def bottle_card_html(
+    filled: int,
+    total: int,
+    reward: str,
+    *,
+    holder: str = "",
+    new_index: int | None = None,
+    logo: str | None = None,
+    partial: int = 0,
+    count: str = "",
+    note: str = "",
+) -> str:
+    """The card of the "frasco" look: a perfume bottle that fills up with every stamp.
+
+    Same inputs as ``stamp_card_html``; every dynamic piece of text is escaped.
+    """
+    total = max(total, 1)
+    filled = max(0, min(filled, total))
+    partial = max(0, min(int(partial), 99)) if filled < total else 0
+    pct = min(100, round((filled * 100 + partial) / total))
+    seals = []
+    for i in range(total):
+        state = "filled" if i < filled else "next" if i == filled else "empty"
+        new = ' data-new="1"' if i == new_index and state == "filled" else ""
+        seals.append(
+            f'<li data-state="{state}"{new} style="--i:{i}">{"✓" if i < filled else i + 1}</li>'
+        )
+    who = f'<span class="fr-holder">{escape(holder)}</span>' if holder else ""
+    small = f"<small>{escape(note)}</small>" if note else ""
+    return (
+        f'<div class="fr-card" data-full="{1 if pct == 100 else 0}">'
+        f'<div class="fr-top">{_bottle_html(pct, logo)}<div class="fr-info">{who}'
+        f'<b class="fr-count">{escape(count) if count else f"{filled}/{total}"}</b>'
+        f'<span class="fr-unit">sellos</span>{small}</div></div>'
+        f'<ol class="fr-seals" role="progressbar" aria-valuemin="0" aria-valuemax="{total}" '
+        f'aria-valuenow="{filled}">{"".join(seals)}</ol>'
+        f'<p class="fr-reward"><span>Tu premio</span>{escape(reward)}</p></div>'
+    )
+
+
+def bottle_intro_html(text: str, logo: str | None = None) -> str:
+    """The bottle on the first screen, before the customer types the phone: it fills by itself."""
+    return f'<div class="fr-intro">{_bottle_html(100, logo)}<p>{escape(text)}</p></div>'
+
+
 def points_card_html(
     points: int,
     tiers: Sequence[tuple[int, str]],

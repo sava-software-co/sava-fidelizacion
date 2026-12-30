@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.16.0 (2026-12-29)
+- **Estilo propio por negocio** (campo `style` del negocio, vacío = el de siempre). Primer estilo: **«frasco»**, para perfumerías: blanco y negro, títulos con serifa, tarjeta en forma de frasco de perfume que se llena con cada sello, pasos en vertical y premio como tiquete. Vive en `ui/style_frasco.py`; los negocios sin estilo no cambian en nada.
+
 ## 0.15.0 (2026-12-29)
 - **Todo se administra desde SAVA Master**: se quita la pantalla «Negocios» y su PIN maestro. Crear negocios, cambiar PIN y pausar se hace en Master, sobre el mismo registro. Antes, quien supiera el PIN de administración de los demos podía cambiar los PIN de los clientes. Si el secret `sava_master_pin` existe, se ignora.
 - **Enlace de pago solo a páginas de SAVA**: el botón «Pagar» acepta únicamente `https` de `savasoftware.streamlit.app` y `olatata.streamlit.app`.

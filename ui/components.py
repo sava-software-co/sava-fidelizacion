@@ -9,9 +9,14 @@ import streamlit as st
 from sava_loyalty import guide
 from sava_loyalty import html_blocks as blocks
 from sava_loyalty import stamp_value as sv
-from sava_loyalty.card import points_card_html, stamp_card_html
+from sava_loyalty.card import (
+    bottle_card_html,
+    bottle_intro_html,
+    points_card_html,
+    stamp_card_html,
+)
 from sava_loyalty.clock import format_bogota
-from sava_loyalty.models import Business
+from sava_loyalty.models import STYLE_BOTTLE, Business
 from sava_loyalty.money import format_cop
 from sava_loyalty.phone import InvalidPhoneError, normalize_phone
 from sava_loyalty.sanitize import is_http_url, mask_name
@@ -41,6 +46,15 @@ def _reraise_unless_not_found(exc: LookupError) -> None:
         raise exc
 
 
+def _stamp_card(business: Business, filled: int, total: int, reward: str, **extras) -> str:
+    """The stamp card in the look of the business."""
+    if business.style == STYLE_BOTTLE:
+        return bottle_card_html(filled, total, reward, **extras)
+    return stamp_card_html(
+        filled, total, business.primary_color, reward, title=business.name, **extras
+    )
+
+
 def render_progress(
     progress: Progress,
     business: Business,
@@ -63,12 +77,11 @@ def render_progress(
             unsafe_allow_html=True,
         )
     st.markdown(
-        stamp_card_html(
+        _stamp_card(
+            business,
             progress.filled,
             progress.stamps_required,
-            business.primary_color,
             reward,
-            title=business.name,
             holder=mask_name(progress.customer.first_name),
             new_index=new_index,
             logo=logo,
@@ -152,12 +165,11 @@ def _render_stamp_value(
     hundredths = sv.stamp_hundredths(progress.points, pps)
     total = rule.reward_stamps
     st.markdown(
-        stamp_card_html(
+        _stamp_card(
+            business,
             hundredths // 100,
             total,
-            business.primary_color,
             rule.reward_description,
-            title=business.name,
             holder=mask_name(progress.customer.first_name),
             logo=logo,
             partial=hundredths % 100,
@@ -409,6 +421,15 @@ def consent_block(business: Business) -> bool:
     return st.checkbox("Acepto el tratamiento de mis datos personales", key="consent")
 
 
+def _card_intro(ctx: Context, business: Business) -> None:
+    """Looks with their own card show it before the customer types the phone."""
+    if business.style != STYLE_BOTTLE:
+        return
+    line = guide.bottle_line(ctx.service.get_active_rule())
+    if line:
+        st.markdown(bottle_intro_html(line, logo_src(ctx, business)), unsafe_allow_html=True)
+
+
 def phone_lookup(
     ctx: Context, business: Business, key: str, *, allow_register: bool = True
 ) -> Progress | None:
@@ -419,6 +440,7 @@ def phone_lookup(
     state_key = ACTIVE_PHONE
     phone = st.session_state.get(state_key)
     if not phone:
+        _card_intro(ctx, business)
         with st.form(f"phone_form_{key}"):
             typed = st.text_input(
                 "Tu celular",

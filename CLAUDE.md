@@ -19,6 +19,9 @@
   quedan contadas.
 - La partición por mes (`github_partitioned`) es opcional, nunca toca al negocio principal y no se apaga una vez activada.
 - Una base que no se pudo leer nunca se trata como vacía: se levanta `GitHubError` y no se guarda encima.
+- Dos clientes no deben parecerse: cambiar solo color y logo no basta. Cada uno puede tener su estilo (`Business.style`):
+  se agrega a `STYLES` en `models.py`, su hoja en `ui/style_<nombre>.py` y se registra en `theme._STYLES`. Un estilo
+  nunca cambia a los demás negocios (hay prueba) y no lleva nombres de clientes en el código.
 - Pasos exactos y cifras medidas: `docs/ARQUITECTURA_MULTINEGOCIO.md`.
 
 | Cuando Joseph diga… | Qué hacer |
