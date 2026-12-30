@@ -354,3 +354,13 @@ def test_business_validation(fields) -> None:
 def test_business_normalizes() -> None:
     b = Business(id="b", name="  Mi   Barbería ", primary_color="#aabbcc", whatsapp="300 111 2222")
     assert (b.name, b.primary_color, b.whatsapp) == ("Mi Barbería", "#AABBCC", "+573001112222")
+
+
+def test_payment_link_outside_sava_is_never_saved(clock) -> None:
+    repo = InMemoryRepository()
+    svc = LoyaltyService(repo, clock, staff_pin="x", code_pepper="y")
+    with pytest.raises(ValueError, match="hecha por SAVA"):
+        svc.save_business(
+            Business(id="b", name="Café", payment_url="https://pagos-falsos.co/bre-b")
+        )
+    assert repo.get_business() is None

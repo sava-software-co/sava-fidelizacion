@@ -174,7 +174,9 @@ def _detected_base_url() -> str:
 
 def _business_section(ctx, b: Business | None) -> None:
     with st.form("business_form"):
-        name = st.text_input("Nombre del negocio", value=b.name if b else "", max_chars=60)
+        name = st.text_input(
+            "Nombre del negocio", value=b.name if b else ctx.tenant.name, max_chars=60
+        )
         color = st.color_picker("Color principal", value=b.primary_color if b else theme.ACCENT)
         logo = st.file_uploader("Logo (PNG o JPG, máx. 2 MB)", type=["png", "jpg", "jpeg"])
         whatsapp = st.text_input(
@@ -185,7 +187,7 @@ def _business_section(ctx, b: Business | None) -> None:
         payment_url = st.text_input(
             "Enlace de pago (opcional, https://...)",
             value=b.payment_url if b else "",
-            help="Con él, tus clientes ven el botón «Pagar».",
+            help="Tu página de pago hecha por SAVA. Con ella, tus clientes ven el botón «Pagar».",
         )
         policy_url = st.text_input(
             "URL de la política de datos (opcional, https://...)",

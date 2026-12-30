@@ -41,20 +41,20 @@ Pestaña **Clientes**:
 - **Borrar un cliente (Ley 1581):** si un cliente pide que borren sus datos, escribe su celular, revisa su nombre y cuántos sellos y premios tiene, marca la casilla que confirma que lo pidió y pulsa **Borrar cliente**. Se borran el cliente, sus sellos y sus premios. No se puede deshacer. Las versiones anteriores del Excel siguen en el historial del repositorio de datos.
 
 ## Demos para visitas comerciales (solo SAVA)
-En `/Negocios`, sección **Demos listos**: **Crear Perfumes Demo** (enlace `?n=perfumes-demo`) y **Crear Celulares Demo** (enlace `?n=celulares-demo`). Cada botón deja el negocio con su regla, su premio y 6 clientes ficticios. Escribe los PIN si quieres elegirlos o déjalos vacíos para que se generen. Cuando el cliente mande su logo y sus colores, entra a su página de **⚙️ Administración → Ajustes → Negocio** y personalízalo. El enlace queda igual, así que los QR ya impresos siguen sirviendo.
+Perfumes Demo (`?n=perfumes-demo`) y Celulares Demo (`?n=celulares-demo`) ya están creados, con su regla, su premio y 6 clientes ficticios. Abren con los PIN de la app, salvo que en SAVA Master les pongas uno propio.
 
 ## Nuevo cliente de SAVA (solo SAVA)
-1. Abre `https://sava-fidelizacion.streamlit.app/Negocios` y escribe el PIN de administración de SAVA.
-2. En **Nuevo negocio** escribe el nombre. El enlace corto es opcional (sale del nombre, por ejemplo `barberia-el-paisa`). Para una **demo**, elige en **Datos de ejemplo** Barbería, Perfumería o Celulares y tecnología: queda con su regla, su premio y 6 clientes ficticios. Si quieres escoger tú los PIN, escríbelos en **PIN del mostrador** y **PIN de administración** (solo números, 6 a 12 dígitos; pueden ser iguales si el cliente lo pide, y entonces quien tenga el PIN del mostrador también entra a Administración); si los dejas vacíos se generan solos. Pulsa **Crear negocio**.
-3. Anota los dos PIN que salen en pantalla (mostrador y administración) y entrégaselos al dueño. Solo se muestran esa vez.
-4. En la misma pantalla sale su **enlace único** con su QR: `https://sava-fidelizacion.streamlit.app/?n=<enlace>`. Sirve para todos: el cliente lo abre y ve su tarjeta; el personal toca **Mostrador** y el dueño **Administración**, y cada uno escribe su PIN.
+1. Abre SAVA Master (`https://sava-master.streamlit.app`) → **Crear** → **Fidelización**.
+2. Escribe el nombre. El enlace corto es opcional (sale del nombre, por ejemplo `barberia-el-paisa`). Los PIN salen solos, o los escribes tú (solo números, 6 a 12 dígitos).
+3. Copia los dos PIN (mostrador y administración) y entrégaselos al dueño. Solo se muestran esa vez.
+4. En **Clientes → Administrar** está su **enlace único** con su QR: `https://sava-fidelizacion.streamlit.app/?n=<enlace>`. Sirve para todos: el cliente lo abre y ve su tarjeta; el personal toca **Mostrador** y el dueño **Administración**, y cada uno escribe su PIN.
 5. Programa el chip NFC con ese enlace: copia el enlace, abre una app para escribir etiquetas NFC en el celular (por ejemplo NFC Tools), elige "Escribir" → "URL" y acerca el chip.
 6. Prueba el chip con otro celular: debe abrir la tarjeta del negocio con los tres botones arriba. Si sale "Este enlace no es válido", el enlace quedó mal copiado.
 7. Con el PIN de administración, el dueño toca **Administración** → **⚙️ Ajustes** y llena sus datos y la regla del premio. Sin regla, el mostrador no puede dar sellos.
 
 Los chips y QR que ya estaban programados con los enlaces antiguos (`/NFC`, `/Mostrador`, `/Admin` o `/Cliente`) siguen funcionando: abren esta misma pantalla. No hace falta volver a grabarlos.
 
-Después, en **Negocios** → **Enlace y QR para el chip NFC** vuelves a ver el enlace de cada negocio. **Nuevos PIN** cambia sus PIN (los anteriores dejan de servir; puedes escribirlos tú o dejarlos automáticos) y **Pausar** cierra su acceso sin borrar sus datos. Cada negocio tiene su propio archivo de datos: ninguno ve los clientes de otro.
+Después, todo se maneja en SAVA Master: **PIN y claves** cambia los PIN (los anteriores dejan de servir) y **Clientes → Administrar** muestra el enlace y el QR, y suspende o reactiva sin borrar datos. Cada negocio tiene su propio archivo de datos: ninguno ve los clientes de otro.
 
 ## Puntos por compra con premios por escalas (administrador)
 - En **Administración → Ajustes → Regla del premio** elige «Puntos por compra, con premios por escalas».

@@ -17,13 +17,11 @@ import theme
 from sava_loyalty import guide, staff_session
 from sava_loyalty import logo as logos
 from sava_loyalty.auth import (
-    MASTER_SESSION_HOURS,
     AttemptLimiter,
     ScopedAttemptLimiter,
     ScopedSessionLimiter,
     SessionLimiter,
     session_is_valid,
-    verify_pin,
 )
 from sava_loyalty.clock import Clock, system_clock
 from sava_loyalty.config import AppConfig, ConfigError
@@ -242,7 +240,7 @@ def context_for(slug: str | None) -> Context:
     repo, service = _business_for(source_fingerprint(), tenant.slug, tenant.data_path)
     # PINs never travel in the per-business config: pages must use ctx.check_pin().
     config = dataclasses.replace(
-        sh.config, staff_pin="", admin_pin="", master_pin="", nfc_enabled=tenant.nfc_enabled
+        sh.config, staff_pin="", admin_pin="", nfc_enabled=tenant.nfc_enabled
     )
     return Context(
         config,
@@ -732,42 +730,4 @@ def require_role(ctx: Context, role: str, label: str) -> None:
         persist=_StaffCookie(
             slug, role, lambda signing: ctx.directory.session_fingerprint(slug, role, signing)
         ),
-    )
-
-
-MASTER = "master"
-
-
-def master_setup(title: str) -> Shared:
-    """Start of SAVA's own page (list of businesses): no business chrome, SAVA colors."""
-    st.set_page_config(
-        page_title=f"SAVA · {title}",
-        page_icon=str(brand.ICON) if brand.ICON.is_file() else "🎟️",
-        layout="wide",
-        initial_sidebar_state="collapsed",
-    )
-    st.markdown(theme.css(theme.ACCENT, hide_sidebar=True), unsafe_allow_html=True)
-    show_flash()
-    st.markdown(brand.topbar_html("Fidelización", "Negocios SAVA"), unsafe_allow_html=True)
-    try:
-        return shared()
-    except FileNotFoundError:
-        st.error("Falta `.streamlit/secrets.toml` (ver README).")
-    except ConfigError as exc:
-        st.error(str(exc))
-    st.stop()
-    raise RuntimeError  # pragma: no cover - st.stop() raises
-
-
-def require_master(sh: Shared) -> None:
-    """Gate of the "Negocios" page: only SAVA (sava_master_pin, or admin_pin when unset)."""
-    _pin_gate(
-        key="auth_master_at",
-        role=MASTER,
-        label="SAVA (negocios)",
-        clock=sh.clock,
-        session_hours=MASTER_SESSION_HOURS,
-        check=lambda pin: verify_pin(pin, sh.config.master_pin),
-        limiter=sh.pins,
-        hint="Solo SAVA Software. Escribe el PIN maestro.",
     )

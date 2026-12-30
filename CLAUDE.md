@@ -12,19 +12,19 @@
 
 ## Varios negocios, un solo repositorio de código
 
-- Un cliente nuevo es una fila en el registro (pantalla «Negocios»), nunca un repositorio de código ni un token nuevo.
+- Un cliente nuevo es una fila en el registro (se crea en SAVA Master), nunca un repositorio de código ni un token nuevo.
   Máximo 3 negocios por repositorio de datos; más negocios = otro repositorio de datos y otra app con el mismo código.
 - Cada negocio escribe solo en su archivo (`<data_dir>/negocios/<enlace>.xlsx`) o carpeta (`.../<enlace>/`).
-- Todo cliente de GitHub nuevo se crea con el `WriteMeter` de `ui/bootstrap.py`; si no cuenta sus escrituras, el medidor
-  de «Negocios» miente.
+- Todo cliente de GitHub nuevo se crea con el `WriteMeter` de `ui/bootstrap.py`; así todas las escrituras
+  quedan contadas.
 - La partición por mes (`github_partitioned`) es opcional, nunca toca al negocio principal y no se apaga una vez activada.
 - Una base que no se pudo leer nunca se trata como vacía: se levanta `GitHubError` y no se guarda encima.
 - Pasos exactos y cifras medidas: `docs/ARQUITECTURA_MULTINEGOCIO.md`.
 
 | Cuando Joseph diga… | Qué hacer |
 |---|---|
-| «Crea el negocio X» | Pantalla «Negocios». No editar código. Entregar enlace y PIN una sola vez. |
-| «¿Cuánto llevamos?» | Medidor de «Negocios» + `python scripts/measure_storage.py` (receta 5). |
+| «Crea el negocio X» | SAVA Master, «Crear». No editar código. Entregar enlace y PIN una sola vez. |
+| «¿Cuánto llevamos?» | Commits de la última hora del repositorio de datos + `python scripts/measure_storage.py` (receta 5). |
 | «Ya son más de 3 negocios» / «este negocio es muy ocupado» | Receta 6: otro repositorio de datos y otra app, mismo código. |
 | «Ahorra espacio» | Receta 7 (`github_partitioned`). |
 | «Entrega al cliente (mes 6)» | Receta 8. |
