@@ -88,6 +88,7 @@ def test_used_code_only_changes_its_own_box(secrets) -> None:  # noqa: F811
     at = _login("pages/2_Mostrador.py", "1111", secrets)
     at.button(key="gen_mostrador").click().run()
     shown = at.session_state["last_code_mostrador"]
+    assert any('<div class="sava-code">' in m.value for m in at.markdown)
     customer = run("app.py", secrets)
     customer.text_input[0].set_value("3000000004")
     _button(customer, "Ver mi tarjeta").click().run()
@@ -95,7 +96,8 @@ def test_used_code_only_changes_its_own_box(secrets) -> None:  # noqa: F811
     _button(customer, "Sumar mi sello").click().run()
     at.run()
     assert any("Código usado" in s.value for s in at.success)
-    assert not any(shown["plain"][:3] in m.value and "sava-code" in m.value for m in at.markdown)
+    # The box itself, not its class name or digits: the stylesheet is markdown too and has both.
+    assert not any('<div class="sava-code">' in m.value for m in at.markdown)
 
 
 def test_unreadable_data_offers_a_retry_instead_of_a_broken_page(secrets, monkeypatch) -> None:  # noqa: F811
