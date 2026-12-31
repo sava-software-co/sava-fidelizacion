@@ -333,11 +333,11 @@ def test_workbook_is_parsed_once_per_version(monkeypatch) -> None:
     before = len(parses)
     for _ in range(5):
         repo.list_customers()
-    assert len(parses) == before + 1  # the new version once, then reused
+    assert len(parses) == before  # what was just saved is reused, never parsed again
     # a failed save must not leave half-made changes in the shared parsed copy
     client.inject_conflicts = 99
     with pytest.raises(ConflictError):
-        repo.add_customer(customer())
+        repo.add_customer(customer(2))
     assert len(repo.list_customers()) == 1
 
 

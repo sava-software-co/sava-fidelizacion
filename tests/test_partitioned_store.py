@@ -368,6 +368,7 @@ def test_a_listed_month_that_cannot_be_read_stops_instead_of_losing_it() -> None
     read = files.read_file
     files.read_file = lambda path: None if "operacion" in path else read(path)  # type: ignore[method-assign]
     before = list(files.writes)
+    repo.invalidate()
     with pytest.raises(GitHubError):
         repo.add_customer(person(2))
     assert files.writes == before

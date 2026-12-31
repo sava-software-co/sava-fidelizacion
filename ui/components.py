@@ -21,8 +21,17 @@ from sava_loyalty.money import format_cop
 from sava_loyalty.phone import InvalidPhoneError, normalize_phone
 from sava_loyalty.sanitize import is_http_url, mask_name
 from sava_loyalty.services import RECEIPT_DISCLAIMER, Progress
-from ui.bootstrap import Context, logo_src, seal_src, session_id
+from ui.bootstrap import (
+    Context,
+    forget_card,
+    logo_src,
+    remember_card,
+    restore_card,
+    seal_src,
+    session_id,
+)
 from ui.feedback import flash_saved, guard_save, notify_saved
+from ui.stay import new_op, op_token
 
 CONSENT_TEXT = (
     "Autorizo a **{negocio}** a tratar mi nombre y mi número de celular para administrar "
@@ -242,7 +251,8 @@ def code_entry(ctx: Context, progress: Progress) -> None:
             "</div></div>",
             unsafe_allow_html=True,
         )
-        with st.form("code_form", clear_on_submit=True, border=False):
+        op = op_token("code")
+        with st.form(f"code_form_{op}", border=False):
             code = st.text_input(
                 "Código de 6 dígitos",
                 max_chars=7,
@@ -256,9 +266,15 @@ def code_entry(ctx: Context, progress: Progress) -> None:
         st.error("Demasiados intentos. Espera unos minutos y vuelve a intentarlo.")
         return
     clean = "".join(ch for ch in code if ch.isdigit())
+    if not clean:
+        st.warning("Escribe el código de 6 dígitos que te dieron en el mostrador.")
+        return
     result = None
     with guard_save(), st.spinner("Guardando…"):
-        result = ctx.service.register_stamp(phone, clean, staff_label="Cliente")
+        result = ctx.service.once(
+            f"stamp:{op}",
+            lambda: ctx.service.register_stamp(phone, clean, staff_label="Cliente"),
+        )
     if result is None:  # the store failed: guard_save already said that nothing was saved
         return
     if result.ok:
@@ -272,6 +288,7 @@ def code_entry(ctx: Context, progress: Progress) -> None:
             not result.progress.is_points or result.progress.is_stamp_value
         ):
             st.session_state[JUST_STAMPED + "_reward"] = True
+        new_op("code")
         st.rerun()
     if result.reason is not None and result.reason.value in {"CODIGO_INVALIDO", "CODIGO_USADO"}:
         for k in limit_keys:
@@ -323,8 +340,11 @@ def code_generator(ctx: Context, business: Business, staff_label: str, *, key: s
         made = None
         try:
             with guard_save(), st.spinner("Guardando…"):
-                made = ctx.service.generate_auth_code(
-                    staff_label, int(amount) if amount is not None else None
+                made = ctx.service.once(
+                    f"code:{op_token(f'gen_{key}')}",
+                    lambda: ctx.service.generate_auth_code(
+                        staff_label, int(amount) if amount is not None else None
+                    ),
                 )
         except ValueError as exc:
             st.session_state.pop(state, None)
@@ -339,24 +359,31 @@ def code_generator(ctx: Context, business: Business, staff_label: str, *, key: s
                 "total": int(business.code_ttl_minutes) * 60,
                 "amount": auth.amount_cop,
             }
+            new_op(f"gen_{key}")
 
     shown = st.session_state.get(state)
+    points = rule is not None and rule.is_points
     if shown and shown.get("used"):
-        unit = (
-            "los puntos ya quedaron" if rule is not None and rule.is_points else "el sello ya quedó"
-        )
-        st.success(f"Código usado: {unit} en la tarjeta del cliente.")
+        _code_used(points)
     elif shown:
-        _live_code(ctx, state)
+        _live_code(ctx, state, points)
+
+
+def _code_used(points: bool) -> None:
+    unit = "los puntos ya quedaron" if points else "el sello ya quedó"
+    st.success(f"Código usado: {unit} en la tarjeta del cliente.")
 
 
 @st.fragment(run_every="4s")
-def _live_code(ctx: Context, state: str) -> None:
+def _live_code(ctx: Context, state: str, points: bool = False) -> None:
     """The code on screen. Every few seconds only this box checks the code (from memory, no
     download): once the customer uses it, it disappears and can't be read off the screen again.
     The countdown bar itself drains in the browser."""
     shown = st.session_state.get(state)
-    if not shown or shown.get("used"):
+    if not shown:
+        return
+    if shown.get("used"):
+        _code_used(points)
         return
     left = int((shown["expires_at"] - ctx.clock()).total_seconds())
     if left <= 0:
@@ -364,8 +391,10 @@ def _live_code(ctx: Context, state: str) -> None:
         st.warning("El código venció. Genera uno nuevo.")
         return
     if shown.get("id") and not ctx.service.code_is_open(shown["id"]):
+        # Only this box changes: redrawing the whole page would interrupt who is typing.
         st.session_state[state] = {"used": True}
-        st.rerun(scope="app")
+        _code_used(points)
+        return
     hour = format_bogota(shown["expires_at"]).split(" ", 1)[1]
     st.markdown(
         blocks.code_html(shown["plain"], left, shown["total"], hour), unsafe_allow_html=True
@@ -448,6 +477,10 @@ def phone_lookup(
     state_key = ACTIVE_PHONE
     phone = st.session_state.get(state_key)
     if not phone:
+        phone = restore_card(ctx)  # the page was reloaded with a card open
+        if phone:
+            st.session_state[state_key] = phone
+    if not phone:
         _card_intro(ctx, business)
         with st.form(f"phone_form_{key}"):
             typed = st.text_input(
@@ -471,6 +504,7 @@ def phone_lookup(
             return None
         ctx.lookups.record_failure("lookup", sid)  # every lookup counts, found or not
         st.session_state[state_key] = typed
+        remember_card(ctx, typed)
         st.rerun()
         return None
 
@@ -500,6 +534,7 @@ def phone_lookup(
 
     render_wallet_options(ctx, business, progress)
     if st.button("Consultar otro número", key=f"other_{key}", width="stretch"):
+        forget_card(ctx)
         st.session_state.pop(state_key, None)
         st.rerun()
     return progress
@@ -523,13 +558,18 @@ def _register_or_explain(
         if go:
             result = None
             with guard_save(), st.spinner("Guardando…"):
-                result = ctx.service.register_customer(name, phone, accepted)
+                result = ctx.service.once(
+                    f"customer:{op_token('register')}",
+                    lambda: ctx.service.register_customer(name, phone, accepted),
+                )
             if result is not None and result.ok:
                 flash_saved("customer")
+                new_op("register")
                 st.rerun()
             if result is not None:
                 st.error(result.message)
     if st.button("Cambiar número", key=f"change_{key}", width="stretch"):
+        forget_card(ctx)
         st.session_state.pop(state_key, None)
         st.rerun()
 

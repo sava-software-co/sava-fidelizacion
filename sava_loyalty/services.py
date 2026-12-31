@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import dataclasses
 import threading
+from collections import OrderedDict
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
-from typing import Self
+from typing import Self, TypeVar
 
 from .auth import verify_pin
 from .clock import Clock, format_bogota
@@ -36,7 +37,12 @@ from .points import (
     TierProgress,
     tier_progress,
 )
-from .repository import CodeAlreadyUsedError, Repository
+from .repository import (
+    CodeAlreadyUsedError,
+    CustomerExistsError,
+    Repository,
+    RewardAlreadyDeliveredError,
+)
 from .rules import (
     expires_at,
     is_too_soon,
@@ -49,7 +55,9 @@ from .rules import (
 from .sanitize import clean_text, is_payment_url
 from .stamp_value import format_stamps
 
+R = TypeVar("R")
 RECEIPT_DISCLAIMER = "Comprobante de fidelización, no es factura."
+MAX_REMEMBERED = 500  # finished operations kept in memory to recognise a double tap
 PIN_AUTH = "pin"  # auth_code_id of stamps confirmed with the staff PIN instead of a one-time code
 
 
@@ -185,6 +193,21 @@ class LoyaltyService:
             self._check_staff_pin = lambda candidate: verify_pin(candidate, expected)
         self._pepper = code_pepper
         self._lock = threading.RLock()
+        self._finished: OrderedDict[str, object] = OrderedDict()
+
+    def once(self, token: str, operation: Callable[[], R]) -> R:
+        """Run ``operation`` once per ``token``. A double tap (or a page redrawn halfway through a
+        save) sends the same token again and gets the first answer, so nothing is saved twice.
+        Only operations that worked are remembered: a failed one can be tried again."""
+        with self._lock:
+            if token in self._finished:
+                return self._finished[token]  # type: ignore[return-value]
+            result = operation()
+            if getattr(result, "ok", True):
+                self._finished[token] = result
+                while len(self._finished) > MAX_REMEMBERED:
+                    self._finished.popitem(last=False)
+            return result
 
     # ---------------------------------------------------------------- configuration
     def get_business(self) -> Business | None:
@@ -215,8 +238,7 @@ class LoyaltyService:
                 created_at=self._clock(),
                 **fields,  # type: ignore[arg-type]
             )
-            self._repo.add_rule(rule)
-            self._repo.save_business(dataclasses.replace(business, active_rule_id=rule.id))
+            self._repo.activate_rule(rule, dataclasses.replace(business, active_rule_id=rule.id))
             return rule
 
     def edit_rule(self, **changes: object) -> LoyaltyRule:
@@ -243,6 +265,8 @@ class LoyaltyService:
             base["cop_per_point"], base["tiers"] = None, ""
         if base["rule_type"] != "points" or base["stamp_value_cop"] is None:
             base["stamp_value_cop"], base["max_stamps_per_purchase"] = None, None
+        if all(getattr(current, name) == value for name, value in base.items()):
+            return current  # nothing changed (or a double tap): no extra version
         return self.create_rule(business, **base)
 
     def _require_business(self) -> Business:
@@ -280,7 +304,10 @@ class LoyaltyService:
                 data_consent=True,
                 consent_at=now,
             )
-            self._repo.add_customer(customer)
+            try:
+                self._repo.add_customer(customer)
+            except CustomerExistsError:
+                return CustomerResult.fail(Reason.YA_REGISTRADO)
         return CustomerResult(ok=True, customer=customer)
 
     def deletion_preview(self, phone: str) -> tuple[Customer, int, int] | None:
@@ -440,7 +467,12 @@ class LoyaltyService:
                     self._repo.record_stamp(used, stamp)  # one write: code used + stamp
                 except CodeAlreadyUsedError:
                     return StampResult.fail(Reason.CODIGO_USADO)
-            progress = self._progress(customer, rule, now)
+            return self._stamp_ok(customer, rule, stamp, now)
+
+    def _stamp_ok(
+        self, customer: Customer, rule: LoyaltyRule, stamp: Stamp, now: datetime
+    ) -> StampResult:
+        progress = self._progress(customer, rule, now)
         if rule.is_stamp_value:
             pps = rule.points_per_stamp
             receipt = (
@@ -547,10 +579,11 @@ class LoyaltyService:
                 stamp_ids=";".join(s.id for s in consumed),
                 staff_label=clean_text(staff_label, max_len=40),
             )
-            self._repo.add_redemption(redemption)
-            progress = self._progress(customer, rule, now)
-        receipt = f"Premio entregado: {rule.reward_description}. {RECEIPT_DISCLAIMER}"
-        return RedemptionResult(ok=True, redemption=redemption, progress=progress, receipt=receipt)
+            try:
+                self._repo.add_redemption(redemption)
+            except RewardAlreadyDeliveredError:
+                return RedemptionResult.fail(Reason.SIN_PREMIO)
+            return self._redeem_ok(customer, rule, redemption, now)
 
     def _redeem_points(
         self,
@@ -580,12 +613,22 @@ class LoyaltyService:
             reward_label=chosen.reward,
         )
         self._repo.add_redemption(redemption)
+        return self._redeem_ok(customer, rule, redemption, now)
+
+    def _redeem_ok(
+        self, customer: Customer, rule: LoyaltyRule, redemption: Redemption, now: datetime
+    ) -> RedemptionResult:
         progress = self._progress(customer, rule, now)
+        if not rule.is_points:
+            receipt = f"Premio entregado: {rule.reward_description}. {RECEIPT_DISCLAIMER}"
+            return RedemptionResult(
+                ok=True, redemption=redemption, progress=progress, receipt=receipt
+            )
         left = f"{progress.points} puntos"
         if rule.is_stamp_value:
             left += f" ({format_stamps(progress.points, rule.points_per_stamp)})"
         receipt = (
-            f"Premio entregado: {chosen.reward} ({chosen.points} puntos). "
+            f"Premio entregado: {redemption.reward_label} ({redemption.points_consumed} puntos). "
             f"Le quedan {left}. {RECEIPT_DISCLAIMER}"
         )
         return RedemptionResult(ok=True, redemption=redemption, progress=progress, receipt=receipt)

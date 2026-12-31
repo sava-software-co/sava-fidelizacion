@@ -12,12 +12,13 @@ import streamlit as st
 
 from sava_loyalty import guide
 from sava_loyalty import html_blocks as blocks
-from ui.bootstrap import section
+from ui.bootstrap import cookie_slot, section, write_card_cookie
 from ui.components import phone_lookup
 
 
 def render(ctx, business) -> None:
     rule = ctx.service.get_active_rule()
+    write_card_cookie(cookie_slot())
     tiles = guide.portal_tiles(business)
     st.markdown(
         blocks.quick_actions_html([(t.key, t.title, t.detail, t.url) for t in tiles], compact=True),

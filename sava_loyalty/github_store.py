@@ -23,9 +23,10 @@ import time
 import urllib.error
 import urllib.request
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Protocol
 
+from .models import RowMixin
 from .repository import (
     TABLES,
     Data,
@@ -54,6 +55,8 @@ class ConflictError(GitHubError, StoreConflictError):
 
 class TransientGitHubError(GitHubError):
     """A short hiccup (5xx, timeout, dropped connection): worth trying again in a moment."""
+
+    transient = True
 
 
 def _is_transient(exc: BaseException) -> bool:
@@ -279,62 +282,153 @@ class HttpGitHubClient:
         return bool(info.get("private"))
 
 
+@dataclass
+class _Snapshot:
+    """The workbook as last read or saved. Never edited in place: a save builds a new one."""
+
+    sha: str
+    data: Data
+    read_at: float  # when GitHub last confirmed this content
+    checked_at: float  # when we last asked (or decided to wait before asking again)
+    models: dict[str, list[Any]] = field(default_factory=dict)  # rows already parsed, per table
+
+
+REVALIDATE_FACTOR = 8  # up to ttl * this: show what we have now and check GitHub in the background
+MAX_OUTAGE_SECONDS = 600.0  # while GitHub is down, keep showing the last good read this long
+PRIVATE_CHECK_SECONDS = 600.0
+
+
 class GitHubRepository(_WholeFileRepository):
-    """Repository backed by one .xlsx file in a private GitHub repo."""
+    """Repository backed by one .xlsx file in a private GitHub repo.
+
+    Reads come from memory and never wait for a save in progress. Saves are always confirmed by
+    GitHub before anything is shown as saved: the first try is made on the version in memory (the
+    ``sha`` proves nobody changed it) and, on a conflict, repeated on fresh data.
+    """
 
     def __init__(self, client: GitHubClient, *, read_cache_seconds: float = 15.0) -> None:
         self._client = client
-        self._lock = threading.RLock()
-        self._cache_ttl = read_cache_seconds
-        self._cache: tuple[float, dict[str, list[Row]]] | None = None
-        self._parsed: tuple[str, Data] | None = None  # workbook parsed once per file sha
+        self._lock = threading.RLock()  # held while talking to GitHub
+        self._ttl = read_cache_seconds
+        self._snap: _Snapshot | None = None
+        self._must_read = True  # the next read or save has to ask GitHub first
+        self._refreshing = threading.Lock()
+        self._private_until = 0.0
         with self._lock:
             if self._client.get_file() is None:
                 self._client.put_file(
                     data_to_workbook_bytes({t: [] for t in TABLES}), None, "init: base de datos"
                 )
 
-    def _fresh(self) -> tuple[dict[str, list[Row]], str]:
+    # -- reads ------------------------------------------------------------------------
+    def _fresh(self) -> _Snapshot:
+        """Ask GitHub now. Call with the lock held."""
         got = self._client.get_file()
         if got is None:
             raise GitHubError("El archivo de datos desapareció del repositorio.")
         content, sha = got
-        if self._parsed is None or self._parsed[0] != sha:
-            self._parsed = (sha, workbook_to_data(io.BytesIO(content)))
-        data = _copy(self._parsed[1])  # callers may change it; the parsed copy stays clean
-        self._cache = (time.monotonic(), data)
-        return data, sha
+        now = time.monotonic()
+        snap = self._snap
+        if snap is not None and snap.sha == sha:  # same version: nothing to parse again
+            snap.read_at = snap.checked_at = now
+        else:
+            snap = _Snapshot(sha, workbook_to_data(io.BytesIO(content)), now, now)
+            self._snap = snap
+        self._must_read = False
+        return snap
+
+    def _current(self) -> _Snapshot:
+        snap = self._snap
+        if snap is not None and not self._must_read:
+            age = time.monotonic() - snap.checked_at
+            if age < self._ttl:
+                return snap
+            if age < self._ttl * REVALIDATE_FACTOR:
+                self._refresh_soon()
+                return snap
+        with self._lock:
+            newer = self._snap
+            if newer is not None and newer is not snap and not self._must_read:
+                return newer  # someone else read or saved while we waited
+            try:
+                return self._fresh()
+            except TransientGitHubError:
+                now = time.monotonic()
+                if snap is None or self._ttl <= 0 or now - snap.read_at > MAX_OUTAGE_SECONDS:
+                    raise
+                snap.checked_at = now  # GitHub is down: show the last good read, ask again later
+                return snap
+
+    def _refresh_soon(self) -> None:
+        """Check GitHub in a background thread (one at a time), so nobody waits for it."""
+        if not self._refreshing.acquire(blocking=False):
+            return
+
+        def work() -> None:
+            try:
+                with self._lock:
+                    self._fresh()
+            except GitHubError:
+                pass  # the next read that needs GitHub reports the problem
+            finally:
+                self._refreshing.release()
+
+        threading.Thread(target=work, name="sava-refresh", daemon=True).start()
 
     def invalidate(self) -> None:
-        """Forget the read cache so the next read sees changes made elsewhere (refresh button)."""
-        with self._lock:
-            self._cache = None
+        """Make the next read ask GitHub, so it sees changes made elsewhere (refresh button)."""
+        self._must_read = True
 
     def _read(self, table: str) -> list[Row]:
-        with self._lock:
-            if self._cache and time.monotonic() - self._cache[0] < self._cache_ttl:
-                return [dict(r) for r in self._cache[1][table]]
-            return [dict(r) for r in self._fresh()[0][table]]
+        return [dict(r) for r in self._current().data[table]]
 
+    def _all(self, table: str, cls: type[RowMixin]) -> list[Any]:
+        snap = self._current()
+        models = snap.models.get(table)
+        if models is None:  # models are frozen, so every page can share them
+            models = [cls.from_row(r) for r in snap.data[table] if r.get("id") not in (None, "")]
+            snap.models[table] = models
+        return list(models)
+
+    # -- saves ------------------------------------------------------------------------
     def _modify(self, change: Callable[[Data], None]) -> None:
-        """Apply ``change`` to fresh data and save it as ONE commit (retried on conflicts)."""
+        """Apply ``change`` and save it as ONE commit (retried on fresh data on conflicts)."""
         with self._lock:
             for attempt in range(MAX_RETRIES):
-                data, sha = self._fresh()
-                self._cache = None  # ``data`` is about to change: never show it before it is saved
+                known = self._snap
+                base = (
+                    known
+                    if attempt == 0 and known is not None and not self._must_read
+                    else self._fresh()
+                )
+                data = _copy(base.data)  # readers keep seeing the saved version meanwhile
                 change(data)
                 try:
-                    self._client.put_file(data_to_workbook_bytes(data), sha, "update: datos")
+                    sha = self._client.put_file(
+                        data_to_workbook_bytes(data), base.sha, "update: datos"
+                    )
                 except ConflictError:
+                    self._must_read = True
                     if attempt == MAX_RETRIES - 1:
                         raise
                     backoff(attempt)
                     continue
-                self._cache = (time.monotonic(), data)
+                except BaseException:
+                    self._must_read = True  # state unknown: look before the next read or save
+                    raise
+                now = time.monotonic()
+                self._snap = _Snapshot(sha, data, now, now)
+                self._must_read = False
                 return
 
     def is_private(self) -> bool:
-        return self._client.is_private()
+        """A private repository is asked again every few minutes; a public one, every time."""
+        if time.monotonic() < self._private_until:
+            return True
+        private = self._client.is_private()
+        if private:
+            self._private_until = time.monotonic() + PRIVATE_CHECK_SECONDS
+        return private
 
 
 def _copy(data: Data) -> Data:
