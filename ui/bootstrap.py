@@ -12,7 +12,6 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import streamlit as st
-from streamlit.errors import StreamlitAPIException
 
 import theme
 from sava_loyalty import guide, staff_session
@@ -27,8 +26,14 @@ from sava_loyalty.auth import (
 from sava_loyalty.clock import Clock, system_clock
 from sava_loyalty.config import AppConfig, ConfigError
 from sava_loyalty.fingerprint import source_fingerprint
-from sava_loyalty.github_store import GitHubLocation, GitHubRepository, HttpGitHubClient
+from sava_loyalty.github_store import (
+    GitHubError,
+    GitHubLocation,
+    GitHubRepository,
+    HttpGitHubClient,
+)
 from sava_loyalty.models import Business
+from sava_loyalty.open_cards import CARD_MINUTES, CARD_ROLE, OpenCards
 from sava_loyalty.partitioned_store import HttpFileStore, PartitionedClient
 from sava_loyalty.repository import ExcelRepository, GoogleSheetsRepository, Repository
 from sava_loyalty.services import LoyaltyService
@@ -43,6 +48,7 @@ from sava_loyalty.tenants import (
 from sava_loyalty.write_meter import WriteMeter
 from ui import brand
 from ui.feedback import show_flash
+from ui.stay import forget_typed
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -272,12 +278,6 @@ def context_for(slug: str | None) -> Context:
     )
 
 
-def current_query() -> dict[str, str]:
-    """``{"n": slug}`` for links inside the app (empty for the main business)."""
-    slug = st.session_state.get(_TENANT_KEY)
-    return {TENANT_PARAM: slug} if slug and slug != DEFAULT_SLUG else {}
-
-
 def session_id() -> str:
     """A random id per browser session (never shown, only used to throttle attempts)."""
     if "_sava_sid" not in st.session_state:
@@ -307,6 +307,16 @@ def _notice(title: str, body: str) -> None:
     )
 
 
+def store_unavailable(exc: BaseException) -> None:
+    """The data could not be read: a clear notice and a retry button, never a broken page."""
+    _notice(
+        "No pudimos abrir los datos",
+        f"{exc} Lo que ya estaba guardado no se pierde.",
+    )
+    if st.button("Reintentar", type="primary", width="stretch", key="retry_store"):
+        st.rerun()
+
+
 def load_context() -> Context:
     try:
         ctx = _context()
@@ -324,6 +334,8 @@ def load_context() -> Context:
             "Revisa que el enlace esté completo o pídele uno nuevo al negocio.",
         )
         render_footer()
+    except GitHubError as exc:
+        store_unavailable(exc)
     except TenantError as exc:
         st.error(str(exc))
     else:
@@ -338,28 +350,6 @@ def load_context() -> Context:
         return ctx
     st.stop()
     raise RuntimeError  # pragma: no cover - st.stop() raises
-
-
-def page_setup(
-    title: str,
-    *,
-    require_business: bool = True,
-    audience: str = CUSTOMER,
-    tagline: str = "",
-    eyebrow: str = "",
-) -> tuple[Context, Business | None]:
-    """Common page start. Must be the first Streamlit call of every page.
-
-    ``audience`` picks the chrome: customers get the branded hero, staff get a compact header
-    with the navigation row.
-    """
-    ctx, business = _start(title)
-    header = st.empty()
-    refresh_button(ctx)
-    if audience != CUSTOMER:
-        render_staff_nav()
-    _chrome(ctx, business, audience, require_business, tagline, eyebrow, header)
-    return ctx, business
 
 
 AUDIENCE_OF_VIEW = {"cliente": CUSTOMER, "mostrador": STAFF, "admin": ADMIN}
@@ -479,26 +469,6 @@ def section(title: str) -> None:
     st.markdown(f'<div class="sava-section">{html.escape(title)}</div>', unsafe_allow_html=True)
 
 
-def safe_page_link(page: str, label: str, icon: str, *, container=None) -> None:
-    """``st.page_link`` that skips silently when the page is not registered (page run alone)."""
-    try:
-        (container or st).page_link(page, label=label, icon=icon, query_params=current_query())
-    except StreamlitAPIException:
-        return
-
-
-def render_staff_nav() -> None:
-    """Top navigation for staff pages (the sidebar is hidden on every page)."""
-    links = (
-        ("pages/2_Mostrador.py", "Mostrador", "🧾"),
-        ("pages/3_Admin.py", "Admin", "⚙️"),
-        ("app.py", "Inicio", "🏠"),
-    )
-    with st.container(key="staffnav"):
-        for col, (page, label, icon) in zip(st.columns(3), links, strict=True):
-            safe_page_link(page, label, icon, container=col)
-
-
 VIEW_PARAM = "vista"
 VIEWS = {"cliente": "Cliente", "mostrador": "Mostrador", "admin": "Administración"}
 _NEXT_VIEW = "_next_view"
@@ -532,10 +502,8 @@ def view_switcher(default: str) -> str:
             key=key,
             label_visibility="collapsed",
             width="stretch",
+            required=True,  # tapping the open view again keeps it
         )
-    if chosen not in VIEWS:  # clicking the selected option again unselects it: keep the view
-        chosen = st.session_state.get(f"{key}_last", default)
-    st.session_state[f"{key}_last"] = chosen
     if st.query_params.get(VIEW_PARAM) != chosen:
         st.query_params[VIEW_PARAM] = chosen
     return chosen
@@ -584,10 +552,48 @@ def _session_signing_key() -> bytes:
     return staff_session.signing_key("staff-session", shared().config.code_pepper)
 
 
-def _cookie_script(script: str) -> None:
-    """Run the cookie script in an invisible container (takes no room on the screen)."""
-    with st.container(key="sava_cookie"):
-        st.html(script, unsafe_allow_javascript=True)
+def cookie_slot():
+    """Invisible container for cookie scripts. It is drawn on EVERY run, used or not: an element
+    that comes and goes shifts everything under it and the browser rebuilds it from scratch."""
+    return st.container(key="sava_cookie")
+
+
+@st.cache_resource(show_spinner=False)
+def _open_cards() -> OpenCards:
+    return OpenCards()
+
+
+def remember_card(ctx: Context, phone: str) -> None:
+    """Keep this customer's card open if the page reloads (see ``open_cards.py``)."""
+    st.session_state["_card_token"] = token = _open_cards().open(
+        ctx.tenant.slug, phone, ctx.clock()
+    )
+    st.session_state["_card_script"] = staff_session.set_cookie_script(
+        staff_session.cookie_name(ctx.tenant.slug, CARD_ROLE), token, CARD_MINUTES * 60
+    )
+
+
+def restore_card(ctx: Context) -> str | None:
+    """Phone of the card this browser had open before a reload. Read once per session."""
+    if "_card_token" in st.session_state:
+        return None
+    token = _read_cookie(staff_session.cookie_name(ctx.tenant.slug, CARD_ROLE))
+    st.session_state["_card_token"] = token
+    return _open_cards().phone(ctx.tenant.slug, token, ctx.clock())
+
+
+def forget_card(ctx: Context) -> None:
+    _open_cards().close(st.session_state.get("_card_token"))
+    st.session_state["_card_token"] = None
+    st.session_state["_card_script"] = staff_session.delete_cookie_script(
+        staff_session.cookie_name(ctx.tenant.slug, CARD_ROLE)
+    )
+
+
+def write_card_cookie(slot) -> None:
+    script = st.session_state.pop("_card_script", None)
+    if script:
+        slot.html(script, unsafe_allow_javascript=True)
 
 
 def _read_cookie(name: str) -> str | None:
@@ -655,6 +661,7 @@ def _end_session(key: str, persist: _StaffCookie | None) -> None:
         _revoked_sessions().revoke(session)
     for suffix in ("", "_fp", "_pending"):
         st.session_state.pop(f"{key}{suffix}", None)
+    forget_typed()
     if persist is not None:
         st.session_state[f"{key}_out"] = True  # this tab still sends the old cookie: never reuse
         st.session_state[f"{key}_del"] = True
@@ -678,6 +685,7 @@ def _pin_gate(
     ``session_hours`` counted from the moment the PIN was typed.
     """
     now = clock()
+    slot = cookie_slot()
     if (
         persist is not None
         and key not in st.session_state
@@ -692,7 +700,10 @@ def _pin_gate(
         session = st.session_state.get(f"{key}_session")
         if persist is not None and pending and session is not None:
             life = staff_session.remaining_seconds(session, now, session_hours)
-            _cookie_script(staff_session.set_cookie_script(persist.name, pending, life))
+            slot.html(
+                staff_session.set_cookie_script(persist.name, pending, life),
+                unsafe_allow_javascript=True,
+            )
         with st.container(key="sessionbar"):
             left, right = st.columns([1, 1], vertical_alignment="center")
         left.markdown(
@@ -707,7 +718,7 @@ def _pin_gate(
         _end_session(key, persist)  # timed out (or PIN changed): close it everywhere
     st.session_state.pop(key, None)
     if persist is not None and st.session_state.pop(f"{key}_del", False):
-        _cookie_script(staff_session.delete_cookie_script(persist.name))
+        slot.html(staff_session.delete_cookie_script(persist.name), unsafe_allow_javascript=True)
     st.markdown(
         '<div class="sava-panel" style="text-align:center">'
         '<div style="font-size:2rem">🔒</div>'

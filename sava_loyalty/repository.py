@@ -90,6 +90,14 @@ class CodeAlreadyUsedError(RuntimeError):
     """Another device used the same code between our read and our write."""
 
 
+class CustomerExistsError(RuntimeError):
+    """The phone was registered by someone else between our read and our write."""
+
+
+class RewardAlreadyDeliveredError(RuntimeError):
+    """A stamp of this redemption was already spent by another one."""
+
+
 def replace_row(data: Data, table: str, key: str, row: Row) -> None:
     """Replace the row whose ``id`` equals ``key`` inside ``data``; append it if absent."""
     for i, existing in enumerate(data[table]):
@@ -110,6 +118,28 @@ def record_stamp_in(data: Data, used_code: AuthCode, stamp: Stamp) -> None:
         raise CodeAlreadyUsedError(used_code.id)
     replace_row(data, "auth_codes", used_code.id, used_code.to_row())
     data["stamps"].append(stamp.to_row())
+
+
+def activate_rule_in(data: Data, rule: LoyaltyRule, business: Business) -> None:
+    """Add the rule and point the business to it: both or none."""
+    data["rules"].append(rule.to_row())
+    replace_row(data, "businesses", business.id, business.to_row())
+
+
+def add_customer_in(data: Data, customer: Customer) -> None:
+    if any(str(r.get("phone_e164")) == customer.phone_e164 for r in data["customers"]):
+        raise CustomerExistsError(customer.phone_e164)
+    data["customers"].append(customer.to_row())
+
+
+def add_redemption_in(data: Data, redemption: Redemption) -> None:
+    """Add a redemption, refusing stamps that another redemption already spent."""
+    wanted = set(redemption.stamp_id_list)
+    if wanted:
+        for row in data["redemptions"]:
+            if wanted & set(str(row.get("stamp_ids") or "").split(";")):
+                raise RewardAlreadyDeliveredError(redemption.customer_id)
+    data["redemptions"].append(redemption.to_row())
 
 
 @dataclass(frozen=True)
@@ -156,6 +186,7 @@ class Repository(Protocol):
     def get_business(self) -> Business | None: ...
     def save_business(self, business: Business) -> None: ...
     def add_rule(self, rule: LoyaltyRule) -> None: ...
+    def activate_rule(self, rule: LoyaltyRule, business: Business) -> None: ...
     def list_rules(self) -> list[LoyaltyRule]: ...
     def get_rule(self, rule_id: str) -> LoyaltyRule | None: ...
     def add_customer(self, customer: Customer) -> None: ...
@@ -206,6 +237,11 @@ class _TableRepository:
 
     def add_rule(self, rule: LoyaltyRule) -> None:
         self._append("rules", rule.to_row())
+
+    def activate_rule(self, rule: LoyaltyRule, business: Business) -> None:
+        """Save a new rule and make it the active one. Whole-file backends do it in one write."""
+        self.add_rule(rule)
+        self.save_business(business)
 
     def list_rules(self) -> list[LoyaltyRule]:
         return sorted(self._all("rules", LoyaltyRule), key=lambda r: r.version)
@@ -298,6 +334,15 @@ class _WholeFileRepository(_TableRepository):
     def add_auth_code(self, code: AuthCode, prune_ids: Iterable[str] = ()) -> None:
         prune = set(prune_ids)
         self._modify(lambda data: add_code_in(data, code, prune))
+
+    def activate_rule(self, rule: LoyaltyRule, business: Business) -> None:
+        self._modify(lambda data: activate_rule_in(data, rule, business))
+
+    def add_customer(self, customer: Customer) -> None:
+        self._modify(lambda data: add_customer_in(data, customer))
+
+    def add_redemption(self, redemption: Redemption) -> None:
+        self._modify(lambda data: add_redemption_in(data, redemption))
 
     def record_stamp(self, used_code: AuthCode, stamp: Stamp) -> None:
         self._modify(lambda data: record_stamp_in(data, used_code, stamp))

@@ -22,10 +22,10 @@ from sava_loyalty.models import Business
 from sava_loyalty.money import format_cop
 from sava_loyalty.qr import app_base_url, business_link, qr_svg
 from sava_loyalty.staff_session import STAFF_SESSION_HOURS
+from ui import view_followup
 from ui.bootstrap import (
     go_to_view,
     logo_src,
-    safe_page_link,
     save_logo,
     seal_src,
     section,
@@ -33,9 +33,17 @@ from ui.bootstrap import (
 from ui.borrado import render_customer_deletion
 from ui.components import code_generator, md_safe
 from ui.feedback import flash_saved, guard_save
+from ui.stay import set_tab_param, sticky_tabs
 from ui.wallet_button import IPHONE_TIP, wallet_offered, wallet_section
 
-TABS = ["Resumen", "🎟️ Código", "⚙️ Ajustes", "Clientes"]
+TABS = {
+    "resumen": "Resumen",
+    "codigo": "🎟️ Código",
+    "ajustes": "⚙️ Ajustes",
+    "clientes": "Clientes",
+}
+FOLLOWUP_KEY = "admin_followup"  # «A quién escribirle» opens here, on this same screen
+FOLLOWUP_TAB = "escribirles"
 SECTIONS = {
     "negocio": "🏪 Negocio",
     "regla": "🎁 Regla del premio",
@@ -57,15 +65,32 @@ def _hint(key: str) -> None:
     st.markdown(f'<p class="sava-note">{SECTION_HINT[key]}</p>', unsafe_allow_html=True)
 
 
-def render(ctx, business) -> None:
+def _followup_open(default: bool) -> bool:
+    if FOLLOWUP_KEY not in st.session_state:
+        st.session_state[FOLLOWUP_KEY] = default or st.query_params.get("tab") == FOLLOWUP_TAB
+    return st.session_state[FOLLOWUP_KEY]
+
+
+def _set_followup(value: bool) -> None:
+    st.session_state[FOLLOWUP_KEY] = value
+
+
+def render(ctx, business, *, followup: bool = False) -> None:
+    if _followup_open(followup) and business is not None:
+        set_tab_param(FOLLOWUP_TAB)
+        st.button(
+            "← Volver a Administración",
+            key="followup_back",
+            width="stretch",
+            on_click=_set_followup,
+            args=(False,),
+        )
+        view_followup.render(ctx, business)
+        return
     svc = ctx.service
     rule = svc.get_active_rule() if business is not None else None
 
-    cust_df = reports.customers_df(ctx.repo.list_customers())
-    stamps_df = reports.stamps_df(ctx.repo.list_stamps())
-    red_df = reports.redemptions_df(ctx.repo.list_redemptions())
-
-    tab_home, tab_code, tab_settings, tab_clients = st.tabs(TABS)
+    tab_home, tab_code, tab_settings, tab_clients = sticky_tabs("admin", TABS)
 
     # ------------------------------------------------------------------ Resumen
     with tab_home:
@@ -92,9 +117,9 @@ def render(ctx, business) -> None:
             st.markdown(
                 blocks.kpis_html(
                     [
-                        (str(len(cust_df)), "Clientes"),
-                        (str(len(stamps_df)), "Sellos"),
-                        (str(reports.redemptions_count(red_df)), "Premios entregados"),
+                        (str(len(ctx.repo.list_customers())), "Clientes"),
+                        (str(len(ctx.repo.list_stamps())), "Sellos"),
+                        (str(len(ctx.repo.list_redemptions())), "Premios entregados"),
                     ]
                 ),
                 unsafe_allow_html=True,
@@ -102,7 +127,13 @@ def render(ctx, business) -> None:
             link_a, link_b = st.columns(2)
             if link_a.button("🧾 Ir al Mostrador", key="admin_to_counter", width="stretch"):
                 go_to_view("mostrador")
-            safe_page_link("pages/5_Seguimiento.py", "A quién escribirle", "💬", container=link_b)
+            link_b.button(
+                "💬 A quién escribirle",
+                key="admin_followup_btn",
+                width="stretch",
+                on_click=_set_followup,
+                args=(True,),
+            )
 
     # ------------------------------------------------------------------ Código para el cliente
     with tab_code:
@@ -134,12 +165,19 @@ def render(ctx, business) -> None:
         section("Descargar tus datos")
         st.download_button(
             "Descargar todo (clientes y sellos)",
-            all_data_zip(cust_df, stamps_df),
+            lambda: _all_data(ctx.repo),  # built only when it is asked for
             "fidelizacion-datos.zip",
             "application/zip",
             width="stretch",
+            on_click="ignore",
         )
         render_customer_deletion(ctx)
+
+
+def _all_data(repo) -> bytes:
+    return all_data_zip(
+        reports.customers_df(repo.list_customers()), reports.stamps_df(repo.list_stamps())
+    )
 
 
 def _section_picker(ctx, business) -> str:
@@ -158,9 +196,8 @@ def _section_picker(ctx, business) -> str:
         key=SECTION_KEY,
         label_visibility="collapsed",
         width="stretch",
+        required=True,  # tapping the open section again keeps it
     )
-    if chosen not in sections:  # clicking the selected option again unselects it: keep it
-        chosen = st.session_state.get(f"{SECTION_KEY}_last", "negocio")
     st.session_state[f"{SECTION_KEY}_last"] = chosen
     return chosen
 
@@ -280,7 +317,7 @@ def _rule_section(ctx, business, rule) -> None:
     if st.button("Guardar regla", type="primary", width="stretch"):
         if fields.get("_error"):
             st.error(md_safe(fields["_error"]))
-            st.stop()
+            return
         fields = {k: v for k, v in fields.items() if not k.startswith("_")}
         with guard_save():
             try:

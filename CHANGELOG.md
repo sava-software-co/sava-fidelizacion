@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.19.0 (2026-12-31)
+- **Ningún botón cambia de pestaña**: en Administración, la primera acción después del PIN devolvía a «Resumen». La pestaña abierta ahora la recuerda el servidor y queda en la dirección (`?tab=`), así que sigue igual al guardar, al cambiar de vista y al recargar (`ui/stay.py`).
+- **«A quién escribirle» abre en la misma pantalla**, con «Volver a Administración». La dirección vieja `/Seguimiento` sigue sirviendo.
+- **Lo escrito no se pierde**: al ir a otra vista y volver siguen el nombre de quien atiende, el valor de la compra y el celular buscado; «Salir» los borra. Si a «Cliente nuevo» le falta algo, los campos quedan como estaban. Cuando el cliente usa el código, solo cambia ese recuadro.
+- **La tarjeta del cliente sigue abierta al recargar**, hasta 30 minutos o hasta «Consultar otro número». El navegador guarda solo un número al azar, nunca el celular (`sava_loyalty/open_cards.py`).
+- **Doble toque**: entregar un premio, registrar un cliente, sumar o generar un código se guarda una sola vez.
+- **Más rápido**: las lecturas salen de memoria y no esperan a GitHub ni a un guardado en curso; un guardado ya no descarga antes la base (la versión `sha` demuestra que nadie la cambió; si cambió, se repite sobre los datos nuevos).
+- **Datos**: la regla nueva y su activación van en un solo guardado; un celular no se registra dos veces ni un sello se gasta dos veces aunque escriban dos a la vez; tras un guardado de resultado dudoso se vuelve a leer antes de seguir. Si GitHub falla un momento, se muestra lo último leído (máximo 10 minutos; 5 para la lista de negocios y sus PIN) y nada se da por guardado sin confirmación.
+
 ## 0.18.0 (2026-12-29)
 - **Sellos con el logo del negocio**: cada sello ganado muestra el logo que el negocio subió. Quien no tiene logo propio sigue con el chulo de siempre. La imagen viaja una sola vez por tarjeta, en tamaño de sello.
 - **Estilo «frasco» en negro, blanco y dorado**: portada toda negra con letras doradas y blancas, títulos, botones, sellos y perfume dorados. Los títulos sobre blanco usan un dorado más oscuro para que se lean bien.

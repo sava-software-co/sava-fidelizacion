@@ -255,3 +255,32 @@ def test_sales_demos_without_pins_open_with_the_apps_pins(clock) -> None:
     own = shared.reset_pins("perfumes-demo")
     assert not shared.check_pin("perfumes-demo", "staff", "1111")  # its own PIN wins again
     assert shared.check_pin("perfumes-demo", "staff", own.staff_pin)
+
+
+def test_a_short_outage_keeps_the_last_good_list_of_businesses(tmp_path) -> None:
+    from sava_loyalty.github_store import GitHubError, TransientGitHubError
+    from tests.conftest import FrozenClock
+
+    store = LocalBlobStore(tmp_path / "negocios.json")
+    directory = TenantDirectory(
+        store,
+        Tenant(slug=DEFAULT_SLUG, name="SAVA", data_path="x.xlsx", is_default=True),
+        FrozenClock(),
+        data_dir="data",
+        default_pins=("1111", "2222"),
+        cache_seconds=0,
+    )
+    directory.create("Café Dos", "cafe-dos")
+    assert directory.get("cafe-dos") is not None
+
+    def fail(error):
+        def get_file():
+            raise error
+
+        return get_file
+
+    store.get_file = fail(TransientGitHubError("sin conexión"))
+    assert directory.get("cafe-dos") is not None
+    store.get_file = fail(GitHubError("token rechazado"))  # a real problem is not hidden
+    with pytest.raises(GitHubError):
+        directory.get("cafe-dos")

@@ -17,9 +17,14 @@ from sava_loyalty import stamp_value as sv
 from sava_loyalty.services import RECEIPT_DISCLAIMER
 from ui.bootstrap import render_footer, session_id
 from ui.components import code_generator, customer_preview, md_safe, rule_facts
-from ui.feedback import guard_save, notify_saved
+from ui.feedback import flash_saved, guard_save
+from ui.stay import new_op, op_token, sticky_tabs
 
-TABS = ["🎟️ Sumar compra", "🎁 Entregar premio", "➕ Cliente nuevo"]
+TABS = {
+    "sumar": "🎟️ Sumar compra",
+    "premio": "🎁 Entregar premio",
+    "nuevo": "➕ Cliente nuevo",
+}
 
 
 def _step(number: int, title: str, hint: str = "", *, done: bool = False) -> None:
@@ -40,7 +45,7 @@ def render(ctx, business) -> None:
             key="staff_label",
             placeholder="Tu nombre (queda en el registro)",
         )
-        tab_code, tab_redeem, tab_new = st.tabs(TABS)
+        tab_code, tab_redeem, tab_new = sticky_tabs("counter", TABS)
         with tab_code:
             _earn(ctx, business, rule, staff_label)
         with tab_redeem:
@@ -93,27 +98,33 @@ def _redeem(ctx, rule, staff_label: str) -> None:
     elif r_preview is not None:
         _step(2, "El premio está listo", rule.reward_description, done=True)
     _step(3, "Confirma con tu PIN y entrégalo", "El premio queda registrado en su tarjeta.")
-    with st.form("redeem_form"):
+    with st.form("redeem_form", clear_on_submit=True):
         r_pin = st.text_input("Confirma con tu PIN", type="password", key="redeem_pin")
         redeem = st.form_submit_button("Entregar premio", type="primary", width="stretch")
+    delivered = st.session_state.pop("_redeem_done", None)
+    if delivered is not None and not redeem:
+        st.balloons()
+        st.markdown(blocks.result_html("¡Premio entregado!", delivered[0]), unsafe_allow_html=True)
+        st.caption(delivered[1])
     if redeem:
         if ctx.pins.is_blocked("staff", session_id()):
             st.error("Demasiados intentos. Espera unos minutos.")
         else:
             res = None
             with guard_save(), st.spinner("Guardando…"):
-                res = ctx.service.redeem_reward(r_phone, r_pin, staff_label, tier=tier_index)
+                res = ctx.service.once(
+                    f"redeem:{op_token('redeem')}",
+                    lambda: ctx.service.redeem_reward(r_phone, r_pin, staff_label, tier=tier_index),
+                )
             if res is not None and res.reason and res.reason.value == "PIN_INVALIDO":
                 ctx.pins.record_failure("staff", session_id())
             if res is not None and res.ok:
                 ctx.pins.reset("staff", session_id())
-                notify_saved("redeem")
-                st.balloons()
-                delivered = res.redemption.reward_label or rule.reward_description
-                st.markdown(
-                    blocks.result_html("¡Premio entregado!", delivered), unsafe_allow_html=True
-                )
-                st.caption(res.receipt)
+                reward = res.redemption.reward_label or rule.reward_description
+                st.session_state["_redeem_done"] = (reward, res.receipt)
+                flash_saved("redeem")
+                new_op("redeem")
+                st.rerun()  # so the customer's balance above is already the new one
             elif res is not None:
                 st.markdown(
                     blocks.result_html("No se pudo canjear", res.message, ok=False),
@@ -124,26 +135,38 @@ def _redeem(ctx, rule, staff_label: str) -> None:
 
 def _new_customer(ctx) -> None:
     """➕ Cliente nuevo: name, phone and the customer's consent (Ley 1581)."""
-    with st.form("new_customer_form", clear_on_submit=True):
+    # Kept as typed when something is missing; empty again only after it is saved.
+    op = op_token("new_customer")
+    with st.form(f"new_customer_form_{op}"):
         _step(1, "Nombre y celular", "El celular es con el que el cliente consulta su tarjeta.")
-        name = st.text_input("Nombre", max_chars=80)
-        new_phone = st.text_input("Celular", max_chars=20)
+        name = st.text_input("Nombre", max_chars=80, key=f"nc_name_{op}")
+        new_phone = st.text_input("Celular", max_chars=20, key=f"nc_phone_{op}")
         _step(2, "Pide su autorización", "Pregúntale si autoriza guardar su nombre y su celular.")
-        consent = st.checkbox("El cliente autoriza el tratamiento de sus datos (Ley 1581 de 2012)")
+        consent = st.checkbox(
+            "El cliente autoriza el tratamiento de sus datos (Ley 1581 de 2012)",
+            key=f"nc_consent_{op}",
+        )
         _step(3, "Guarda", "Verás «Cliente guardado» cuando quede listo.")
         save = st.form_submit_button("Guardar cliente", type="primary", width="stretch")
+    done = st.session_state.pop("_customer_done", None)
     if not save:
+        if done:
+            st.success(done)
         return
     res = None
     with guard_save(), st.spinner("Guardando…"):
-        res = ctx.service.register_customer(name, new_phone, consent)
+        res = ctx.service.once(
+            f"customer:{op}", lambda: ctx.service.register_customer(name, new_phone, consent)
+        )
     if res is None:
         return
     if res.ok:
-        notify_saved("customer")
-        st.success(
+        st.session_state["_customer_done"] = (
             f"Cliente {res.customer.first_name} registrado. Genérale su código en «Sumar compra»."
         )
+        flash_saved("customer")
+        new_op("new_customer")
+        st.rerun()
     else:
         st.markdown(
             blocks.result_html("No se pudo guardar", res.message, ok=False),

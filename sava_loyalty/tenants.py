@@ -74,6 +74,9 @@ class StoreConflictError(RuntimeError):
     """The registry changed between read and write; the caller retries on fresh data."""
 
 
+MAX_OUTAGE_SECONDS = 300.0  # the last good list of businesses is used this long, no more
+
+
 def backoff(attempt: int) -> None:
     """Short random wait before retrying a save that clashed.
 
@@ -254,6 +257,7 @@ class TenantDirectory:
         self._default_staff, self._default_admin = default_pins
         self._ttl = cache_seconds
         self._cache: tuple[float, list[Tenant]] | None = None
+        self._last_good: tuple[float, list[Tenant]] | None = None
         self._lock = threading.RLock()
 
     @property
@@ -286,8 +290,20 @@ class TenantDirectory:
         with self._lock:
             if self._cache and time.monotonic() - self._cache[0] < self._ttl:
                 return list(self._cache[1])
-            tenants, _ = self._load()
-            self._cache = (time.monotonic(), tenants)
+            try:
+                tenants, _ = self._load()
+            except Exception as exc:
+                # A short outage must not close every page. A bad token or file still fails.
+                known, now = self._last_good, time.monotonic()
+                if (
+                    not getattr(exc, "transient", False)
+                    or known is None
+                    or now - known[0] > MAX_OUTAGE_SECONDS
+                ):
+                    raise
+                self._cache = (now, known[1])
+                return list(known[1])
+            self._cache = self._last_good = (time.monotonic(), tenants)
             return list(tenants)
 
     def all(self) -> list[Tenant]:
