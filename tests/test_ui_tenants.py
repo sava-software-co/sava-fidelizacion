@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
@@ -195,3 +197,57 @@ def test_client_business_never_shows_google_wallet(env, wallet_keys) -> None:  #
     admin = _submit(run("pages/3_Admin.py", env, "tienda-dos"), env["made"].admin_pin)
     options = list(admin.button_group(key="admin_section").options)
     assert len(options) == 4 and not any("Wallet" in option for option in options)
+
+
+@pytest.mark.parametrize("page", ["pages/2_Mostrador.py", "pages/3_Admin.py"])
+def test_master_key_opens_every_business_and_is_never_mentioned(env, page) -> None:
+    env["secrets"]["MASTER_PASSWORD"] = "invented-master-7"
+    for slug in (None, "tienda-dos"):
+        at = run(page, env, slug)
+        assert "maestra" not in _texts(at).lower()
+        _submit(at, "invented-master-8")
+        assert "PIN incorrecto" in _texts(at)
+        _submit(at, "invented-master-7")
+        assert not at.exception
+        assert "Sesión:" in _texts(at)
+        at.secrets["MASTER_PASSWORD"] = "another-master-9"  # changing it ends the session
+        at.run()
+        assert "Sesión:" not in _texts(at)
+
+
+def test_without_master_key_only_the_pins_open(env) -> None:
+    at = _submit(run("pages/3_Admin.py", env), "invented-master-7")
+    assert "PIN incorrecto" in _texts(at)
+
+
+def test_hashed_master_key_opens_and_expires_after_30_idle_minutes(env) -> None:
+    salt = bytes(16)
+    digest = hashlib.pbkdf2_hmac("sha256", b"invented-master-7", salt, 1000).hex()
+    env["secrets"]["MASTER_PASSWORD"] = f"pbkdf2$1000${salt.hex()}${digest}"
+    at = _submit(run("pages/3_Admin.py", env, "tienda-dos"), "invented-master-7")
+    assert "Sesión:" in _texts(at)
+    key = "auth_tienda-dos_admin_at_support"
+    assert "auth_tienda-dos_admin_at_session" not in at.session_state  # the browser keeps nothing
+    mark, used = at.session_state[key]
+    at.session_state[key] = (mark, used - timedelta(minutes=31))
+    at.run()
+    assert "Sesión:" not in _texts(at)
+
+
+def test_damaged_master_key_opens_nothing_and_the_pins_still_work(env) -> None:
+    env["secrets"]["MASTER_PASSWORD"] = "pbkdf2$1000$zz$zz"
+    at = _submit(run("pages/3_Admin.py", env), "invented-master-7")
+    assert "PIN incorrecto" in _texts(at)
+    assert "Sesión:" in _texts(_submit(at, "2222"))
+
+
+def test_master_key_never_approves_a_stamp_from_the_customer_card(env) -> None:
+    env["secrets"]["MASTER_PASSWORD"] = "invented-master-7"
+    directory = TenantDirectory(
+        LocalBlobStore(env["dir"] / "negocios.json"),
+        Tenant(slug=DEFAULT_SLUG, name="SAVA", data_path="x", is_default=True),
+        system_clock,
+        data_dir=str(env["dir"]),
+        default_pins=("1111", "2222"),
+    )
+    assert not directory.check_pin("tienda-dos", "staff", "invented-master-7")

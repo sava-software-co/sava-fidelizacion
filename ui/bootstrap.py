@@ -7,6 +7,7 @@ import contextlib
 import dataclasses
 import hmac
 import html
+import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -17,11 +18,14 @@ import theme
 from sava_loyalty import guide, staff_session
 from sava_loyalty import logo as logos
 from sava_loyalty.auth import (
+    SUPPORT_IDLE,
     AttemptLimiter,
     ScopedAttemptLimiter,
     ScopedSessionLimiter,
     SessionLimiter,
+    master_key_mark,
     session_is_valid,
+    verify_master_key,
 )
 from sava_loyalty.clock import Clock, system_clock
 from sava_loyalty.config import AppConfig, ConfigError
@@ -191,6 +195,14 @@ def save_logo(ctx: Context, raw: bytes) -> str:
     current = store.get_file()
     store.put_file(png, current[1] if current else None, f"logo: {ctx.tenant.slug}")
     return logos.reference(png)
+
+
+def _master_key() -> str:
+    """SAVA's master key, read live from Secrets (empty: it opens nothing)."""
+    try:
+        return str(st.secrets.get("MASTER_PASSWORD", "") or "")
+    except Exception:  # noqa: BLE001 - no secrets file
+        return ""
 
 
 @st.cache_resource(show_spinner=False, max_entries=1)
@@ -659,12 +671,24 @@ def _end_session(key: str, persist: _StaffCookie | None) -> None:
     session = st.session_state.pop(f"{key}_session", None)
     if session is not None:
         _revoked_sessions().revoke(session)
-    for suffix in ("", "_fp", "_pending"):
+    for suffix in ("", "_fp", "_pending", "_support"):
         st.session_state.pop(f"{key}{suffix}", None)
     forget_typed()
     if persist is not None:
         st.session_state[f"{key}_out"] = True  # this tab still sends the old cookie: never reuse
         st.session_state[f"{key}_del"] = True
+
+
+def _support_ok(key: str, now) -> bool:
+    """SAVA's support session: 30 idle minutes, and it ends when the master key changes."""
+    support = st.session_state.get(f"{key}_support")
+    if not support:
+        return True  # a normal staff session
+    mark, used = support
+    if mark != master_key_mark(_master_key()) or now - used >= SUPPORT_IDLE:
+        return False
+    st.session_state[f"{key}_support"] = (mark, now)
+    return True
 
 
 def _pin_gate(
@@ -694,6 +718,8 @@ def _pin_gate(
         _restore_session(key, persist, now)
     valid = session_is_valid(st.session_state.get(key), now, session_hours)
     if valid and persist is not None and not _still_allowed(key, persist, now):
+        valid = False
+    if valid and not _support_ok(key, now):
         valid = False
     if valid:
         pending = st.session_state.pop(f"{key}_pending", None)
@@ -736,6 +762,12 @@ def _pin_gate(
         elif check(pin):
             limiter.reset(role, sid)
             _start_session(key, persist, now)
+            st.rerun()
+        elif verify_master_key(pin, _master_key()):  # only here: never on the customer's card
+            limiter.reset(role, sid)
+            _start_session(key, None, now)  # not remembered by the browser
+            st.session_state[f"{key}_support"] = (master_key_mark(_master_key()), now)
+            logging.getLogger("sava.access").warning("SAVA support login: %s", key)
             st.rerun()
         else:
             limiter.record_failure(role, sid)
