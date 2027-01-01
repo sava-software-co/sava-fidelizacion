@@ -13,6 +13,8 @@ All animation is CSS-only and switched off under ``prefers-reduced-motion``.
 
 from __future__ import annotations
 
+import base64
+
 from sava_loyalty.colors import ink_for, on_dark, relative_luminance, rgb_triplet, safe_color
 from ui.style_frasco import FRASCO
 
@@ -29,6 +31,25 @@ GREEN = "#22C55E"  # SAVA's accent on graphite
 # A business color lighter than this would vanish on the white page (e.g. #FFFFFF): fall back
 # to SAVA blue for buttons and stamps.
 MAX_ACCENT_LUMINANCE = 0.6
+
+
+def _mask(body: str) -> str:
+    """Line icon as a CSS mask: it takes the color of the button's text."""
+    svg = (
+        "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#000' "
+        f"stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'>{body}</svg>"
+    )
+    return f"url(data:image/svg+xml;base64,{base64.b64encode(svg.encode()).decode()})"
+
+
+WA_ICON = _mask(
+    "<path d='M3 21l1.7-5A8.5 8.5 0 1 1 8 19.3L3 21z'/><path d='M9 10c0 3 2 5 5 5l1.3-1.3-2-1-1 "
+    ".8c-1-.4-1.8-1.2-2.2-2.2l.8-1-1-2L9 10z'/>"
+)
+IG_ICON = _mask(
+    "<rect x='3' y='3' width='18' height='18' rx='5'/><circle cx='12' cy='12' r='4'/>"
+    "<circle cx='17.5' cy='6.5' r='1' fill='#000'/>"
+)
 
 _BASE = """
 <style>
@@ -443,30 +464,27 @@ p.sava-faq-a, [data-testid="stMarkdownContainer"] p.sava-faq-a { margin: 0; line
 .sava-qr svg { width: 100%; height: auto; display: block; }
 .sava-link { word-break: break-all; font-size: .92rem; color: var(--sava); text-align: center; }
 
-/* ---------- SAVA brand card (footer): same design as SAVA's payment pages; the business tints it ---------- */
+/* ---------- SAVA brand card (footer): one more card of the page, in the business's own colors ---------- */
 .sava-footer { margin-top: 34px; animation: sava-up .6s var(--ease) both; }
-.sava-brandcard { position: relative; isolation: isolate; overflow: hidden; display: flex; align-items: center;
-  justify-content: space-between; gap: 26px; max-width: 980px; margin: 0 auto; padding: 30px 28px 26px;
-  border-radius: 22px; border: 1px solid rgba(148,163,184,.28); color: #fff; line-height: 1.35;
-  background: radial-gradient(340px 210px at 100% 0, rgba(29,78,216,.62), transparent 72%),
-    linear-gradient(160deg, #0D1117, #1E232B);
-  box-shadow: 0 14px 34px rgba(13,17,23,.26); }
-.sava-brandcard::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 5px;
-  background: linear-gradient(90deg, var(--accent-dark) 0 45%, #1D4ED8 100%); }
+.sava-brandcard { display: flex; align-items: center; justify-content: space-between; gap: 26px; max-width: 980px;
+  margin: 0 auto; padding: 22px 24px; border-radius: 22px; border: 1.5px solid rgba(var(--accent-rgb),.6);
+  background: #fff; color: var(--navy); line-height: 1.35; }
 .sava-brand-id { display: flex; align-items: center; gap: 20px; min-width: 0; }
 .sava-brand-logo { flex: none; width: 176px; height: auto; display: block; }
-.sava-brand-txt { min-width: 0; padding-left: 20px; border-left: 1px solid rgba(255,255,255,.26); }
-.sava-brand-name { font-size: 1.75rem; font-weight: 800; letter-spacing: -.01em; line-height: 1.1; color: #fff; }
-.sava-footer-lema { font-size: 1.04rem; font-weight: 600; color: #E2E8F0; margin: 6px 0 2px; }
-a.sava-footer-site { font-size: .92rem; color: #CBD5E1; text-decoration: none; }
-a.sava-footer-site:hover { color: #fff; text-decoration: underline; }
+.sava-brand-txt { min-width: 0; padding-left: 20px; border-left: 1px solid rgba(var(--accent-rgb),.6); }
+.sava-brand-name { font-size: 1.75rem; font-weight: 800; letter-spacing: -.01em; line-height: 1.1; color: var(--navy); }
+.sava-footer-lema { font-size: 1.04rem; font-weight: 500; color: #334155; margin: 6px 0 2px; }
+a.sava-footer-site { font-size: .92rem; color: #334155; text-decoration: none; }
+a.sava-footer-site:hover { color: var(--navy); text-decoration: underline; }
 .sava-footer-links { flex: none; display: grid; gap: 9px; width: 236px; }
-.sava-footer-links a.sava-btn { min-height: 58px; border-radius: 14px; padding: 6px 8px; gap: 9px; font-size: 1rem;
+.sava-footer-links a.sava-btn { min-height: 52px; border-radius: 14px; border: 2px solid rgb(var(--accent-rgb)); padding: 6px 8px; gap: 9px; font-size: 1rem;
   font-weight: 800; line-height: 1.2; white-space: nowrap; }
 .sava-footer-links a.sava-btn small { display: block; font-size: .78rem; font-weight: 700; }
-.sava-footer-links a.sava-btn img { width: 24px; height: 24px; flex: none; }
-.sava-footer-links a.sava-btn.wa { color: #06301A; }
-.sava-footer-links a.sava-btn.ig { background: linear-gradient(120deg, #6D28D9, #BE185D 60%, #C2410C); }
+.sava-footer-links a.sava-btn.wa { background: rgb(var(--accent-rgb)); color: var(--accent-ink); }
+.sava-footer-links a.sava-btn.ig { background: #fff; color: var(--navy); }
+.sava-footer-links a.sava-btn i { flex: none; width: 22px; height: 22px; background: currentColor; }
+.sava-footer-links a.sava-btn.wa i { -webkit-mask: __WA_ICON__ center / contain no-repeat; mask: __WA_ICON__ center / contain no-repeat; }
+.sava-footer-links a.sava-btn.ig i { -webkit-mask: __IG_ICON__ center / contain no-repeat; mask: __IG_ICON__ center / contain no-repeat; }
 
 /* ---------- stamps with the business logo (businesses with their own logo) ---------- */
 .sava-stamps[data-seal] .sava-stamp { width: calc(var(--sz, 54px) * 1.2); height: calc(var(--sz, 54px) * 1.2); }
@@ -966,6 +984,8 @@ def css(accent: str = ACCENT, *, hide_sidebar: bool = False, style: str = "") ->
         .replace("__ACCENT_INK__", ink_for(color))
         .replace("__ACCENT_DARK__", GREEN if color == ACCENT else on_dark(color))
         .replace("__ACCENT__", color)
+        .replace("__WA_ICON__", WA_ICON)
+        .replace("__IG_ICON__", IG_ICON)
     )
     block += _CLIENT
     if color == ACCENT:  # SAVA itself: its own palette, no light-blue wash

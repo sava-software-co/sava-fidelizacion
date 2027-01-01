@@ -1,5 +1,8 @@
 # Changelog
 
+## Sin publicar (2027-01-01)
+- **La tarjeta de SAVA se integra al programa**: fondo blanco, borde y botones con el color del negocio y logo oscuro, sin el fondo grafito ni los botones verde y morado.
+
 ## 0.19.0 (2026-12-31)
 - **Ningún botón cambia de pestaña**: en Administración, la primera acción después del PIN devolvía a «Resumen». La pestaña abierta ahora la recuerda el servidor y queda en la dirección (`?tab=`), así que sigue igual al guardar, al cambiar de vista y al recargar (`ui/stay.py`).
 - **«A quién escribirle» abre en la misma pantalla**, con «Volver a Administración». La dirección vieja `/Seguimiento` sigue sirviendo.
