@@ -18,7 +18,7 @@ from ui.components import phone_lookup
 
 def render(ctx, business) -> None:
     rule = ctx.service.get_active_rule()
-    write_card_cookie(cookie_slot())
+    write_card_cookie(ctx, cookie_slot())
     tiles = guide.portal_tiles(business)
     st.markdown(
         blocks.quick_actions_html([(t.key, t.title, t.detail, t.url) for t in tiles], compact=True),
