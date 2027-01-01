@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -86,3 +87,20 @@ def test_earned_stamps_carry_the_logo_and_the_image_travels_once() -> None:
     for card in (stamp_card_html(2, 4, "#D3A840", "Premio"), bottle_card_html(2, 4, "Premio")):
         assert "data-seal" not in card and "--seal" not in card
     assert "x')" not in stamp_card_html(1, 4, "#D3A840", "Premio", seal="x')")
+
+
+@pytest.mark.parametrize("broken", [False, True])
+def test_a_new_business_starts_with_the_logo_left_by_master(env, monkeypatch, broken) -> None:  # noqa: F811
+    tenant = env["made"].tenant
+    data = Path(tenant.data_path)
+    data.unlink()  # created in SAVA Master, never opened yet
+    png = logos.prepare(_image())
+    data.with_name("tienda-dos-logo.png").write_bytes(b"roto" if broken else png)
+    at = _submit(run("pages/3_Admin.py", env, "tienda-dos"), env["made"].admin_pin)
+    at.session_state["tabs_admin"] = "⚙️ Ajustes"
+    at.run()
+    next(b for b in at.button if b.label == "Guardar negocio").click().run()
+    assert not at.exception
+    saved = ExcelRepository(data).get_business()
+    assert saved is not None
+    assert saved.logo_path == ("" if broken else logos.reference(png))

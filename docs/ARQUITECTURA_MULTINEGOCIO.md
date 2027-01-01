@@ -12,7 +12,7 @@ inventar.
 | Datos | Un repositorio **privado** de datos con **como máximo 3 negocios**. Si hay más, otro repositorio de datos, no otro de código. |
 | Un negocio | Una fila en `negocios.json` y su base: `<data_dir>/negocios/<enlace>.xlsx`, o con la partición por mes activada `<data_dir>/negocios/<enlace>/catalogo.xlsx` + `operacion/AAAA-MM.xlsx`. |
 | Entrada | `https://<app>.streamlit.app/?n=<enlace>` (el mismo enlace va en el chip NFC y en el QR). Sin `?n=` es el negocio principal (`data/loyalty.xlsx`). |
-| Personalización | Es **dato, no código**: nombre, logo, colores y regla se cambian en Admin; los PIN, en SAVA Master. |
+| Personalización | Es **dato, no código**: nombre, logo, colores y regla se cambian en Admin; los PIN, en SAVA Master. El logo también se puede subir al crear el negocio en Master: queda en `<enlace>-logo.png` y Admin lo toma al guardar el negocio por primera vez. |
 | Token | **Un token por repositorio de datos**, no uno por cliente. Cada negocio solo escribe en su archivo o carpeta. |
 | Claves | PIN de mostrador y de administración por negocio, con hash PBKDF2; SAVA los cambia desde SAVA Master. Nada de PIN en el código. |
 
