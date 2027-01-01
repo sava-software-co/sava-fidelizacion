@@ -182,6 +182,21 @@ def seal_src(ctx: Context, business: Business | None) -> str | None:
     return None
 
 
+def waiting_logo(ctx: Context) -> str:
+    """Logo that SAVA Master left beside the data of a business that is not set up yet.
+
+    Returns the value for ``Business.logo_path`` ("" when there is none). An unreadable file never
+    stops the setup.
+    """
+    with contextlib.suppress(Exception):
+        store = _logo_store(ctx.config, ctx.tenant.data_path, shared().meter)
+        got = store.get_file() if store else None
+        if got:
+            logos.prepare(got[0])  # raises when the file is not a valid image
+            return logos.reference(got[0])
+    return ""
+
+
 def save_logo(ctx: Context, raw: bytes) -> str:
     """Keep the logo with the business's data. Returns the value for ``Business.logo_path``."""
     png = logos.prepare(raw)

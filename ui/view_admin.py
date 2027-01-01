@@ -29,6 +29,7 @@ from ui.bootstrap import (
     save_logo,
     seal_src,
     section,
+    waiting_logo,
 )
 from ui.borrado import render_customer_deletion
 from ui.components import code_generator, md_safe
@@ -236,7 +237,10 @@ def _business_section(ctx, b: Business | None) -> None:
         return
     with guard_save():
         try:
-            logo_path = save_logo(ctx, logo.getvalue()) if logo else (b.logo_path if b else "")
+            if logo:
+                logo_path = save_logo(ctx, logo.getvalue())
+            else:  # a new business starts with the logo uploaded in SAVA Master, if any
+                logo_path = b.logo_path if b else waiting_logo(ctx)
             new = Business(
                 id=b.id if b else "negocio",
                 name=name,
