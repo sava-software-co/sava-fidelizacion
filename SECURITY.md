@@ -13,7 +13,7 @@ Si encuentras una falla, no abras un issue público. Escríbenos por WhatsApp a 
 ### 1. Secretos
 - [ ] Ningún token, clave, PIN, contraseña ni llave aparece en el código, en las pruebas, en los commits ni en los mensajes de error. Solo viven en `st.secrets` (Streamlit Cloud) y en `.streamlit/secrets.toml` local, que está en `.gitignore`.
 - [ ] Los ejemplos usan valores falsos evidentes (`"..."`, `"cambia-esto"`).
-- [ ] Los tokens de GitHub son *fine-grained*, limitados al único repositorio de datos de la app, con permiso solo de *Contents* (lectura y escritura) y con fecha de vencimiento.
+- [ ] Los tokens de GitHub son *fine-grained*, limitados al único repositorio de datos de la app, con permiso solo de *Contents* (lectura y escritura). Sin vencimiento (decisión de Joseph, 2027-01-01); si uno se filtra, se anula en GitHub.
 - [ ] Si un secreto se expone, aunque sea un minuto: se revoca y se crea uno nuevo **ese mismo día**; borrar el commit no basta.
 
 ### 2. Acceso y sesiones

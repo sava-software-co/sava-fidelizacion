@@ -16,7 +16,7 @@ ASSETS = ROOT / "assets"  # uploaded business logos
 STATIC = ROOT / "static"
 STATIC_URL = "app/static"  # relative on purpose: also works inside Streamlit Cloud's /~/+/ frame
 
-LEMA = "SAVA Lleva La Tecnología A Tu Negocio Para Hacerlo Crecer"
+LEMA = "En SAVA Llevamos La Tecnología A Tu Negocio Para Hacerlo Crecer"
 WHATSAPP_URL = "https://wa.me/573222074527"  # same line as sava-web and the other SAVA apps
 INSTAGRAM_URL = "https://www.instagram.com/savasoftware/"
 

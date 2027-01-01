@@ -86,7 +86,7 @@ Se hace una sola vez por cliente:
 2. GitHub → tu foto → *Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token*.
    - *Repository access*: **Only select repositories** → solo `sava-fidelizacion-database`.
    - *Repository permissions*: **Contents → Read and write** (nada más).
-   - Vencimiento: el máximo permitido; anota la fecha de renovación.
+   - Vencimiento: *No expiration*. Si el token se filtra, anúlalo en GitHub y pon uno nuevo.
    - *Generate token* y **copia el token** (solo se muestra una vez).
 3. En los Secrets de Streamlit pega:
 
