@@ -21,6 +21,7 @@ import time
 import unicodedata
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, replace
+from datetime import datetime
 from pathlib import Path
 from typing import Protocol
 
@@ -502,6 +503,22 @@ class LocalBlobStore:
             tmp.write_bytes(content)
             tmp.replace(self._path)
             return self._sha(content)
+
+
+def append_support_log(store: BlobStore, where: str, now: datetime) -> None:
+    """Add one SAVA support login to its file (the last 500 are kept)."""
+    for attempt in range(MAX_RETRIES):
+        got = store.get_file()
+        entries = json.loads(got[0]) if got else []
+        entries = [*entries, {"fecha": now.isoformat(timespec="seconds"), "ingreso": where}][-500:]
+        content = json.dumps(entries, ensure_ascii=False, indent=1).encode("utf-8")
+        try:
+            store.put_file(content, got[1] if got else None, "Ingreso de soporte SAVA")
+            return
+        except StoreConflictError:
+            if attempt == MAX_RETRIES - 1:
+                raise
+            backoff(attempt)
 
 
 def created_label(tenant: Tenant) -> str:

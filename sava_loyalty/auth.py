@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import hmac
 import threading
 from collections import defaultdict, deque
@@ -15,6 +16,37 @@ def verify_pin(candidate: str, expected: str) -> bool:
     if not expected or not isinstance(candidate, str):
         return False
     return hmac.compare_digest(candidate.encode(), expected.encode())
+
+
+MASTER_KEY_MIN = 10  # same minimum as SAVA Master
+SUPPORT_IDLE = timedelta(minutes=30)
+
+
+def usable_master_key(value: object) -> str:
+    """SAVA's master key secret if it may open anything: not missing, short or the sample text."""
+    key = str(value or "").strip()
+    return key if len(key) >= MASTER_KEY_MIN and not key.startswith("cambia-esta") else ""
+
+
+def verify_master_key(candidate: str, secret: object) -> bool:
+    """Constant-time check against the secret: ``pbkdf2$<rounds>$<salt>$<hash>`` (hex) or text."""
+    key = usable_master_key(secret)
+    if not key or not isinstance(candidate, str) or not 0 < len(candidate) <= 128:
+        return False
+    if not key.startswith("pbkdf2$"):
+        return verify_pin(candidate, key)
+    try:
+        _, rounds, salt, expected = key.split("$")
+        digest = hashlib.pbkdf2_hmac("sha256", candidate.encode(), bytes.fromhex(salt), int(rounds))
+        return hmac.compare_digest(digest, bytes.fromhex(expected))
+    except (ValueError, OverflowError):
+        return False
+
+
+def master_key_mark(secret: object) -> str:
+    """Identifies today's secret (server memory only), so changing it ends support sessions."""
+    key = usable_master_key(secret)
+    return hashlib.sha256(f"sava-support:{key}".encode()).hexdigest() if key else ""
 
 
 def session_is_valid(logged_in_at: datetime | None, now: datetime, timeout_hours: float) -> bool:
