@@ -46,7 +46,7 @@ from sava_loyalty.tenants import (
     TenantError,
 )
 from sava_loyalty.write_meter import WriteMeter
-from ui import brand
+from ui import brand, browser_cookie
 from ui.feedback import show_flash
 from ui.stay import forget_typed
 
@@ -577,7 +577,9 @@ def restore_card(ctx: Context) -> str | None:
     """Phone of the card this browser had open before a reload. Read once per session."""
     if "_card_token" in st.session_state:
         return None
-    token = _read_cookie(staff_session.cookie_name(ctx.tenant.slug, CARD_ROLE))
+    token = browser_cookie.read(staff_session.cookie_name(ctx.tenant.slug, CARD_ROLE))
+    if token is None:
+        return None  # the browser has not answered yet: try again on the next run
     st.session_state["_card_token"] = token
     return _open_cards().phone(ctx.tenant.slug, token, ctx.clock())
 
@@ -590,23 +592,17 @@ def forget_card(ctx: Context) -> None:
     )
 
 
-def write_card_cookie(slot) -> None:
+def write_card_cookie(ctx: Context, slot) -> None:
+    if "_card_token" not in st.session_state:
+        browser_cookie.ask(slot, staff_session.cookie_name(ctx.tenant.slug, CARD_ROLE))
     script = st.session_state.pop("_card_script", None)
     if script:
         slot.html(script, unsafe_allow_javascript=True)
 
 
-def _read_cookie(name: str) -> str | None:
-    try:
-        value = st.context.cookies.get(name)
-    except Exception:  # noqa: BLE001 - no browser context (tests, scripts)
-        return None
-    return value if isinstance(value, str) else None
-
-
 def _restore_session(key: str, persist: _StaffCookie, now) -> None:
     """After a reload: reopen the profile with the browser's signed token, if still valid."""
-    token = _read_cookie(persist.name)
+    token = browser_cookie.read(persist.name)
     if not token:
         return
     signing = _session_signing_key()
@@ -622,6 +618,7 @@ def _restore_session(key: str, persist: _StaffCookie, now) -> None:
     )
     if session is None:
         st.session_state[f"{key}_del"] = True  # expired, revoked, edited or old PIN: drop it
+        browser_cookie.forget(persist.name)
         return
     st.session_state[key] = session.started  # keeps the original start: 6 h is absolute
     st.session_state[f"{key}_session"] = session
@@ -691,6 +688,7 @@ def _pin_gate(
         and key not in st.session_state
         and not st.session_state.get(f"{key}_out")
     ):
+        browser_cookie.ask(slot, persist.name)
         _restore_session(key, persist, now)
     valid = session_is_valid(st.session_state.get(key), now, session_hours)
     if valid and persist is not None and not _still_allowed(key, persist, now):
