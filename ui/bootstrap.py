@@ -7,6 +7,7 @@ import contextlib
 import dataclasses
 import hmac
 import html
+import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -17,11 +18,14 @@ import theme
 from sava_loyalty import guide, staff_session
 from sava_loyalty import logo as logos
 from sava_loyalty.auth import (
+    SUPPORT_IDLE,
     AttemptLimiter,
     ScopedAttemptLimiter,
     ScopedSessionLimiter,
     SessionLimiter,
+    master_key_mark,
     session_is_valid,
+    verify_master_key,
 )
 from sava_loyalty.clock import Clock, system_clock
 from sava_loyalty.config import AppConfig, ConfigError
@@ -44,6 +48,7 @@ from sava_loyalty.tenants import (
     Tenant,
     TenantDirectory,
     TenantError,
+    append_support_log,
 )
 from sava_loyalty.write_meter import WriteMeter
 from ui import brand, browser_cookie
@@ -74,6 +79,7 @@ class Shared:
     pins: SessionLimiter
     lookups: SessionLimiter
     meter: WriteMeter
+    master: AttemptLimiter
 
 
 @dataclass(frozen=True)
@@ -121,7 +127,12 @@ def _build_repo(
 
 def _registry_store(cfg: AppConfig, meter: WriteMeter | None = None) -> BlobStore | None:
     """Where the list of businesses lives (next to the data). None: only the main business."""
-    name = f"{cfg.data_dir}/negocios.json" if cfg.data_dir else "negocios.json"
+    return _data_file(cfg, "negocios.json", meter)
+
+
+def _data_file(cfg: AppConfig, filename: str, meter: WriteMeter | None = None) -> BlobStore | None:
+    """A SAVA file in the data folder. None: this backend keeps no loose files."""
+    name = f"{cfg.data_dir}/{filename}" if cfg.data_dir else filename
     if cfg.storage_backend == "github":
         location = GitHubLocation(cfg.github_repo, name, cfg.github_branch)
         return HttpGitHubClient(cfg.github_token, location, meter=meter)
@@ -208,6 +219,14 @@ def save_logo(ctx: Context, raw: bytes) -> str:
     return logos.reference(png)
 
 
+def _master_key() -> str:
+    """SAVA's master key, read live from Secrets (empty: it opens nothing)."""
+    try:
+        return str(st.secrets.get("MASTER_PASSWORD", "") or "")
+    except Exception:  # noqa: BLE001 - no secrets file
+        return ""
+
+
 @st.cache_resource(show_spinner=False, max_entries=1)
 def _shared_for(code_version: str) -> Shared:
     """One per code version: a redeploy builds a fresh one (see fingerprint.py)."""
@@ -237,6 +256,7 @@ def _shared_for(code_version: str) -> Shared:
             system_clock, per_session=6, session_window=600, in_total=150, total_window=3600
         ),
         meter=meter,
+        master=AttemptLimiter(system_clock, 30, 3600),  # one cap for every business and role
     )
 
 
@@ -671,12 +691,37 @@ def _end_session(key: str, persist: _StaffCookie | None) -> None:
     session = st.session_state.pop(f"{key}_session", None)
     if session is not None:
         _revoked_sessions().revoke(session)
-    for suffix in ("", "_fp", "_pending"):
+    for suffix in ("", "_fp", "_pending", "_support"):
         st.session_state.pop(f"{key}{suffix}", None)
     forget_typed()
     if persist is not None:
         st.session_state[f"{key}_out"] = True  # this tab still sends the old cookie: never reuse
         st.session_state[f"{key}_del"] = True
+
+
+def _log_support(key: str, now) -> None:
+    """Durable trail of a support login, next to the list of businesses. It never blocks the login."""
+    log = logging.getLogger("sava.access")
+    log.warning("SAVA support login: %s", key)
+    try:
+        sh = shared()
+        store = _data_file(sh.config, "soporte.json", sh.meter)
+        if store is not None:
+            append_support_log(store, key, now)
+    except Exception:  # noqa: BLE001 - losing one entry is better than locking SAVA out
+        log.exception("Support login could not be recorded")
+
+
+def _support_ok(key: str, now) -> bool:
+    """SAVA's support session: 30 idle minutes, and it ends when the master key changes."""
+    support = st.session_state.get(f"{key}_support")
+    if not support:
+        return True  # a normal staff session
+    mark, used = support
+    if mark != master_key_mark(_master_key()) or now - used >= SUPPORT_IDLE:
+        return False
+    st.session_state[f"{key}_support"] = (mark, now)
+    return True
 
 
 def _pin_gate(
@@ -707,6 +752,8 @@ def _pin_gate(
         _restore_session(key, persist, now)
     valid = session_is_valid(st.session_state.get(key), now, session_hours)
     if valid and persist is not None and not _still_allowed(key, persist, now):
+        valid = False
+    if valid and not _support_ok(key, now):
         valid = False
     if valid:
         pending = st.session_state.pop(f"{key}_pending", None)
@@ -750,8 +797,17 @@ def _pin_gate(
             limiter.reset(role, sid)
             _start_session(key, persist, now)
             st.rerun()
+        elif not shared().master.is_blocked("master") and verify_master_key(
+            pin, _master_key()
+        ):  # only here: never on the customer's card
+            limiter.reset(role, sid)
+            _start_session(key, None, now)  # not remembered by the browser
+            st.session_state[f"{key}_support"] = (master_key_mark(_master_key()), now)
+            _log_support(key, now)
+            st.rerun()
         else:
             limiter.record_failure(role, sid)
+            shared().master.record_failure("master")
             st.error("PIN incorrecto.")
     render_footer()
     st.stop()
