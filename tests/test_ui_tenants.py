@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 from datetime import timedelta
 from pathlib import Path
 
@@ -251,3 +252,30 @@ def test_master_key_never_approves_a_stamp_from_the_customer_card(env) -> None:
         default_pins=("1111", "2222"),
     )
     assert not directory.check_pin("tienda-dos", "staff", "invented-master-7")
+
+
+def test_master_key_cap_is_shared_by_every_business_and_role(env) -> None:
+    from ui.bootstrap import shared
+
+    env["secrets"]["MASTER_PASSWORD"] = "invented-master-7"
+    at = _submit(run("pages/3_Admin.py", env), "invented-master-8")
+    for _ in range(29):  # the rest of the failures come from other links and roles
+        shared().master.record_failure("master")
+    assert "PIN incorrecto" in _texts(_submit(at, "invented-master-7"))
+    other = _submit(run("pages/2_Mostrador.py", env, "tienda-dos"), "invented-master-7")
+    assert "PIN incorrecto" in _texts(other)
+    assert "Sesión:" in _texts(_submit(at, "2222"))  # the business still gets in
+
+
+def test_every_support_login_is_recorded_and_a_failure_never_blocks_it(env) -> None:
+    env["secrets"]["MASTER_PASSWORD"] = "invented-master-7"
+    log = env["dir"] / "soporte.json"
+    _submit(run("pages/3_Admin.py", env), "2222")
+    assert not log.exists()
+    _submit(run("pages/3_Admin.py", env), "invented-master-7")
+    _submit(run("pages/2_Mostrador.py", env, "tienda-dos"), "invented-master-7")
+    entries = json.loads(log.read_text(encoding="utf-8"))
+    assert len(entries) == 2
+    assert "tienda-dos" in entries[1]["ingreso"] and entries[1]["fecha"]
+    log.write_text("damaged", encoding="utf-8")
+    assert "Sesión:" in _texts(_submit(run("pages/3_Admin.py", env), "invented-master-7"))
