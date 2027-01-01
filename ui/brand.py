@@ -98,43 +98,21 @@ def initials(name: str) -> str:
     return html.escape(letters.upper())
 
 
-def _icon(body: str, stroke: str) -> str:
-    """Small line icon as an image (Streamlit's markdown strips inline <svg>)."""
-    svg = (
-        "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' "
-        f"stroke='{stroke}' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'>"
-        f"{body}</svg>"
-    )
-    return f'<img alt="" src="data:image/svg+xml;base64,{base64.b64encode(svg.encode()).decode()}">'
-
-
-_WA_ICON = _icon(
-    "<path d='M3 21l1.7-5A8.5 8.5 0 1 1 8 19.3L3 21z'/><path d='M9 10c0 3 2 5 5 5l1.3-1.3-2-1-1 "
-    ".8c-1-.4-1.8-1.2-2.2-2.2l.8-1-1-2L9 10z'/>",
-    "#06301A",
-)
-_IG_ICON = _icon(
-    "<rect x='3' y='3' width='18' height='18' rx='5'/><circle cx='12' cy='12' r='4'/>"
-    "<circle cx='17.5' cy='6.5' r='1' fill='#FFFFFF'/>",
-    "#FFFFFF",
-)
-
-
 def footer_html() -> str:
-    """SAVA brand card: official white logo, name, lema, site link and WhatsApp / Instagram buttons."""
+    """SAVA brand card: official dark logo, name, lema, site link and WhatsApp / Instagram buttons."""
     site = SITE_URL.removeprefix("https://")
     return (
         '<div class="sava-footer"><div class="sava-brandcard"><div class="sava-brand-id">'
-        f'<img class="sava-brand-logo" src="{image_src(LOGO_WHITE)}" alt="Logo de SAVA">'
+        f'<img class="sava-brand-logo" src="{image_src(WORDMARK)}" alt="Logo de SAVA">'
         '<div class="sava-brand-txt"><div class="sava-brand-name">SAVA Software</div>'
         f'<div class="sava-footer-lema">{html.escape(LEMA)}</div>'
         f'<a class="sava-footer-site" href="{SITE_URL}" target="_blank" rel="noopener noreferrer">'
         f"{site}</a></div></div>"
         '<div class="sava-footer-links">'
         f'<a class="sava-btn wa" href="{WHATSAPP_URL}" target="_blank" rel="noopener noreferrer">'
-        f"{_WA_ICON}<span><small>WhatsApp</small>Da clic aquí</span></a>"
+        "<i></i><span><small>WhatsApp</small>Da clic aquí</span></a>"
         f'<a class="sava-btn ig" href="{INSTAGRAM_URL}" target="_blank" rel="noopener noreferrer">'
-        f"{_IG_ICON}<span><small>Instagram</small>Da clic aquí</span></a>"
+        "<i></i><span><small>Instagram</small>Da clic aquí</span></a>"
         "</div></div></div>"
     )
 

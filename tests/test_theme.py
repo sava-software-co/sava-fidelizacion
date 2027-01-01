@@ -23,7 +23,16 @@ def test_brand_uses_colour_logos_on_white() -> None:
     assert "SAVA Software" in foot and brand.LEMA in foot
     assert "Software + IA" not in foot + top
     assert foot.count("Da clic aquí</span></a>") == 2 and foot.count('target="_blank"') == 3
-    assert "app/static/sava-logo-blanco.png" in foot
+    assert "app/static/sava-logo-color.png" in foot  # dark logo: the card is white
+
+
+def test_brand_card_wears_the_colors_of_the_business() -> None:
+    css = theme.css("#7C2D12")
+    card = css[css.index(".sava-brandcard {") :].split("}")[0]
+    assert "background: #fff" in card and "var(--accent-rgb)" in card and "#0D1117" not in card
+    wa = css[css.index(".sava-footer-links a.sava-btn.wa {") :].split("}")[0]
+    assert "rgb(var(--accent-rgb))" in wa and "var(--accent-ink)" in wa
+    assert "#6D28D9" not in css and "__WA_ICON__" not in css and "__IG_ICON__" not in css
 
 
 def test_brand_card_takes_a_readable_tone_of_the_business_color() -> None:
